@@ -1083,7 +1083,10 @@ export function AdminDashboard({
     const form = e.target;
     const pinUser = JSON.parse(localStorage.getItem('pin_staff_user') || '{}');
     const currentRestaurantId = pinUser.restaurantId || pinUser.restaurant_id;
-    const newPin = form.password ? form.password.value : '';
+    const newPin = form.password ? form.password.value.trim() : '';
+    const isPinStaff = Boolean(
+      editingStaff?.has_pin || editingStaff?.pin_code || editingStaff?.pin_hash || (!editingStaff?.email && !editingStaff?.staff_code && editingStaff?.id)
+    );
 
     if (!editingStaff?.id && newPin.length < 4) {
       alert('Set a staff PIN of at least 4 characters.');
@@ -1091,13 +1094,17 @@ export function AdminDashboard({
       return;
     }
 
+    const resolvedEmail = form.email
+      ? (form.email.value.trim() || null)
+      : (isPinStaff ? (editingStaff?.email || null) : (editingStaff?.email || `${form.staffName.value.toLowerCase().replace(/\s+/g, '')}@${tenantSlug || 'demostore'}.com`));
+
     try {
       const { data, error } = await supabase.rpc('staff_upsert', {
         p_actor_id: pinUser.id || null,
         p_id: editingStaff?.id || null,
         p_restaurant_id: currentRestaurantId || null,
         p_name: form.staffName.value,
-        p_email: form.email ? form.email.value : `${form.staffName.value.toLowerCase().replace(/\s+/g, '')}@${tenantSlug || 'demostore'}.com`,
+        p_email: resolvedEmail,
         p_role: form.role.value,
         p_pin: newPin || null,
         // null keeps the role defaults; an array is an explicit override.
@@ -1113,7 +1120,7 @@ export function AdminDashboard({
               staff: {
                 id: editingStaff?.id || null,
                 name: form.staffName.value,
-                email: form.email ? form.email.value : (editingStaff?.email || `${form.staffName.value.toLowerCase().replace(/\s+/g, '')}@${tenantSlug || 'demostore'}.com`),
+                email: resolvedEmail,
                 role: form.role.value,
                 pin: newPin || null,
                 permissions: staffPermissions,
@@ -4361,30 +4368,38 @@ export function AdminDashboard({
                 <button onClick={() => setEditingStaff(null)} className="text-slate-400 hover:text-white"><X size={20} /></button>
               </div>
 
-              <form onSubmit={handleSaveStaff} className="space-y-4">
+              <form onSubmit={handleSaveStaff} autoComplete="off" className="space-y-4">
                 <div className="space-y-1">
                   <label className="text-xs font-bold text-slate-400 block">Staff Name</label>
                   <input
                     name="staffName"
                     type="text"
                     required
+                    autoComplete="off"
                     defaultValue={editingStaff.name}
                     placeholder="e.g. Sarah Connor"
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:border-amber-400 focus:outline-none"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:border-amber-400 focus:outline-none"
                   />
                 </div>
 
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-400 block">Email Address</label>
-                  <input
-                    name="email"
-                    type="email"
-                    required
-                    defaultValue={editingStaff.email}
-                    placeholder="e.g. sarah@demostore.com"
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:border-amber-400 focus:outline-none font-medium"
-                  />
-                </div>
+                {!(editingStaff.has_pin || editingStaff.pin_code || editingStaff.pin_hash || (!editingStaff.email && !editingStaff.staff_code && editingStaff.id)) ? (
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold text-slate-400 block">Email Address</label>
+                    <input
+                      name="email"
+                      type="email"
+                      required
+                      autoComplete="off"
+                      defaultValue={editingStaff.email || ''}
+                      placeholder="e.g. sarah@demostore.com"
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:border-amber-400 focus:outline-none font-medium"
+                    />
+                  </div>
+                ) : (
+                  <div className="px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-[11px] font-bold text-amber-300">
+                    PIN Terminal Account — signs in with Store Code + 4-Digit PIN (no email/password needed).
+                  </div>
+                )}
 
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1">
@@ -4392,24 +4407,38 @@ export function AdminDashboard({
                     <select
                       name="role"
                       defaultValue={editingStaff.role || 'cashier'}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-3 text-sm focus:border-amber-400 focus:outline-none text-slate-300"
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-3 text-sm focus:border-amber-400 focus:outline-none text-white"
                     >
                       <option value="cashier">Cashier</option>
                       <option value="waiter">Waiter</option>
+                      <option value="chef">Chef / Kitchen</option>
+                      <option value="kds">KDS Terminal</option>
+                      <option value="accountant">Accountant</option>
+                      <option value="expense_clerk">Expense Clerk</option>
+                      <option value="receiver">Receiver</option>
+                      <option value="stock_controller">Stock Controller</option>
+                      <option value="store_clerk">Store Clerk</option>
                       <option value="manager">Manager</option>
                       <option value="admin">Store Admin</option>
+                      <option value="staff">Staff</option>
                     </select>
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-xs font-bold text-slate-400 block">Password</label>
+                    <label className="text-xs font-bold text-slate-400 block">
+                      {(editingStaff.has_pin || editingStaff.pin_code || editingStaff.pin_hash || (!editingStaff.email && !editingStaff.staff_code && editingStaff.id))
+                        ? (editingStaff.id ? 'New PIN (Optional)' : '4-Digit PIN')
+                        : (editingStaff.id ? 'New PIN / Password (Optional)' : 'PIN / Password')}
+                    </label>
                     <input
                       name="password"
-                      type="password"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="new-password"
                       required={!editingStaff.id}
-                      defaultValue={editingStaff.pin_code || editingStaff.pin || ''}
-                      placeholder="••••••••"
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:border-amber-400 focus:outline-none font-medium"
+                      defaultValue=""
+                      placeholder={editingStaff.id ? 'Leave blank to keep' : 'e.g. 1234'}
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:border-amber-400 focus:outline-none font-medium"
                     />
                   </div>
                 </div>
