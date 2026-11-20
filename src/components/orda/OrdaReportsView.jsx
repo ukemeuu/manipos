@@ -1624,43 +1624,6 @@ export function OrdaReportsView({
         </div>
       )}
 
-      {/* POS Receipt Details Drawer */}
-      <SlideOverDrawer
-        open={Boolean(posDrawerOrder)}
-        onClose={() => setPosDrawerOrder(null)}
-        title={`POS Receipt #${posDrawerOrder?.ticket_number || ''}`}
-        subtitle={`Clerk: ${posDrawerOrder?.cashier_name || 'Staff'}`}
-      >
-        {posDrawerOrder && (
-          <div className="space-y-4 text-xs">
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-              <p><strong>Customer:</strong> {posDrawerOrder.customer_name || 'Guest'}</p>
-              <p><strong>Payment:</strong> {posDrawerOrder.payment_method} ({posDrawerOrder.payment_status})</p>
-              <p><strong>Channel:</strong> {posDrawerOrder.sales_channel || posDrawerOrder.order_channel || 'POS'}</p>
-            </div>
-            <div className="border border-slate-200 rounded-xl divide-y divide-slate-100">
-              {orderItemsOf(posDrawerOrder).map((it, i) => (
-                <div key={i} className="p-2.5 flex justify-between">
-                  <span>{it.quantity}x {it.item_name}</span>
-                  <span className="font-bold">KES {(Number(it.price || 0) * Number(it.quantity || 1)).toLocaleString()}</span>
-                </div>
-              ))}
-            </div>
-            <div className="flex justify-between text-sm font-black pt-2 border-t border-slate-200">
-              <span>Grand Total</span>
-              <span>KES {Number(posDrawerOrder.total_amount || 0).toLocaleString()}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="w-full py-2.5 rounded-xl bg-slate-900 text-white font-bold flex items-center justify-center gap-1.5"
-            >
-              <Printer size={14} /> View / Print Receipt
-            </button>
-          </div>
-        )}
-      </SlideOverDrawer>
-
       {/* Payment Method / Sales Channel Drilldown Drawer */}
       <SlideOverDrawer
         open={Boolean(drilldownFilter)}
@@ -1681,7 +1644,18 @@ export function OrdaReportsView({
                 <button
                   key={o.id}
                   type="button"
-                  onClick={() => setPosDrawerOrder(o)}
+                  onClick={async () => {
+                    if (orderItemsOf(o).length === 0 && o.id) {
+                      try {
+                        const { data } = await supabase.from('pos_order_items').select('*').eq('order_id', o.id);
+                        if (Array.isArray(data) && data.length > 0) {
+                          setPosDrawerOrder({ ...o, pos_order_items: data });
+                          return;
+                        }
+                      } catch (_) { }
+                    }
+                    setPosDrawerOrder(o);
+                  }}
                   className="w-full text-left p-3 hover:bg-amber-50/60 transition-colors flex items-center justify-between gap-3 cursor-pointer"
                 >
                   <div className="min-w-0">
@@ -1716,6 +1690,50 @@ export function OrdaReportsView({
             </div>
           )}
         </div>
+      </SlideOverDrawer>
+
+      {/* POS Receipt Details Drawer (rendered after drilldown so it opens on top) */}
+      <SlideOverDrawer
+        open={Boolean(posDrawerOrder)}
+        onClose={() => setPosDrawerOrder(null)}
+        title={`POS Receipt #${posDrawerOrder?.ticket_number || ''}`}
+        subtitle={`Clerk: ${posDrawerOrder?.cashier_name || 'Staff'}`}
+      >
+        {posDrawerOrder && (
+          <div className="space-y-4 text-xs">
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+              <p><strong>Customer:</strong> {posDrawerOrder.customer_name || 'Guest'}</p>
+              <p><strong>Payment:</strong> {posDrawerOrder.payment_method} ({posDrawerOrder.payment_status})</p>
+              <p><strong>Channel:</strong> {posDrawerOrder.sales_channel || posDrawerOrder.order_channel || 'POS'}</p>
+            </div>
+            <div className="border border-slate-200 rounded-xl divide-y divide-slate-100">
+              {orderItemsOf(posDrawerOrder).length === 0 ? (
+                <p className="p-3 text-slate-400 text-center">No line items recorded for this order.</p>
+              ) : (
+                orderItemsOf(posDrawerOrder).map((it, i) => (
+                  <div key={i} className="p-2.5 flex justify-between gap-2">
+                    <span>
+                      {it.quantity}x {it.item_name || it.name}
+                      {it.instructions ? <span className="block text-[10px] text-slate-500">{it.instructions}</span> : null}
+                    </span>
+                    <span className="font-bold shrink-0">KES {(Number(it.price || 0) * Number(it.quantity || 1)).toLocaleString()}</span>
+                  </div>
+                ))
+              )}
+            </div>
+            <div className="flex justify-between text-sm font-black pt-2 border-t border-slate-200">
+              <span>Grand Total</span>
+              <span>KES {Number(posDrawerOrder.total_amount || 0).toLocaleString()}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="w-full py-2.5 rounded-xl bg-slate-900 text-white font-bold flex items-center justify-center gap-1.5"
+            >
+              <Printer size={14} /> View / Print Receipt
+            </button>
+          </div>
+        )}
       </SlideOverDrawer>
     </div>
   );

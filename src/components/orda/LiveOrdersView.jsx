@@ -795,7 +795,10 @@ export function LiveOrdersView({
 
   const openPaymentEditor = (order, { settleMode = false } = {}) => {
     if (!order) return;
-    setEditPaymentMethod(order.payment_method || 'Cash');
+    const isMicro = isMicrositeOrder(order);
+    const currentMethod = String(order.payment_method || 'Cash').trim();
+    const safeMethod = isMicro && currentMethod.toLowerCase() === 'paid to app' ? 'Mpesa Paybill' : currentMethod;
+    setEditPaymentMethod(safeMethod);
     setEditPaymentStatus(settleMode ? 'Paid' : (order.payment_status || 'Paid'));
     setEditSalesChannel(normalizeChannelLabel(order) || order.sales_channel || order.order_channel || 'Dine-in');
     setEditPaymentRef(order.mpesa_receipt_number || order.mpesa_receipt || '');
@@ -813,6 +816,10 @@ export function LiveOrdersView({
     const reason = String(editPaymentReason || '').trim();
     if (!nextMethod) {
       alert('Please select a payment method.');
+      return;
+    }
+    if ((isMicrositeOrder(selectedOrder) || nextChannel.toLowerCase() === 'microsite') && nextMethod.toLowerCase() === 'paid to app') {
+      alert('Microsite orders cannot be cleared as Paid to App. Please select Mpesa Paybill, Cash, Card, or Bank Transfer.');
       return;
     }
 
@@ -1737,7 +1744,12 @@ export function LiveOrdersView({
                             ? [selectedOrder.payment_method, ...PAYMENT_MODE_OPTIONS]
                             : PAYMENT_MODE_OPTIONS
                         )
-                      ).map((opt) => (
+                      )
+                        .filter((opt) => {
+                          const isMicro = isMicrositeOrder(selectedOrder) || String(editSalesChannel || '').toLowerCase() === 'microsite';
+                          return !(isMicro && String(opt).toLowerCase() === 'paid to app');
+                        })
+                        .map((opt) => (
                         <option key={opt} value={opt}>
                           {opt}
                         </option>

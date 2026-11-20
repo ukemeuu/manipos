@@ -723,7 +723,11 @@ export function WebPosView({
 
   const availableTenders = useMemo(() => {
     const splitTender = PAYMENT_TENDERS.find((t) => t.id === 'Split Payment');
-    if (!Array.isArray(tendersConfig) || tendersConfig.length === 0) return PAYMENT_TENDERS;
+    if (!Array.isArray(tendersConfig) || tendersConfig.length === 0) {
+      return String(salesChannel || '').toLowerCase() === 'microsite'
+        ? PAYMENT_TENDERS.filter((t) => t.id !== 'Paid to App')
+        : PAYMENT_TENDERS;
+    }
     const enabledSet = new Set(
       tendersConfig
         .filter((t) => t.pos_enabled !== false)
@@ -736,11 +740,12 @@ export function WebPosView({
         enabledSet.has(t.label.toLowerCase()) ||
         (t.aliases || []).some((a) => enabledSet.has(a.toLowerCase()))
     );
-    if (filtered.length === 0) return PAYMENT_TENDERS;
-    // Split is a POS behaviour rather than a tender a store configures, so it is
-    // always offered even when the tenant only enables Cash / M-Pesa / Card.
-    return filtered.some((t) => t.id === 'Split Payment') ? filtered : [...filtered, splitTender];
-  }, [tendersConfig]);
+    const base = filtered.length === 0 ? PAYMENT_TENDERS : filtered;
+    const withSplit = base.some((t) => t.id === 'Split Payment') ? base : [...base, splitTender];
+    return String(salesChannel || '').toLowerCase() === 'microsite'
+      ? withSplit.filter((t) => t.id !== 'Paid to App')
+      : withSplit;
+  }, [tendersConfig, salesChannel]);
 
   const chargesComputation = useMemo(
     () =>

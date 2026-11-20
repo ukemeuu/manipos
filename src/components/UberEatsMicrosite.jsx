@@ -1498,7 +1498,7 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack }
                         deliveryFee: calculatedDeliveryFee,
                         grandTotalBeforePromo: subtotal + calculatedDeliveryFee,
                         diningOption: diningMode === 'delivery' ? 'Delivery' : diningMode === 'dine_in' ? 'Dine In' : 'Pickup',
-                        paymentMethod: 'Paid to App',
+                        paymentMethod: 'Mpesa Paybill',
                     });
                     if (!evalCheck.valid) {
                         setPromoError(evalCheck.reason || 'Promotion requirements not met');
@@ -1869,7 +1869,7 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack }
                 dining_option: diningOptionValue,
                 delivery_address: diningMode === 'delivery' ? deliveryAddress.trim() : null,
                 table_number: diningMode === 'dine_in' && tableNumber.trim() ? tableNumber.trim() : null,
-                payment_method: 'Paid to App',
+                payment_method: 'Mpesa Paybill',
                 payment_status: 'Pending',
                 status: 'Pending',
                 total_amount: finalTotal,
@@ -1967,7 +1967,7 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack }
                     orderId: orderData.id,
                     orderTotal: finalTotal,
                     diningOption: diningOptionValue,
-                    paymentMethod: 'Paid to App',
+                    paymentMethod: 'Mpesa Paybill',
                 });
             }
 
