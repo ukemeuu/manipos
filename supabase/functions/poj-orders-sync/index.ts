@@ -212,40 +212,58 @@ serve(async (req) => {
       const byEmail = new Map<string, string>();
       const byName = new Map<string, string>();
       for (const s of existingStaff || []) {
-        if (s.source_poj_user_id && s.restaurant_id === restaurantId) byPojUid.set(String(s.source_poj_user_id), String(s.id));
+        if (s.restaurant_id !== restaurantId) continue;
+        if (s.source_poj_user_id) byPojUid.set(String(s.source_poj_user_id), String(s.id));
         if (s.email) byEmail.set(String(s.email).toLowerCase(), String(s.id));
-        if (s.name && s.restaurant_id === restaurantId) byName.set(normalizeName(s.name), String(s.id));
+        if (s.name) byName.set(normalizeName(s.name), String(s.id));
       }
 
       let staffImported = 0;
       const candidateRows: Array<Record<string, unknown>> = [];
 
       for (const p of pojProfiles) {
+        const statusLower = String(p.status || '').toLowerCase();
+        if (statusLower === 'deleted') continue;
         const uid = String(p.id || p.user_id || '');
         const d = detailsByUid.get(uid) || {};
-        const name = String(p.full_name || p.name || p.email || 'Staff').trim();
-        const email = p.email ? String(p.email).trim().toLowerCase() : null;
+        const name = String(p.full_name || p.name || p.email || p.email_address || 'Staff').trim();
+        const rawEmail = p.email || p.email_address;
+        const email = rawEmail ? String(rawEmail).trim().toLowerCase() : null;
+        const isActive = p.status ? statusLower === 'active' : p.is_active !== false;
         candidateRows.push({
           restaurant_id: restaurantId,
           source_poj_user_id: uid || null,
           name,
           email,
           role: normRole(p.role || d.role),
-          phone: d.phone || p.phone || null,
-          job_title: d.designation || d.job_title || d.department || null,
-          active: p.is_active !== false,
+          phone: d.phone || p.phone_number || p.phone || null,
+          staff_code: p.staff_id || d.staff_code || null,
+          job_title: p.job_title || d.designation || d.job_title || d.department || null,
+          title: p.title || null,
+          gender: p.gender || null,
+          avatar_url: p.avatar_url || null,
+          annual_leave_limit: Number(p.annual_leave_limit ?? 21) || 21,
+          sick_leave_limit: Number(p.sick_leave_limit ?? 15) || 15,
+          emergency_contact_name: p.emergency_contact_name || null,
+          emergency_contact_phone: p.emergency_contact_phone || null,
+          active: isActive,
         });
       }
 
       for (const pinRow of pojTerminalPins) {
         const name = String(pinRow.name || pinRow.full_name || pinRow.email || 'Staff').trim();
         const email = pinRow.email ? String(pinRow.email).trim().toLowerCase() : null;
+        const pinCode = pinRow.pin_code || pinRow.pin || null;
+        const pinActive = pinRow.is_active !== undefined ? pinRow.is_active !== false : pinRow.active !== false;
         const already = candidateRows.find(
-          (c) => (email && c.email === email) || normalizeName(c.name) === normalizeName(name)
+          (c) => !c.pin_code && ((email && c.email === email) || normalizeName(c.name) === normalizeName(name))
         );
         if (already) {
           if (pinRow.pin_hash) already.pin_hash = pinRow.pin_hash;
-          if (pinRow.pin_code) already.pin_code = pinRow.pin_code;
+          if (pinCode) already.pin_code = String(pinCode);
+          if (pinRow.role) already.role = normRole(pinRow.role);
+          already.today_yesterday_only = Boolean(pinRow.today_yesterday_only);
+          already.can_view_revenue_breakdown = pinRow.can_view_revenue_breakdown !== false;
         } else {
           candidateRows.push({
             restaurant_id: restaurantId,
@@ -254,8 +272,10 @@ serve(async (req) => {
             email,
             role: normRole(pinRow.role),
             pin_hash: pinRow.pin_hash || null,
-            pin_code: pinRow.pin_code || null,
-            active: pinRow.active !== false,
+            pin_code: pinCode ? String(pinCode) : null,
+            today_yesterday_only: Boolean(pinRow.today_yesterday_only),
+            can_view_revenue_breakdown: pinRow.can_view_revenue_breakdown !== false,
+            active: pinActive,
           });
         }
       }
@@ -290,7 +310,7 @@ serve(async (req) => {
       const resolveStaffId = (r: Record<string, unknown>) => {
         const uid = String(r.user_id || r.staff_id || '');
         const em = String(r.staff_email || r.email || '').toLowerCase();
-        const nm = normalizeName(r.staff_name || r.requester_name || r.full_name || '');
+        const nm = normalizeName(r.staff_name || r.requester_name || r.full_name || r.name || '');
         return (uid ? byPojUid.get(uid) : null) || (em ? byEmail.get(em) : null) || (nm ? byName.get(nm) : null) || null;
       };
 
@@ -301,7 +321,7 @@ serve(async (req) => {
             restaurant_id: restaurantId,
             source_poj_id: String(r.id),
             staff_id: resolveStaffId(r),
-            staff_name: String(r.staff_name || r.requester_name || r.full_name || 'Staff'),
+            staff_name: String(r.staff_name || r.requester_name || r.full_name || r.name || 'Staff'),
             staff_email: r.staff_email || r.email || null,
             leave_type: String(r.leave_type || 'annual').toLowerCase().includes('sick') ? 'Sick Leave' : 'Annual Leave',
             start_date: r.start_date || new Date().toISOString().slice(0, 10),
@@ -318,11 +338,11 @@ serve(async (req) => {
             restaurant_id: restaurantId,
             source_poj_id: String(r.id),
             staff_id: resolveStaffId(r),
-            staff_name: String(r.staff_name || r.requester_name || r.full_name || 'Staff'),
+            staff_name: String(r.staff_name || r.requester_name || r.full_name || r.name || 'Staff'),
             staff_email: r.staff_email || r.email || null,
             amount: Number(r.amount || 0),
             reason: r.reason || null,
-            repayment_months: Number(r.repayment_months || 3),
+            repayment_months: Number(r.repayment_months || parseInt(String(r.repayment_plan || '3'), 10) || 3),
             status: String(r.status || 'pending').toLowerCase(),
             created_at: r.created_at || new Date().toISOString(),
           }),
@@ -333,7 +353,7 @@ serve(async (req) => {
             restaurant_id: restaurantId,
             source_poj_id: String(r.id),
             staff_id: resolveStaffId(r),
-            staff_name: String(r.staff_name || r.requester_name || r.full_name || 'Staff'),
+            staff_name: String(r.staff_name || r.requester_name || r.full_name || r.name || 'Staff'),
             staff_email: r.staff_email || r.email || null,
             amount: Number(r.amount || 0),
             reason: r.reason || null,
@@ -347,7 +367,7 @@ serve(async (req) => {
             restaurant_id: restaurantId,
             source_poj_id: String(r.id),
             staff_id: resolveStaffId(r),
-            staff_name: String(r.staff_name || r.requester_name || r.full_name || 'Staff'),
+            staff_name: String(r.staff_name || r.requester_name || r.full_name || r.name || 'Staff'),
             staff_email: r.staff_email || r.email || null,
             work_date: r.work_date || r.date || new Date().toISOString().slice(0, 10),
             hours: Number(r.hours || 1),
