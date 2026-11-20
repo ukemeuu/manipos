@@ -180,6 +180,36 @@ export function OrdaInventoryErpView({
   }, [suppliers]);
   const [showAddSupplier, setShowAddSupplier] = useState(false);
   const [supplierForm, setSupplierForm] = useState({ name: '', category: 'Food & Produce', phone: '', email: '' });
+  const [syncingPojHistory, setSyncingPojHistory] = useState(false);
+
+  const handleSyncPojHistory = async () => {
+    if (!restaurantId) return;
+    setSyncingPojHistory(true);
+    try {
+      const [invRes, ordRes] = await Promise.all([
+        supabase.functions.invoke('poj-orders-sync', {
+          body: { action: 'sync_inventory_and_pos', restaurant_id: restaurantId },
+        }),
+        supabase.functions.invoke('poj-orders-sync', {
+          body: { restaurant_id: restaurantId, limit: 1000, sync_to_manipos: true },
+        }),
+      ]);
+      const invData = invRes?.data || {};
+      const ordData = ordRes?.data || {};
+      if (!invData.ok && invRes?.error) throw invRes.error;
+      await loadAll();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('manipos:orders-updated'));
+      }
+      alert(
+        `POJ Sync complete!\n• Inventory items imported: ${invData.inventoryImported || 0} (of ${invData.totalPojInventory || 0})\n• Suppliers imported: ${invData.suppliersImported || 0}\n• Purchase Orders imported: ${invData.purchaseOrdersImported || 0} (of ${invData.totalPojPOs || 0})\n• Historical Orders synced: ${ordData.synced || 0} orders, ${ordData.synced_items || 0} items`
+      );
+    } catch (err) {
+      alert('POJ Inventory/Order sync note: ' + (err?.message || err));
+    } finally {
+      setSyncingPojHistory(false);
+    }
+  };
 
   const handleAddSupplier = async (e) => {
     e.preventDefault();
@@ -891,6 +921,15 @@ export function OrdaInventoryErpView({
                 <option key={st.id} value={st.id}>{st.name}</option>
               ))}
             </select>
+            <button
+              type="button"
+              disabled={syncingPojHistory}
+              onClick={handleSyncPojHistory}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-amber-300 bg-amber-50 text-xs font-black text-amber-900 hover:bg-amber-100 cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw size={13} className={syncingPojHistory ? 'animate-spin' : ''} />
+              {syncingPojHistory ? 'Syncing POJ…' : 'Sync POJ Inventory, POs & Orders'}
+            </button>
             <button
               type="button"
               onClick={loadAll}

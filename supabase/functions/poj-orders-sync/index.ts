@@ -451,6 +451,138 @@ serve(async (req) => {
     }
 
     // Support direct order patch from PIN-authenticated staff (status / payment_method / payment_status)
+    if (body.action === 'sync_inventory_and_pos') {
+      const warnings: string[] = [];
+      const fetchPoj = async (table: string) => {
+        const resp = await fetch(`${pojBaseUrl}/rest/v1/${table}?select=*&limit=1000`, { headers: pojHeaders });
+        if (!resp.ok) {
+          warnings.push(`${table}: HTTP ${resp.status}`);
+          return [];
+        }
+        const json = await resp.json().catch(() => []);
+        return Array.isArray(json) ? json : [];
+      };
+
+      const [pojSuppliers, pojInvRaw, pojStockRaw, pojPOs] = await Promise.all([
+        fetchPoj('suppliers'),
+        fetchPoj('inventory_items'),
+        fetchPoj('stock_items'),
+        fetchPoj('purchase_orders'),
+      ]);
+      const pojInv = pojInvRaw.length > 0 ? pojInvRaw : pojStockRaw;
+
+      // 1. Suppliers
+      let suppliersImported = 0;
+      if (pojSuppliers.length > 0) {
+        const { data: exSup } = await maniAdmin
+          .from('suppliers')
+          .select('id, source_poj_id, name')
+          .eq('restaurant_id', restaurantId);
+        const byPoj = new Set((exSup || []).map((s) => String(s.source_poj_id || '')));
+        const byName = new Set((exSup || []).map((s) => String(s.name || '').trim().toLowerCase()));
+        const toInsertSup = pojSuppliers
+          .filter((s) => !byPoj.has(String(s.id)) && !byName.has(String(s.name || '').trim().toLowerCase()))
+          .map((s) => ({
+            restaurant_id: restaurantId,
+            source_poj_id: String(s.id),
+            name: String(s.name || 'Supplier').trim(),
+            contact_name: s.contact_name || s.contact_person || null,
+            phone: s.phone || s.phone_number || null,
+            email: s.email || null,
+            category: s.category || 'General',
+            created_at: s.created_at || new Date().toISOString(),
+          }));
+        if (toInsertSup.length > 0) {
+          const { error: supErr } = await maniAdmin.from('suppliers').insert(toInsertSup);
+          if (supErr) warnings.push(`suppliers insert: ${supErr.message}`);
+          else suppliersImported = toInsertSup.length;
+        }
+      }
+
+      // 2. Inventory Items
+      let inventoryImported = 0;
+      if (pojInv.length > 0) {
+        const { data: exInv } = await maniAdmin
+          .from('inventory_items')
+          .select('id, source_poj_id, name')
+          .eq('restaurant_id', restaurantId);
+        const byPoj = new Set((exInv || []).map((x) => String(x.source_poj_id || '')));
+        const byName = new Set((exInv || []).map((x) => String(x.name || '').trim().toLowerCase()));
+        const toInsertInv = pojInv
+          .filter((r) => !byPoj.has(String(r.id)) && !byName.has(String(r.name || '').trim().toLowerCase()))
+          .map((r) => ({
+            restaurant_id: restaurantId,
+            source_poj_id: String(r.id),
+            name: String(r.name || 'Item').trim(),
+            category: r.category || 'Other',
+            sku: r.sku || null,
+            unit: r.unit || 'piece',
+            quantity: Number(r.quantity ?? r.current_stock ?? 0),
+            reorder_threshold: Number(r.reorder_threshold ?? r.reorder_level ?? 0),
+            cost_price: Number(r.cost_price ?? r.unit_cost ?? 0),
+            supplier: r.supplier || r.supplier_name || null,
+            is_active: r.is_active !== false,
+            created_at: r.created_at || new Date().toISOString(),
+          }));
+        if (toInsertInv.length > 0) {
+          const { error: invErr } = await maniAdmin.from('inventory_items').insert(toInsertInv);
+          if (invErr) warnings.push(`inventory_items insert: ${invErr.message}`);
+          else inventoryImported = toInsertInv.length;
+        }
+      }
+
+      // 3. Purchase Orders
+      let purchaseOrdersImported = 0;
+      if (pojPOs.length > 0) {
+        const { data: exPO } = await maniAdmin
+          .from('purchase_orders')
+          .select('id, source_poj_id, po_number')
+          .eq('restaurant_id', restaurantId);
+        const byPoj = new Set((exPO || []).map((x) => String(x.source_poj_id || '')));
+        const byNum = new Set((exPO || []).map((x) => String(x.po_number || '').trim().toUpperCase()));
+        const toInsertPO = pojPOs
+          .filter((r) => {
+            const num = String(r.po_number || `POJ-${String(r.id).slice(0, 6).toUpperCase()}`).trim().toUpperCase();
+            return !byPoj.has(String(r.id)) && !byNum.has(num);
+          })
+          .map((r) => {
+            const rawStatus = String(r.approval_status || r.status || 'ordered').toLowerCase();
+            const normalizedStatus =
+              rawStatus === 'received' ? 'received' :
+                rawStatus === 'partial' ? 'partial' :
+                  rawStatus === 'cancelled' || rawStatus === 'rejected' ? 'cancelled' :
+                    rawStatus === 'draft' ? 'draft' : 'ordered';
+            return {
+              restaurant_id: restaurantId,
+              source_poj_id: String(r.id),
+              po_number: r.po_number || `POJ-${String(r.id).slice(0, 6).toUpperCase()}`,
+              supplier_name: r.supplier_name || r.supplier || 'Supplier',
+              status: normalizedStatus,
+              total_cost: Number(r.total_cost || r.total_amount || 0),
+              notes: r.notes || null,
+              created_by: r.created_by || 'POJ Sync',
+              created_at: r.created_at || new Date().toISOString(),
+            };
+          });
+        if (toInsertPO.length > 0) {
+          const { error: poErr } = await maniAdmin.from('purchase_orders').insert(toInsertPO);
+          if (poErr) warnings.push(`purchase_orders insert: ${poErr.message}`);
+          else purchaseOrdersImported = toInsertPO.length;
+        }
+      }
+
+      return jsonResponse({
+        ok: true,
+        suppliersImported,
+        inventoryImported,
+        purchaseOrdersImported,
+        totalPojSuppliers: pojSuppliers.length,
+        totalPojInventory: pojInv.length,
+        totalPojPOs: pojPOs.length,
+        warnings,
+      });
+    }
+
     if (body.action === 'patch_order' && body.poj_order_id && body.patch && typeof body.patch === 'object') {
       const pojOrderId = String(body.poj_order_id).trim();
       const optionalCols = [

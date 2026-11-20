@@ -133,6 +133,7 @@ export function OrdaReportsView({
   const [posRefFilter, setPosRefFilter] = useState('');
   const [posStatusFilter, setPosStatusFilter] = useState('All');
   const [posDrawerOrder, setPosDrawerOrder] = useState(null);
+  const [drilldownFilter, setDrilldownFilter] = useState(null);
 
   // Custom EOD Report Modal
   const [customModalOpen, setCustomModalOpen] = useState(false);
@@ -367,6 +368,20 @@ export function OrdaReportsView({
     }),
     [scopedOrders, menuCostMap, channelCommRows, channelCommMap, defaultFoodCostPct]
   );
+
+  const drilldownOrders = useMemo(() => {
+    if (!drilldownFilter) return [];
+    const target = String(drilldownFilter.label || '').trim().toLowerCase();
+    return scopedOrders
+      .filter((o) => !isExcludedFromSales(o))
+      .filter((o) => {
+        if (drilldownFilter.type === 'payment') {
+          return normalizePaymentMethodLabel(o.payment_method).toLowerCase() === target;
+        }
+        return formatChannelDisplayName(normalizeChannelLabel(o)).toLowerCase() === target;
+      })
+      .sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
+  }, [scopedOrders, drilldownFilter]);
 
   // Sales Report Aggregations (Items, Modifiers, Combos)
   const salesBreakdown = useMemo(() => {
@@ -820,11 +835,17 @@ export function OrdaReportsView({
               {execMetrics.byPayment.length === 0 ? (
                 <p className="text-xs text-slate-400">No valid sales in selected range.</p>
               ) : (
-                <div className="space-y-2.5 text-xs">
+                <div className="space-y-1.5 text-xs">
                   {execMetrics.byPayment.map((p) => (
-                    <div key={p.method} className="space-y-1 pb-2 border-b border-slate-100 last:border-b-0 last:pb-0">
+                    <button
+                      key={p.method}
+                      type="button"
+                      onClick={() => setDrilldownFilter({ type: 'payment', label: p.method })}
+                      className="w-full text-left space-y-1 p-2 -mx-2 rounded-xl hover:bg-amber-50/70 transition-colors border-b border-slate-100 last:border-b-0 cursor-pointer group"
+                      title={`Click to view ${p.method} orders`}
+                    >
                       <div className="flex justify-between items-baseline">
-                        <span className="font-bold text-slate-800">
+                        <span className="font-bold text-slate-800 group-hover:text-amber-800">
                           {p.method} <span className="text-slate-400 font-semibold">({p.count} · {p.sharePct}%)</span>
                         </span>
                         <span className="font-black text-slate-900">KES {p.amount.toLocaleString()}</span>
@@ -837,7 +858,7 @@ export function OrdaReportsView({
                           Paid: KES {p.paidAmount.toLocaleString()} · Pending: KES {p.pendingAmount.toLocaleString()}
                         </p>
                       )}
-                    </div>
+                    </button>
                   ))}
                 </div>
               )}
@@ -851,11 +872,17 @@ export function OrdaReportsView({
               {execMetrics.byChannel.length === 0 ? (
                 <p className="text-xs text-slate-400">No valid sales in selected range.</p>
               ) : (
-                <div className="space-y-2.5 text-xs">
+                <div className="space-y-1.5 text-xs">
                   {execMetrics.byChannel.map((c) => (
-                    <div key={c.channel} className="space-y-1 pb-2 border-b border-slate-100 last:border-b-0 last:pb-0">
+                    <button
+                      key={c.channel}
+                      type="button"
+                      onClick={() => setDrilldownFilter({ type: 'channel', label: c.channel })}
+                      className="w-full text-left space-y-1 p-2 -mx-2 rounded-xl hover:bg-sky-50/70 transition-colors border-b border-slate-100 last:border-b-0 cursor-pointer group"
+                      title={`Click to view ${c.channel} orders`}
+                    >
                       <div className="flex justify-between items-baseline">
-                        <span className="font-bold text-slate-800">
+                        <span className="font-bold text-slate-800 group-hover:text-sky-800">
                           {c.channel} <span className="text-slate-400 font-semibold">({c.count} · {c.sharePct}%)</span>
                         </span>
                         <span className="font-black text-slate-900">KES {c.amount.toLocaleString()}</span>
@@ -866,7 +893,7 @@ export function OrdaReportsView({
                       <p className="text-[10px] font-semibold text-slate-500">
                         Tax (16%): <span className="font-bold text-slate-700">KES {(c.tax || 0).toLocaleString()}</span>
                       </p>
-                    </div>
+                    </button>
                   ))}
                 </div>
               )}
@@ -1632,6 +1659,63 @@ export function OrdaReportsView({
             </button>
           </div>
         )}
+      </SlideOverDrawer>
+
+      {/* Payment Method / Sales Channel Drilldown Drawer */}
+      <SlideOverDrawer
+        open={Boolean(drilldownFilter)}
+        onClose={() => setDrilldownFilter(null)}
+        title={
+          drilldownFilter
+            ? `${drilldownFilter.type === 'payment' ? 'Payment Method' : 'Sales Channel'}: ${drilldownFilter.label}`
+            : ''
+        }
+        subtitle={`${drilldownOrders.length} orders · KES ${drilldownOrders.reduce((s, o) => s + Number(o.total_amount || 0), 0).toLocaleString()}`}
+      >
+        <div className="space-y-3 text-xs">
+          {drilldownOrders.length === 0 ? (
+            <p className="text-slate-400 py-8 text-center">No matching orders in selected range.</p>
+          ) : (
+            <div className="border border-slate-200 rounded-xl overflow-hidden divide-y divide-slate-100">
+              {drilldownOrders.map((o) => (
+                <button
+                  key={o.id}
+                  type="button"
+                  onClick={() => setPosDrawerOrder(o)}
+                  className="w-full text-left p-3 hover:bg-amber-50/60 transition-colors flex items-center justify-between gap-3 cursor-pointer"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="font-black text-slate-900">
+                        #{o.ticket_number || String(o.id || '').slice(0, 6)}
+                      </span>
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">
+                        {formatChannelDisplayName(normalizeChannelLabel(o))}
+                      </span>
+                      <span
+                        className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                          String(o.payment_status || '').toLowerCase() === 'paid'
+                            ? 'bg-emerald-50 text-emerald-700'
+                            : 'bg-amber-50 text-amber-700'
+                        }`}
+                      >
+                        {o.payment_status || 'Pending'}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-600 truncate mt-0.5">
+                      {o.customer_name || 'Walk-in Guest'} · {normalizePaymentMethodLabel(o.payment_method)} ·{' '}
+                      {o.created_at ? new Date(o.created_at).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi' }) : ''}
+                    </p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="font-black text-slate-900">KES {Number(o.total_amount || 0).toLocaleString()}</p>
+                    <p className="text-[10px] text-slate-400">{o.status || 'Pending'}</p>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </SlideOverDrawer>
     </div>
   );
