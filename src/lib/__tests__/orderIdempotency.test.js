@@ -4,6 +4,8 @@ import {
     insertOrderWithIdempotency,
     makeOrderIdempotencyKey,
 } from '../orderIdempotency';
+import { insertOrderItems } from '../productCosting';
+import { deduplicateCorruptedOrderItems } from '../posPrintService';
 
 describe('orderIdempotency', () => {
     it('generates RFC 4122 v4 UUID keys', () => {
@@ -84,5 +86,53 @@ describe('orderIdempotency', () => {
 
         expect(res.skipped).toBe(true);
         expect(insertItemsFn).not.toHaveBeenCalled();
+    });
+
+    it('normalizes mismatched object keys when inserting cart items + delivery/package fee rows', async () => {
+        const insert = vi.fn().mockResolvedValue({ error: null });
+        const supabaseMock = { from: vi.fn(() => ({ insert })) };
+
+        const res = await insertOrderItems(supabaseMock, [
+            {
+                order_id: 'ord-1',
+                item_name: 'Jollof Rice',
+                quantity: 1,
+                price: 750,
+                cost_price: 200,
+                cogs_percent: 25,
+                commission_percent: 0,
+                discount_amount: 0,
+            },
+            {
+                order_id: 'ord-1',
+                item_name: 'Delivery Fee',
+                quantity: 1,
+                price: 200,
+                instructions: 'Distance: 2.0 km',
+                status: 'Pending',
+            },
+        ]);
+
+        expect(res.error).toBeNull();
+        expect(insert).toHaveBeenCalledTimes(1);
+        const sentRows = insert.mock.calls[0][0];
+        expect(sentRows).toHaveLength(2);
+        expect(Object.keys(sentRows[0]).sort()).toEqual(Object.keys(sentRows[1]).sort());
+        expect(sentRows[1].cogs_percent).toBe(0);
+        expect(sentRows[1].discount_amount).toBe(0);
+    });
+
+    it('deduplicates corrupted double-inserted order items when raw sum is 2x totalAmount', () => {
+        const duplicated = [
+            { item_name: 'Nigerian Party Jollof rice', quantity: 1, price: 750, instructions: '' },
+            { item_name: 'Efo riro Soup', quantity: 1, price: 1490, instructions: 'Fried / Stewed Chicken' },
+            { item_name: 'Nigerian Party Jollof rice', quantity: 1, price: 750, instructions: '' },
+            { item_name: 'Efo riro Soup', quantity: 1, price: 1490, instructions: 'Fried / Stewed Chicken' },
+        ];
+        const cleaned = deduplicateCorruptedOrderItems(duplicated, 2240, 0);
+        expect(cleaned).toHaveLength(2);
+
+        const legitimate = deduplicateCorruptedOrderItems(duplicated, 4480, 0);
+        expect(legitimate).toHaveLength(4);
     });
 });

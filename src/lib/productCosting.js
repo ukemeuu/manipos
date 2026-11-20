@@ -196,10 +196,27 @@ export async function insertOrderItems(supabaseClient, rows) {
   const list = Array.isArray(rows) ? rows : [];
   if (list.length === 0) return { error: null };
 
-  let attempt = list.map((row) => ({
-    ...row,
-    cost_price: Number(row.cost_price) || 0,
-  }));
+  const numericZeroCols = new Set(['cost_price', 'cogs_percent', 'commission_percent', 'discount_amount']);
+  const allKeys = Array.from(
+    list.reduce((set, row) => {
+      Object.keys(row || {}).forEach((k) => set.add(k));
+      return set;
+    }, new Set(['cost_price']))
+  );
+
+  // PostgREST rejects bulk inserts with PGRST102 ("All object keys must match")
+  // if e.g. cart rows carry cogs_percent/commission_percent while Delivery/Package Fee rows omit them.
+  let attempt = list.map((row) => {
+    const normalized = {};
+    allKeys.forEach((key) => {
+      if (key in (row || {}) && row[key] !== undefined) {
+        normalized[key] = numericZeroCols.has(key) ? (Number(row[key]) || 0) : row[key];
+      } else {
+        normalized[key] = numericZeroCols.has(key) ? 0 : null;
+      }
+    });
+    return normalized;
+  });
 
   for (let i = 0; i <= COSTING_COLS.length + 4; i += 1) {
     const res = await supabaseClient.from('pos_order_items').insert(attempt);

@@ -10,7 +10,7 @@ import {
   processOrderInventoryDepletion,
   processVoidOrderInventoryDisposition,
 } from '../../lib/inventoryErpEngine';
-import { printCashierSlips, printKitchenSlips, printAllOrderSlips } from '../../lib/posPrintService';
+import { printCashierSlips, printKitchenSlips, printAllOrderSlips, deduplicateCorruptedOrderItems } from '../../lib/posPrintService';
 import { getBusinessDayStartIso } from '../../lib/posShiftService';
 import { updatePojOrderStatus } from '../../services/data/pojSyncService';
 import { normalizeChannelLabel, isMicrositeOrder } from '../../lib/orderChannel';
@@ -269,6 +269,7 @@ export function LiveOrdersView({
   const [paymentEditOpen, setPaymentEditOpen] = useState(false);
   const [editPaymentMethod, setEditPaymentMethod] = useState('Cash');
   const [editPaymentStatus, setEditPaymentStatus] = useState('Paid');
+  const [editSalesChannel, setEditSalesChannel] = useState('');
   const [editPaymentRef, setEditPaymentRef] = useState('');
   const [receiptUploading, setReceiptUploading] = useState(false);
   const [editPaymentReason, setEditPaymentReason] = useState('');
@@ -792,10 +793,11 @@ export function LiveOrdersView({
     }
   };
 
-  const openPaymentEditor = (order) => {
+  const openPaymentEditor = (order, { settleMode = false } = {}) => {
     if (!order) return;
     setEditPaymentMethod(order.payment_method || 'Cash');
-    setEditPaymentStatus(order.payment_status || 'Paid');
+    setEditPaymentStatus(settleMode ? 'Paid' : (order.payment_status || 'Paid'));
+    setEditSalesChannel(normalizeChannelLabel(order) || order.sales_channel || order.order_channel || 'Dine-in');
     setEditPaymentRef(order.mpesa_receipt_number || order.mpesa_receipt || '');
     setEditPaymentReason('');
     setPaymentEditOpen(true);
@@ -806,6 +808,7 @@ export function LiveOrdersView({
     if (!selectedOrder?.id || !restaurantId) return;
     const nextMethod = String(editPaymentMethod || '').trim();
     const nextStatus = String(editPaymentStatus || '').trim() || 'Paid';
+    const nextChannel = String(editSalesChannel || '').trim();
     const nextRef = String(editPaymentRef || '').trim();
     const reason = String(editPaymentReason || '').trim();
     if (!nextMethod) {
@@ -818,7 +821,9 @@ export function LiveOrdersView({
     try {
       const prevMethod = selectedOrder.payment_method || 'Cash';
       const prevStatus = selectedOrder.payment_status || 'Pending';
-      const changeNote = `[Payment changed: ${prevMethod} → ${nextMethod}${reason ? ` (${reason})` : ''}]`;
+      const prevChannel = normalizeChannelLabel(selectedOrder) || selectedOrder.sales_channel || selectedOrder.order_channel || '';
+      const channelNote = nextChannel && nextChannel !== prevChannel ? ` | Channel: ${prevChannel || 'Unset'} → ${nextChannel}` : '';
+      const changeNote = `[Settled/Payment: ${prevMethod} → ${nextMethod}${channelNote}${reason ? ` (${reason})` : ''}]`;
       const nextNotes = selectedOrder.notes
         ? `${selectedOrder.notes}\n${changeNote}`
         : changeNote;
@@ -826,6 +831,7 @@ export function LiveOrdersView({
       const patch = {
         payment_method: nextMethod,
         payment_status: nextStatus,
+        ...(nextChannel ? { sales_channel: nextChannel, order_channel: nextChannel } : {}),
         ...(nextRef ? { mpesa_receipt_number: nextRef } : {}),
         notes: nextNotes,
       };
@@ -835,7 +841,7 @@ export function LiveOrdersView({
 
       let updatedLocally = false;
       if (!selectedOrder._fromPoj) {
-        const optionalCols = ['mpesa_receipt_number', 'paid_at', 'payment_status', 'notes'];
+        const optionalCols = ['sales_channel', 'order_channel', 'mpesa_receipt_number', 'paid_at', 'payment_status', 'notes'];
         let workingPatch = { ...patch };
         let res = null;
         for (let i = 0; i <= optionalCols.length; i += 1) {
@@ -924,13 +930,13 @@ export function LiveOrdersView({
       return [];
     };
     const posItems = parseArr(order?.pos_order_items);
-    if (posItems.length > 0) return posItems;
+    if (posItems.length > 0) return deduplicateCorruptedOrderItems(posItems, order?.total_amount, order?.discount);
     const nestedItems = parseArr(order?.items);
-    if (nestedItems.length > 0) return nestedItems;
+    if (nestedItems.length > 0) return deduplicateCorruptedOrderItems(nestedItems, order?.total_amount, order?.discount);
     const lineItems = parseArr(order?.line_items);
-    if (lineItems.length > 0) return lineItems;
+    if (lineItems.length > 0) return deduplicateCorruptedOrderItems(lineItems, order?.total_amount, order?.discount);
     const orderItems = parseArr(order?.order_items);
-    if (orderItems.length > 0) return orderItems;
+    if (orderItems.length > 0) return deduplicateCorruptedOrderItems(orderItems, order?.total_amount, order?.discount);
     return [];
   };
 
@@ -1396,15 +1402,34 @@ export function LiveOrdersView({
                     <button
                       type="button"
                       disabled={busy}
-                      onClick={() => openVoidModal(order, 'Returned', 'Duplicate Order')}
-                      className="flex-1 py-3 px-4 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-black flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer"
+                      onClick={() => {
+                        setSelectedOrder(order);
+                        openPaymentEditor(order, { settleMode: true });
+                      }}
+                      className={`flex-1 py-2.5 px-3 text-xs font-black flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer ${
+                        String(order.payment_status || '').toLowerCase() === 'paid'
+                          ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700'
+                          : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                      }`}
                     >
-                      <Ban size={14} /> Return Order
+                      <CreditCard size={13} />
+                      {String(order.payment_status || '').toLowerCase() === 'paid' ? 'Channel / Pay' : 'Settle'}
                     </button>
                     <button
                       type="button"
-                      onClick={() => setSelectedOrder(order)}
-                      className="flex-1 py-3 px-4 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                      disabled={busy}
+                      onClick={() => openVoidModal(order, 'Returned', 'Duplicate Order')}
+                      className="flex-1 py-2.5 px-3 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-black flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer"
+                    >
+                      <Ban size={13} /> Return Order
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPaymentEditOpen(false);
+                        setSelectedOrder(order);
+                      }}
+                      className="flex-1 py-2.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                     >
                       <ExternalLink size={13} /> Details
                     </button>
@@ -1667,17 +1692,39 @@ export function LiveOrdersView({
                 <div className="flex items-center justify-between">
                   <h4 className="font-black text-slate-900 flex items-center gap-1.5">
                     <CreditCard size={14} className="text-amber-700" />
-                    Change Mode of Payment
+                    Settle Order / Update Channel & Payment
                   </h4>
                   <span className="text-[10px] font-bold text-amber-800 uppercase">
                     Current: {selectedOrder.payment_method || 'Cash'}
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   <div>
                     <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
-                      New Payment Method
+                      Sales Channel
+                    </label>
+                    <select
+                      value={editSalesChannel}
+                      onChange={(e) => setEditSalesChannel(e.target.value)}
+                      className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-2 text-xs font-bold text-slate-900"
+                    >
+                      {Array.from(
+                        new Set([
+                          ...(editSalesChannel ? [editSalesChannel] : []),
+                          ...CHANNEL_OPTIONS.filter((c) => c !== 'All Channels'),
+                          'Web POS',
+                        ])
+                      ).map((ch) => (
+                        <option key={ch} value={ch}>
+                          {ch}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                      Payment Method
                     </label>
                     <select
                       value={editPaymentMethod}

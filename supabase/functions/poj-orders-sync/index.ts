@@ -694,7 +694,9 @@ serve(async (req) => {
 
         if (itemRows.length > 0) {
           const itemPojIds = itemRows.map((r) => String(r.source_poj_id));
+          const targetOrderIds = Array.from(new Set(itemRows.map((r) => String(r.order_id))));
           const seenItemIds = new Set<string>();
+          const ordersWithExistingItems = new Set<string>();
           for (let i = 0; i < itemPojIds.length; i += 200) {
             const { data: existingItems } = await maniAdmin
               .from('pos_order_items')
@@ -704,7 +706,18 @@ serve(async (req) => {
               seenItemIds.add(String(row.source_poj_id));
             }
           }
-          const missingItems = itemRows.filter((r) => !seenItemIds.has(String(r.source_poj_id)));
+          for (let i = 0; i < targetOrderIds.length; i += 200) {
+            const { data: orderItems } = await maniAdmin
+              .from('pos_order_items')
+              .select('order_id')
+              .in('order_id', targetOrderIds.slice(i, i + 200));
+            for (const row of orderItems || []) {
+              if (row.order_id) ordersWithExistingItems.add(String(row.order_id));
+            }
+          }
+          const missingItems = itemRows.filter(
+            (r) => !seenItemIds.has(String(r.source_poj_id)) && !ordersWithExistingItems.has(String(r.order_id))
+          );
           if (missingItems.length > 0) {
             const { error: itemInsertErr } = await maniAdmin
               .from('pos_order_items')

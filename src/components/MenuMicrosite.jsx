@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { supabase } from '../lib/supabase';
+import { supabase, setTenantContext } from '../lib/supabase';
 import { Clock, ShoppingCart, Search, Utensils, Award, CheckCircle, ArrowLeft, Loader2, Plus, Minus, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { recordQrScan } from '../lib/qrScanService';
@@ -1621,6 +1621,10 @@ export function MenuMicrosite({ onBack, onStaffLogin, onAdminLogin, defaultBrand
                 notes: finalNotes,
                 ...(restaurantId ? { restaurant_id: restaurantId } : {})
             };
+
+            if (restaurantId) {
+                setTenantContext(restaurantId);
+            }
 
             // 1. Insert order header (idempotent: retries of the same cart never create a duplicate row)
             let orderData = createdOrderRef.current;

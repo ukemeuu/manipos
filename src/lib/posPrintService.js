@@ -187,6 +187,41 @@ function normalizeItems(rawItems = []) {
   }));
 }
 
+/**
+ * Guards against orders whose `pos_order_items` rows were duplicated by a
+ * concurrent submit or cross-DB sync (e.g. 2x identical items totaling 4,480
+ * while `order.total_amount` is 2,240). Only deduplicates when the raw item sum
+ * significantly exceeds the expected order subtotal and deduplicating brings it
+ * in line with the order total.
+ */
+export function deduplicateCorruptedOrderItems(rawItems = [], totalAmount = 0, discount = 0) {
+  const list = Array.isArray(rawItems) ? rawItems : [];
+  const expectedSubtotal = Number(totalAmount || 0) + Number(discount || 0);
+  if (list.length < 2 || expectedSubtotal <= 0) return list;
+
+  const lineAmount = (it) =>
+    Number(it?.price ?? it?.unitPrice ?? it?.unit_price ?? 0) * Number(it?.quantity || 1);
+  const rawSum = list.reduce((sum, it) => sum + lineAmount(it), 0);
+  if (rawSum <= expectedSubtotal * 1.4) return list;
+
+  const seen = new Set();
+  const deduped = [];
+  for (const it of list) {
+    const name = String(it?.item_name || it?.title || it?.name || '').trim().toLowerCase();
+    const qty = Number(it?.quantity || 1);
+    const price = Number(it?.price ?? it?.unitPrice ?? it?.unit_price ?? 0);
+    const note = String(it?.instructions || it?.summary || it?.note || it?.modifiers || '').trim().toLowerCase();
+    const sig = `${name}|${qty}|${price}|${note}`;
+    if (seen.has(sig)) continue;
+    seen.add(sig);
+    deduped.push(it);
+  }
+
+  if (deduped.length === list.length) return list;
+  const dedupedSum = deduped.reduce((sum, it) => sum + lineAmount(it), 0);
+  return dedupedSum <= expectedSubtotal + 1 ? deduped : list;
+}
+
 function normalizeReceipt(receipt = {}) {
   return {
     ...receipt,
@@ -305,7 +340,11 @@ function buildOrderMetaBlock(receipt, dateFormatted) {
 
 export function buildCashierSlipsHTML(rawReceipt, brandOverride = null, { includeKot = false } = {}) {
   const receipt = normalizeReceipt(rawReceipt);
-  const items = normalizeItems(receipt.items || receipt.pos_order_items);
+  const items = deduplicateCorruptedOrderItems(
+    normalizeItems(receipt.items || receipt.pos_order_items),
+    receipt.total_amount,
+    receipt.discount
+  );
   const totalAmount = receipt.total_amount;
   const discount = receipt.discount;
   const netBase = totalAmount / 1.18;
