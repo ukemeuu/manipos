@@ -501,17 +501,15 @@ serve(async (req) => {
       if (supplierAggMap.size > 0) {
         const { data: exSup } = await maniAdmin
           .from('suppliers')
-          .select('id, source_poj_id, name')
+          .select('id, name')
           .eq('restaurant_id', restaurantId);
         const byName = new Set((exSup || []).map((s) => String(s.name || '').trim().toLowerCase()));
         const toInsertSup = Array.from(supplierAggMap.values())
           .filter((s) => !byName.has(s.name.toLowerCase()))
           .map((s) => ({
             restaurant_id: restaurantId,
-            source_poj_id: s.source_poj_id,
             name: s.name,
             phone: s.phone,
-            category: s.category,
           }));
         if (toInsertSup.length > 0) {
           const { error: supErr } = await maniAdmin.from('suppliers').insert(toInsertSup);
