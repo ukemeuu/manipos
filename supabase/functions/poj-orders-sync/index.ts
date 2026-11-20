@@ -463,34 +463,55 @@ serve(async (req) => {
         return Array.isArray(json) ? json : [];
       };
 
-      const [pojSuppliers, pojInvRaw, pojStockRaw, pojPOs] = await Promise.all([
-        fetchPoj('suppliers'),
+      const [pojInv, pojPOs, pojExpenses] = await Promise.all([
         fetchPoj('inventory_items'),
-        fetchPoj('stock_items'),
         fetchPoj('purchase_orders'),
+        fetchPoj('expenses'),
       ]);
-      const pojInv = pojInvRaw.length > 0 ? pojInvRaw : pojStockRaw;
 
-      // 1. Suppliers
+      // 1. Suppliers (aggregated from POJ purchase_orders, inventory_items, and expenses)
+      const supplierAggMap = new Map<string, { name: string; phone: string | null; category: string; source_poj_id: string }>();
+      const addCandidateSupplier = (rawName: unknown, phone: unknown, category: unknown, srcId: string) => {
+        const cleanName = String(rawName || '').trim();
+        if (!cleanName || cleanName.toLowerCase() === 'supplier') return;
+        const key = cleanName.toLowerCase();
+        const existing = supplierAggMap.get(key);
+        if (!existing) {
+          supplierAggMap.set(key, {
+            name: cleanName,
+            phone: phone ? String(phone).trim() : null,
+            category: category ? String(category).trim() : 'General',
+            source_poj_id: srcId,
+          });
+        } else if (!existing.phone && phone) {
+          existing.phone = String(phone).trim();
+        }
+      };
+      for (const po of pojPOs) {
+        addCandidateSupplier(po.supplier_name || po.supplier, po.supplier_phone, po.category, `po-${po.id}`);
+      }
+      for (const inv of pojInv) {
+        addCandidateSupplier(inv.supplier_name || inv.supplier, inv.supplier_phone, inv.category, `inv-${inv.id}`);
+      }
+      for (const ex of pojExpenses) {
+        addCandidateSupplier(ex.supplier || ex.vendor, null, ex.category, `exp-${ex.id}`);
+      }
+
       let suppliersImported = 0;
-      if (pojSuppliers.length > 0) {
+      if (supplierAggMap.size > 0) {
         const { data: exSup } = await maniAdmin
           .from('suppliers')
           .select('id, source_poj_id, name')
           .eq('restaurant_id', restaurantId);
-        const byPoj = new Set((exSup || []).map((s) => String(s.source_poj_id || '')));
         const byName = new Set((exSup || []).map((s) => String(s.name || '').trim().toLowerCase()));
-        const toInsertSup = pojSuppliers
-          .filter((s) => !byPoj.has(String(s.id)) && !byName.has(String(s.name || '').trim().toLowerCase()))
+        const toInsertSup = Array.from(supplierAggMap.values())
+          .filter((s) => !byName.has(s.name.toLowerCase()))
           .map((s) => ({
             restaurant_id: restaurantId,
-            source_poj_id: String(s.id),
-            name: String(s.name || 'Supplier').trim(),
-            contact_name: s.contact_name || s.contact_person || null,
-            phone: s.phone || s.phone_number || null,
-            email: s.email || null,
-            category: s.category || 'General',
-            created_at: s.created_at || new Date().toISOString(),
+            source_poj_id: s.source_poj_id,
+            name: s.name,
+            phone: s.phone,
+            category: s.category,
           }));
         if (toInsertSup.length > 0) {
           const { error: supErr } = await maniAdmin.from('suppliers').insert(toInsertSup);
@@ -576,7 +597,7 @@ serve(async (req) => {
         suppliersImported,
         inventoryImported,
         purchaseOrdersImported,
-        totalPojSuppliers: pojSuppliers.length,
+        totalPojSuppliers: supplierAggMap.size,
         totalPojInventory: pojInv.length,
         totalPojPOs: pojPOs.length,
         warnings,

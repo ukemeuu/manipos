@@ -260,6 +260,7 @@ export function OrdaInventoryErpView({
         trnRes,
         poRes,
         setRes,
+        supRes,
       ] = await Promise.all([
         supabase.from('inventory_stores').select('*').eq('restaurant_id', restaurantId).order('created_at', { ascending: true }),
         supabase.from('inventory_store_stock').select('*').eq('restaurant_id', restaurantId),
@@ -271,8 +272,9 @@ export function OrdaInventoryErpView({
         supabase.from('menu_modifier_groups').select('*').eq('restaurant_id', restaurantId),
         supabase.from('inventory_stock_counts').select('*').eq('restaurant_id', restaurantId).order('created_at', { ascending: false }).limit(50),
         supabase.from('inventory_transfers').select('*').eq('restaurant_id', restaurantId).order('created_at', { ascending: false }).limit(100),
-        supabase.from('purchase_orders').select('*, purchase_order_items (*)').eq('restaurant_id', restaurantId).order('created_at', { ascending: false }).limit(80),
+        supabase.from('purchase_orders').select('*, purchase_order_items (*)').eq('restaurant_id', restaurantId).order('created_at', { ascending: false }).limit(1000),
         supabase.from('inventory_settings').select('*').eq('restaurant_id', restaurantId).maybeSingle(),
+        supabase.from('suppliers').select('*').eq('restaurant_id', restaurantId).order('name', { ascending: true }),
       ]);
 
       if (!stRes.error) {
@@ -291,6 +293,7 @@ export function OrdaInventoryErpView({
       if (!trnRes.error) setTransfers(trnRes.data || []);
       if (!poRes.error) setPurchaseOrders(poRes.data || []);
       if (!setRes.error && setRes.data) setInvSettings(setRes.data);
+      if (!supRes.error && Array.isArray(supRes.data)) setLocalSuppliers(supRes.data);
     } catch (err) {
       console.warn('Inventory ERP load note:', err);
     } finally {
