@@ -722,19 +722,22 @@ export function AdminDashboard({
             : null;
           if (rpcStaff && rpcStaff.length > 0) {
             setStaffList(rpcStaff);
-          } else {
+          }
+          if (!rpcStaff || rpcStaff.length === 0 || rpcStaff.some((s) => s.has_pin === undefined)) {
             supabase.functions
               .invoke('poj-orders-sync', {
                 body: { action: 'list_staff', restaurant_id: currentRestaurantId, tenant_slug: resolvedSlug },
               })
               .then(({ data }) => {
-                if (Array.isArray(data?.staff)) {
+                if (Array.isArray(data?.staff) && data.staff.length > 0) {
                   setStaffList(data.staff);
-                } else {
+                } else if (!rpcStaff || rpcStaff.length === 0) {
                   setStaffList([]);
                 }
               })
-              .catch(() => setStaffList([]));
+              .catch(() => {
+                if (!rpcStaff || rpcStaff.length === 0) setStaffList([]);
+              });
           }
         }
 
@@ -3020,8 +3023,8 @@ export function AdminDashboard({
                     <div className="flex flex-wrap gap-2 mb-3">
                       {[
                         { id: 'all', label: `All (${staffList.length})` },
-                        { id: 'pin', label: `PIN Terminal Staff (${staffList.filter((s) => Boolean(s.has_pin || s.pin_code || s.pin_hash)).length})` },
-                        { id: 'email', label: `Email Staff (${staffList.filter((s) => !s.has_pin && !s.pin_code && !s.pin_hash).length})` },
+                        { id: 'pin', label: `PIN Terminal Staff (${staffList.filter((s) => Boolean(s.has_pin || s.pin_code || s.pin_hash || (!s.email && !s.staff_code))).length})` },
+                        { id: 'email', label: `Email Staff (${staffList.filter((s) => !(s.has_pin || s.pin_code || s.pin_hash || (!s.email && !s.staff_code))).length})` },
                       ].map((tab) => (
                         <button
                           key={tab.id}
@@ -3054,13 +3057,13 @@ export function AdminDashboard({
                         <tbody className="divide-y divide-slate-900/80 text-sm">
                           {staffList
                             .filter((staff) => {
-                              const isPin = Boolean(staff.has_pin || staff.pin_code || staff.pin_hash);
+                              const isPin = Boolean(staff.has_pin || staff.pin_code || staff.pin_hash || (!staff.email && !staff.staff_code));
                               if (staffAuthFilter === 'pin') return isPin;
                               if (staffAuthFilter === 'email') return !isPin;
                               return true;
                             })
                             .map(staff => {
-                            const isPin = Boolean(staff.has_pin || staff.pin_code || staff.pin_hash);
+                            const isPin = Boolean(staff.has_pin || staff.pin_code || staff.pin_hash || (!staff.email && !staff.staff_code));
                             return (
                             <tr key={staff.id} className="hover:bg-slate-900/20 transition-colors">
                               <td className="py-4 px-6 font-bold text-white">{staff.name}</td>

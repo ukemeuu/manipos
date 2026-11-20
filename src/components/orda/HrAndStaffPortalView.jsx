@@ -930,8 +930,8 @@ export function HrAndStaffPortalView({
                 <div className="flex gap-1.5">
                   {[
                     { id: 'all', label: `All (${staffList.length})` },
-                    { id: 'email', label: `Email Staff (${staffList.filter((s) => !s.has_pin && !s.pin_code && !s.pin_hash).length})` },
-                    { id: 'pin', label: `PIN Terminals (${staffList.filter((s) => Boolean(s.has_pin || s.pin_code || s.pin_hash)).length})` },
+                    { id: 'email', label: `Email Staff (${staffList.filter((s) => !(s.has_pin || s.pin_code || s.pin_hash || (!s.email && !s.staff_code))).length})` },
+                    { id: 'pin', label: `PIN Terminals (${staffList.filter((s) => Boolean(s.has_pin || s.pin_code || s.pin_hash || (!s.email && !s.staff_code))).length})` },
                   ].map((t) => (
                     <button
                       key={t.id}
@@ -969,7 +969,7 @@ export function HrAndStaffPortalView({
               {staffList
                 .filter((s) => (dirFilter === 'all' ? true : dirFilter === 'active' ? s.active !== false : s.active === false))
                 .filter((s) => {
-                  const isPin = Boolean(s.has_pin || s.pin_code || s.pin_hash);
+                  const isPin = Boolean(s.has_pin || s.pin_code || s.pin_hash || (!s.email && !s.staff_code));
                   if (dirAuthFilter === 'pin') return isPin;
                   if (dirAuthFilter === 'email') return !isPin;
                   return true;

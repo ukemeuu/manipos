@@ -319,8 +319,8 @@ export function TeamRolesAndAccountView({
               <div className="flex gap-1.5">
                 {[
                   { id: 'all', label: `All (${staffList.length})` },
-                  { id: 'pin', label: `PIN Terminal Staff (${staffList.filter((s) => Boolean(s.has_pin || s.pin_code || s.pin_hash)).length})` },
-                  { id: 'email', label: `Email Staff (${staffList.filter((s) => !s.has_pin && !s.pin_code && !s.pin_hash).length})` },
+                  { id: 'pin', label: `PIN Terminal Staff (${staffList.filter((s) => Boolean(s.has_pin || s.pin_code || s.pin_hash || (!s.email && !s.staff_code))).length})` },
+                  { id: 'email', label: `Email Staff (${staffList.filter((s) => !(s.has_pin || s.pin_code || s.pin_hash || (!s.email && !s.staff_code))).length})` },
                 ].map((tab) => (
                   <button
                     key={tab.id}
@@ -348,14 +348,14 @@ export function TeamRolesAndAccountView({
               <tbody className="divide-y divide-slate-100">
                 {staffList
                   .filter((st) => {
-                    const isPin = Boolean(st.has_pin || st.pin_code || st.pin_hash);
+                    const isPin = Boolean(st.has_pin || st.pin_code || st.pin_hash || (!st.email && !st.staff_code));
                     if (staffTypeFilter === 'pin') return isPin;
                     if (staffTypeFilter === 'email') return !isPin;
                     return true;
                   })
                   .map((st) => {
                   const allowed = Array.isArray(st.branch_ids) ? st.branch_ids : [];
-                  const isPin = Boolean(st.has_pin || st.pin_code || st.pin_hash);
+                  const isPin = Boolean(st.has_pin || st.pin_code || st.pin_hash || (!st.email && !st.staff_code));
                   return (
                     <tr key={st.id}>
                       <td className="py-3 px-4 font-bold text-slate-900">{st.name}</td>
