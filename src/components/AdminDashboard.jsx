@@ -710,12 +710,17 @@ export function AdminDashboard({
           if (rpcStaff && rpcStaff.length > 0) {
             setStaffList(rpcStaff);
           } else {
-            supabase
-              .from('staff_access')
-              .select('id, name, email, role, active, permissions, branch_id, staff_code, department, designation, phone, created_at')
-              .eq('restaurant_id', currentRestaurantId)
-              .order('name')
-              .then(({ data: fbStaff }) => setStaffList(fbStaff || []))
+            supabase.functions
+              .invoke('poj-orders-sync', {
+                body: { action: 'list_staff', restaurant_id: currentRestaurantId, tenant_slug: resolvedSlug },
+              })
+              .then(({ data }) => {
+                if (Array.isArray(data?.staff)) {
+                  setStaffList(data.staff);
+                } else {
+                  setStaffList([]);
+                }
+              })
               .catch(() => setStaffList([]));
           }
           if (feedbackRes?.status === 'fulfilled' && !feedbackRes.value?.error) {
@@ -1080,18 +1085,25 @@ export function AdminDashboard({
         p_permissions: staffPermissions,
       });
       if (error || data?.success === false) {
-        if (editingStaff?.id && currentRestaurantId) {
-          const { error: directErr } = await supabase
-            .from('staff_access')
-            .update({
-              name: form.staffName.value,
-              email: form.email ? form.email.value : editingStaff.email,
-              role: form.role.value,
-              permissions: staffPermissions,
-            })
-            .eq('id', editingStaff.id)
-            .eq('restaurant_id', currentRestaurantId);
-          if (directErr) throw directErr;
+        if (currentRestaurantId) {
+          const { data: fnData, error: fnErr } = await supabase.functions.invoke('poj-orders-sync', {
+            body: {
+              action: 'save_staff',
+              restaurant_id: currentRestaurantId,
+              tenant_slug: tenantSlug,
+              staff: {
+                id: editingStaff?.id || null,
+                name: form.staffName.value,
+                email: form.email ? form.email.value : (editingStaff?.email || `${form.staffName.value.toLowerCase().replace(/\s+/g, '')}@${tenantSlug || 'demostore'}.com`),
+                role: form.role.value,
+                pin: newPin || null,
+                permissions: staffPermissions,
+              },
+            },
+          });
+          if (fnErr || !fnData?.ok) {
+            throw new Error(fnData?.error || fnErr?.message || 'Could not save staff member.');
+          }
         } else {
           throw error || new Error(data?.error || 'Could not save staff member.');
         }
@@ -2965,7 +2977,11 @@ export function AdminDashboard({
                                 },
                               });
                               if (error || !data?.ok) throw new Error(data?.error || error?.message || 'Sync failed');
-                              alert(`Synced ${data.staffImported || 0} staff accounts and ${data.requestsImported || 0} HR requests from POJ.`);
+                              if (Array.isArray(data.staff)) setStaffList(data.staff);
+                              const warnNote = Array.isArray(data.warnings) && data.warnings.length > 0
+                                ? `\nWarnings: ${data.warnings.slice(0, 3).join('; ')}`
+                                : '';
+                              alert(`Synced ${data.staffImported || 0} staff accounts and ${data.requestsImported || 0} HR requests from POJ.${warnNote}`);
                               fetchDashboardData();
                             } catch (err) {
                               alert('POJ staff sync note: ' + (err.message || err));

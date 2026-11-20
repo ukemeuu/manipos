@@ -123,6 +123,50 @@ serve(async (req) => {
       'Content-Type': 'application/json',
     };
 
+    // List all staff_access rows for this restaurant (bypasses revoke-all RLS for owner/email sessions)
+    if (body.action === 'list_staff') {
+      const { data: staffRows, error: sErr } = await maniAdmin
+        .from('staff_access')
+        .select('id, name, email, role, active, permissions, branch_id, staff_code, department, designation, phone, created_at')
+        .eq('restaurant_id', restaurantId)
+        .order('name');
+      if (sErr) return jsonResponse({ ok: false, error: sErr.message }, 500);
+      return jsonResponse({ ok: true, staff: staffRows || [] });
+    }
+
+    // Create or update a staff_access row for this restaurant
+    if (body.action === 'save_staff' && body.staff && typeof body.staff === 'object') {
+      const st = body.staff as Record<string, unknown>;
+      const patch: Record<string, unknown> = {
+        restaurant_id: restaurantId,
+        name: String(st.name || 'Staff').trim(),
+        email: st.email ? String(st.email).trim().toLowerCase() : null,
+        role: String(st.role || 'cashier').toLowerCase(),
+        permissions: Array.isArray(st.permissions) ? st.permissions : null,
+      };
+      if (st.pin && String(st.pin).trim().length >= 4) {
+        patch.pin_code = String(st.pin).trim();
+      }
+      if (st.id) {
+        const { data: upd, error: uErr } = await maniAdmin
+          .from('staff_access')
+          .update(patch)
+          .eq('id', String(st.id))
+          .eq('restaurant_id', restaurantId)
+          .select('id, name, email, role, active, permissions')
+          .single();
+        if (uErr) return jsonResponse({ ok: false, error: uErr.message }, 400);
+        return jsonResponse({ ok: true, staff: upd });
+      }
+      const { data: ins, error: iErr } = await maniAdmin
+        .from('staff_access')
+        .insert([{ ...patch, active: true }])
+        .select('id, name, email, role, active, permissions')
+        .single();
+      if (iErr) return jsonResponse({ ok: false, error: iErr.message }, 400);
+      return jsonResponse({ ok: true, staff: ins });
+    }
+
     // Sync all POJ staff (profiles + staff_access + staff_details) and their submitted HR requests
     if (body.action === 'sync_staff_and_hr') {
       const warnings: string[] = [];
@@ -161,16 +205,15 @@ serve(async (req) => {
 
       const { data: existingStaff } = await maniAdmin
         .from('staff_access')
-        .select('id, name, email, source_poj_user_id')
-        .eq('restaurant_id', restaurantId);
+        .select('id, name, email, source_poj_user_id, restaurant_id');
 
       const byPojUid = new Map<string, string>();
       const byEmail = new Map<string, string>();
       const byName = new Map<string, string>();
       for (const s of existingStaff || []) {
-        if (s.source_poj_user_id) byPojUid.set(String(s.source_poj_user_id), String(s.id));
+        if (s.source_poj_user_id && s.restaurant_id === restaurantId) byPojUid.set(String(s.source_poj_user_id), String(s.id));
         if (s.email) byEmail.set(String(s.email).toLowerCase(), String(s.id));
-        if (s.name) byName.set(normalizeName(s.name), String(s.id));
+        if (s.name && s.restaurant_id === restaurantId) byName.set(normalizeName(s.name), String(s.id));
       }
 
       let staffImported = 0;
@@ -334,7 +377,13 @@ serve(async (req) => {
         }
       }
 
-      return jsonResponse({ ok: true, staffImported, requestsImported, warnings });
+      const { data: finalStaff } = await maniAdmin
+        .from('staff_access')
+        .select('id, name, email, role, active, permissions, branch_id, staff_code, department, designation, phone, created_at')
+        .eq('restaurant_id', restaurantId)
+        .order('name');
+
+      return jsonResponse({ ok: true, staffImported, requestsImported, warnings, staff: finalStaff || [] });
     }
 
     // Fetch guest feedback directly from POJ Supabase
