@@ -193,8 +193,9 @@ export function HrAndStaffPortalView({
 }) {
   const isAdminMode = mode === 'hr-admin';
   const [subTab, setSubTab] = useState(isAdminMode ? 'requests' : 'overview');
-  const [reqFilter, setReqFilter] = useState('Pending');
+  const [reqFilter, setReqFilter] = useState('All');
   const [dirFilter, setDirFilter] = useState('active');
+  const [dirAuthFilter, setDirAuthFilter] = useState('all');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
@@ -835,19 +836,24 @@ export function HrAndStaffPortalView({
                 <h3 className="text-sm font-black text-slate-900">Unified Staff Requests Queue</h3>
                 <p className="text-[11px] text-slate-500">Leave, Salary Advances &amp; Loans across team (plus imported history).</p>
               </div>
-              <div className="flex gap-1.5">
-                {['Pending', 'Approved', 'Rejected', 'All'].map((f) => (
-                  <button
-                    key={f}
-                    type="button"
-                    onClick={() => setReqFilter(f)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
-                      reqFilter === f ? 'bg-[#0d0d0d] text-white' : 'bg-slate-100 text-slate-700'
-                    }`}
-                  >
-                    {f}
-                  </button>
-                ))}
+              <div className="flex gap-1.5 flex-wrap">
+                {['Pending', 'Approved', 'Rejected', 'All'].map((f) => {
+                  const cnt = f === 'All'
+                    ? unifiedRequests.length
+                    : unifiedRequests.filter((r) => String(r.status || 'Pending').toLowerCase() === f.toLowerCase()).length;
+                  return (
+                    <button
+                      key={f}
+                      type="button"
+                      onClick={() => setReqFilter(f)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
+                        reqFilter === f ? 'bg-[#0d0d0d] text-white' : 'bg-slate-100 text-slate-700'
+                      }`}
+                    >
+                      {f} ({cnt})
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -920,28 +926,54 @@ export function HrAndStaffPortalView({
           <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h3 className="text-sm font-black text-slate-900">Staff Directory &amp; Compliance</h3>
-              <div className="flex gap-1.5">
-                {[
-                  { id: 'active', label: `Active (${staffList.filter((s) => s.active !== false).length})` },
-                  { id: 'inactive', label: `Inactive (${staffList.filter((s) => s.active === false).length})` },
-                  { id: 'all', label: `All (${staffList.length})` },
-                ].map((f) => (
-                  <button
-                    key={f.id}
-                    type="button"
-                    onClick={() => setDirFilter(f.id)}
-                    className={`px-3 py-1 rounded-xl text-xs font-bold cursor-pointer ${
-                      dirFilter === f.id ? 'bg-[#0d0d0d] text-white' : 'bg-slate-100 text-slate-700'
-                    }`}
-                  >
-                    {f.label}
-                  </button>
-                ))}
+              <div className="flex flex-wrap gap-2">
+                <div className="flex gap-1.5">
+                  {[
+                    { id: 'all', label: `All (${staffList.length})` },
+                    { id: 'email', label: `Email Staff (${staffList.filter((s) => !s.has_pin && !s.pin_code && !s.pin_hash).length})` },
+                    { id: 'pin', label: `PIN Terminals (${staffList.filter((s) => Boolean(s.has_pin || s.pin_code || s.pin_hash)).length})` },
+                  ].map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setDirAuthFilter(t.id)}
+                      className={`px-3 py-1 rounded-xl text-xs font-bold cursor-pointer ${
+                        dirAuthFilter === t.id ? 'bg-amber-400 text-slate-950' : 'bg-slate-100 text-slate-700'
+                      }`}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex gap-1.5">
+                  {[
+                    { id: 'active', label: `Active (${staffList.filter((s) => s.active !== false).length})` },
+                    { id: 'inactive', label: `Inactive (${staffList.filter((s) => s.active === false).length})` },
+                    { id: 'all', label: `All (${staffList.length})` },
+                  ].map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setDirFilter(f.id)}
+                      className={`px-3 py-1 rounded-xl text-xs font-bold cursor-pointer ${
+                        dirFilter === f.id ? 'bg-[#0d0d0d] text-white' : 'bg-slate-100 text-slate-700'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {staffList
                 .filter((s) => (dirFilter === 'all' ? true : dirFilter === 'active' ? s.active !== false : s.active === false))
+                .filter((s) => {
+                  const isPin = Boolean(s.has_pin || s.pin_code || s.pin_hash);
+                  if (dirAuthFilter === 'pin') return isPin;
+                  if (dirAuthFilter === 'email') return !isPin;
+                  return true;
+                })
                 .map((s) => {
                   const docsMap = s.compliance_docs || {};
                   const pills = [

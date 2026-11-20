@@ -131,7 +131,10 @@ serve(async (req) => {
         .eq('restaurant_id', restaurantId)
         .order('name');
       if (sErr) return jsonResponse({ ok: false, error: sErr.message }, 500);
-      const safeRows = (staffRows || []).map(({ pin_hash: _ph, pin_code: _pc, ...rest }) => rest);
+      const safeRows = (staffRows || []).map(({ pin_hash: _ph, pin_code: _pc, ...rest }) => ({
+        ...rest,
+        has_pin: Boolean(_ph || _pc),
+      }));
       return jsonResponse({ ok: true, staff: safeRows });
     }
 
@@ -379,31 +382,60 @@ serve(async (req) => {
       ];
 
       let requestsImported = 0;
+      let requestsUpdated = 0;
       for (const tbl of hrTables) {
         const srcRows = await fetchPojTable(tbl.name);
         if (srcRows.length === 0) continue;
         const { data: existingRows } = await maniAdmin
           .from(tbl.name)
-          .select('source_poj_id')
+          .select('id, source_poj_id, staff_name, staff_id')
           .eq('restaurant_id', restaurantId);
-        const existingIds = new Set((existingRows || []).map((x) => String(x.source_poj_id)));
+        const existingByPojId = new Map<string, { id: string; staff_name?: string; staff_id?: string | null }>();
+        for (const x of existingRows || []) {
+          if (x.source_poj_id) existingByPojId.set(String(x.source_poj_id), x);
+        }
         const toInsert = srcRows
-          .filter((r) => !existingIds.has(String(r.id)))
+          .filter((r) => !existingByPojId.has(String(r.id)))
           .map(tbl.mapRow);
         if (toInsert.length > 0) {
           const { error: hrErr } = await maniAdmin.from(tbl.name).insert(toInsert);
           if (hrErr) warnings.push(`${tbl.name}: ${hrErr.message}`);
           else requestsImported += toInsert.length;
         }
+        for (const r of srcRows) {
+          const ex = existingByPojId.get(String(r.id));
+          if (!ex) continue;
+          const mapped = tbl.mapRow(r);
+          const needsRepair =
+            !ex.staff_name ||
+            ex.staff_name === 'Staff' ||
+            (!ex.staff_id && mapped.staff_id);
+          if (needsRepair) {
+            const { error: updErr } = await maniAdmin
+              .from(tbl.name)
+              .update({
+                staff_id: mapped.staff_id,
+                staff_name: mapped.staff_name,
+                staff_email: mapped.staff_email,
+                ...(tbl.name === 'loan_requests' ? { repayment_months: mapped.repayment_months } : {}),
+              })
+              .eq('id', ex.id);
+            if (!updErr) requestsUpdated += 1;
+          }
+        }
       }
 
       const { data: finalStaff } = await maniAdmin
         .from('staff_access')
-        .select('id, name, email, role, active, permissions, branch_id, staff_code, department, designation, phone, created_at')
+        .select('*')
         .eq('restaurant_id', restaurantId)
         .order('name');
+      const safeFinalStaff = (finalStaff || []).map(({ pin_hash: _ph, pin_code: _pc, ...rest }) => ({
+        ...rest,
+        has_pin: Boolean(_ph || _pc),
+      }));
 
-      return jsonResponse({ ok: true, staffImported, requestsImported, warnings, staff: finalStaff || [] });
+      return jsonResponse({ ok: true, staffImported, requestsImported, requestsUpdated, warnings, staff: safeFinalStaff });
     }
 
     // Fetch guest feedback directly from POJ Supabase

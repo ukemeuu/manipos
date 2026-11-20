@@ -72,6 +72,7 @@ export function TeamRolesAndAccountView({
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [supportPins, setSupportPins] = useState({});
+  const [staffTypeFilter, setStaffTypeFilter] = useState('all');
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
 
@@ -311,24 +312,58 @@ export function TeamRolesAndAccountView({
           </div>
 
           <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
-            <div className="p-4 border-b border-slate-100 font-black text-sm text-slate-900">
-              Staff Role & Multi-Location Assignments
+            <div className="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+              <span className="font-black text-sm text-slate-900">
+                Staff Role & Multi-Location Assignments
+              </span>
+              <div className="flex gap-1.5">
+                {[
+                  { id: 'all', label: `All (${staffList.length})` },
+                  { id: 'pin', label: `PIN Terminal Staff (${staffList.filter((s) => Boolean(s.has_pin || s.pin_code || s.pin_hash)).length})` },
+                  { id: 'email', label: `Email Staff (${staffList.filter((s) => !s.has_pin && !s.pin_code && !s.pin_hash).length})` },
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setStaffTypeFilter(tab.id)}
+                    className={`px-3 py-1 rounded-xl text-[11px] font-bold cursor-pointer ${
+                      staffTypeFilter === tab.id ? 'bg-[#0d0d0d] text-white' : 'bg-slate-100 text-slate-700'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
             </div>
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 border-b border-slate-200 text-[10px] uppercase text-slate-500">
                 <tr>
                   <th className="py-3 px-4">Staff Member</th>
+                  <th className="py-3 px-4">Access Type</th>
                   <th className="py-3 px-4">System Role</th>
                   <th className="py-3 px-4">Custom RBAC Role</th>
                   <th className="py-3 px-4">Allowed Store Locations</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {staffList.map((st) => {
+                {staffList
+                  .filter((st) => {
+                    const isPin = Boolean(st.has_pin || st.pin_code || st.pin_hash);
+                    if (staffTypeFilter === 'pin') return isPin;
+                    if (staffTypeFilter === 'email') return !isPin;
+                    return true;
+                  })
+                  .map((st) => {
                   const allowed = Array.isArray(st.branch_ids) ? st.branch_ids : [];
+                  const isPin = Boolean(st.has_pin || st.pin_code || st.pin_hash);
                   return (
                     <tr key={st.id}>
                       <td className="py-3 px-4 font-bold text-slate-900">{st.name}</td>
+                      <td className="py-3 px-4">
+                        <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${isPin ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800'}`}>
+                          {isPin ? 'PIN Terminal' : 'Email Staff'}
+                        </span>
+                      </td>
                       <td className="py-3 px-4 uppercase text-slate-500">{st.role}</td>
                       <td className="py-3 px-4">
                         <select

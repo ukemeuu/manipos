@@ -263,6 +263,7 @@ export function AdminDashboard({
   const [editingDiscount, setEditingDiscount] = useState(null);
   const [promoItemSearch, setPromoItemSearch] = useState("");
   const [staffList, setStaffList] = useState([]);
+  const [staffAuthFilter, setStaffAuthFilter] = useState('all');
   const [suppliers, setSuppliers] = useState([]);
   const [feedbackList, setFeedbackList] = useState([]);
   const [leadsList, setLeadsList] = useState([]);
@@ -3015,23 +3016,60 @@ export function AdminDashboard({
                       </div>
                     </div>
 
+                    {/* Staff Access Filter Tabs */}
+                    <div className="flex flex-wrap gap-2 mb-3">
+                      {[
+                        { id: 'all', label: `All (${staffList.length})` },
+                        { id: 'pin', label: `PIN Terminal Staff (${staffList.filter((s) => Boolean(s.has_pin || s.pin_code || s.pin_hash)).length})` },
+                        { id: 'email', label: `Email Staff (${staffList.filter((s) => !s.has_pin && !s.pin_code && !s.pin_hash).length})` },
+                      ].map((tab) => (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setStaffAuthFilter(tab.id)}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition-colors ${
+                            staffAuthFilter === tab.id
+                              ? 'bg-amber-400 text-slate-950'
+                              : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                          }`}
+                        >
+                          {tab.label}
+                        </button>
+                      ))}
+                    </div>
+
                     {/* Staff Access Table */}
                     <div className="bg-slate-900/40 border border-slate-900 rounded-2xl overflow-hidden shadow-inner">
                       <table className="w-full text-left border-collapse">
                         <thead>
                           <tr className="border-b border-slate-900/80 bg-slate-900/20 text-xs text-slate-500 font-bold uppercase tracking-wider">
                             <th className="py-4 px-6">Name</th>
+                            <th className="py-4 px-6">Login Type</th>
                             <th className="py-4 px-6">Email Address</th>
                             <th className="py-4 px-6">Role</th>
-                            <th className="py-4 px-6">Password</th>
+                            <th className="py-4 px-6">Password / PIN</th>
                             <th className="py-4 px-6 text-right">Actions</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-900/80 text-sm">
-                          {staffList.map(staff => (
+                          {staffList
+                            .filter((staff) => {
+                              const isPin = Boolean(staff.has_pin || staff.pin_code || staff.pin_hash);
+                              if (staffAuthFilter === 'pin') return isPin;
+                              if (staffAuthFilter === 'email') return !isPin;
+                              return true;
+                            })
+                            .map(staff => {
+                            const isPin = Boolean(staff.has_pin || staff.pin_code || staff.pin_hash);
+                            return (
                             <tr key={staff.id} className="hover:bg-slate-900/20 transition-colors">
                               <td className="py-4 px-6 font-bold text-white">{staff.name}</td>
-                              <td className="py-4 px-6 text-slate-300 font-mono text-xs">{staff.email || `${staff.name.toLowerCase().replace(/\s+/g, '')}@${tenantSlug || 'demostore'}.com`}</td>
+                              <td className="py-4 px-6">
+                                <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${isPin ? 'bg-amber-500/15 text-amber-300 border border-amber-500/20' : 'bg-sky-500/15 text-sky-300 border border-sky-500/20'}`}>
+                                  {isPin ? 'PIN Terminal' : 'Email Staff'}
+                                </span>
+                              </td>
+                              <td className="py-4 px-6 text-slate-300 font-mono text-xs">{staff.email || (isPin ? 'PIN Login Only' : `${staff.name.toLowerCase().replace(/\s+/g, '')}@${tenantSlug || 'demostore'}.com`)}</td>
                               <td className="py-4 px-6">
                                 <span className={`px-2.5 py-0.5 rounded-md text-xs font-bold uppercase tracking-wider ${staff.role === 'admin'
                                   ? 'bg-amber-500/10 text-amber-400 border border-amber-500/10'
@@ -3040,13 +3078,14 @@ export function AdminDashboard({
                                   {staff.role}
                                 </span>
                               </td>
-                              <td className="py-4 px-6 text-slate-400 font-mono">••••••••</td>
+                              <td className="py-4 px-6 text-slate-400 font-mono">{isPin ? '4-Digit PIN' : '••••••••'}</td>
                               <td className="py-4 px-6 text-right space-x-2">
                                 <button
                                   onClick={() => openStaffModal(staff)}
-                                  className="text-slate-400 hover:text-white p-1"
+                                  className="inline-flex items-center gap-1 text-amber-400 hover:text-amber-300 px-2 py-1 rounded-lg bg-amber-500/10 text-xs font-bold cursor-pointer"
+                                  title="Edit & Grant Rights"
                                 >
-                                  <Edit3 size={16} />
+                                  <Edit3 size={13} /> Grant Rights
                                 </button>
                                 <button
                                   onClick={() => handleDeleteStaff(staff.id)}
@@ -3056,7 +3095,8 @@ export function AdminDashboard({
                                 </button>
                               </td>
                             </tr>
-                          ))}
+                          );
+                          })}
                         </tbody>
                       </table>
                     </div>
