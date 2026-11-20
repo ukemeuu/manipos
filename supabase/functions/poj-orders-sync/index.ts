@@ -174,10 +174,12 @@ serve(async (req) => {
     // Sync all POJ staff (profiles + staff_access + staff_details) and their submitted HR requests
     if (body.action === 'sync_staff_and_hr') {
       const warnings: string[] = [];
-      const fetchPojTable = async (table: string) => {
+      const fetchPojTable = async (table: string, optional = false) => {
         const resp = await fetch(`${pojBaseUrl}/rest/v1/${table}?select=*&limit=500`, { headers: pojHeaders });
         if (!resp.ok) {
-          warnings.push(`${table}: HTTP ${resp.status}`);
+          if (!(optional && resp.status === 404)) {
+            warnings.push(`${table}: HTTP ${resp.status}`);
+          }
           return [];
         }
         const json = await resp.json().catch(() => []);
@@ -186,7 +188,7 @@ serve(async (req) => {
 
       const [pojProfiles, pojStaffDetails, pojTerminalPins] = await Promise.all([
         fetchPojTable('profiles'),
-        fetchPojTable('staff_details'),
+        fetchPojTable('staff_details', true),
         fetchPojTable('staff_access'),
       ]);
 
@@ -384,7 +386,7 @@ serve(async (req) => {
       let requestsImported = 0;
       let requestsUpdated = 0;
       for (const tbl of hrTables) {
-        const srcRows = await fetchPojTable(tbl.name);
+        const srcRows = await fetchPojTable(tbl.name, tbl.name === 'overtime_claims');
         if (srcRows.length === 0) continue;
         const { data: existingRows } = await maniAdmin
           .from(tbl.name)
@@ -614,6 +616,9 @@ serve(async (req) => {
         'void_disposition',
         'payment_status',
         'mpesa_receipt_number',
+        'paid_at',
+        'sales_channel',
+        'order_channel',
       ];
       let working: Record<string, unknown> = { ...(body.patch as Record<string, unknown>) };
       let lastStatus = 200;

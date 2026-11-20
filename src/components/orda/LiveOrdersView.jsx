@@ -847,9 +847,9 @@ export function LiveOrdersView({
       }
 
       let updatedLocally = false;
+      let workingPatch = { ...patch };
       if (!selectedOrder._fromPoj) {
         const optionalCols = ['sales_channel', 'order_channel', 'mpesa_receipt_number', 'paid_at', 'payment_status', 'notes'];
-        let workingPatch = { ...patch };
         let res = null;
         for (let i = 0; i <= optionalCols.length; i += 1) {
           res = await supabase
@@ -876,7 +876,7 @@ export function LiveOrdersView({
           tenantSlug,
           restaurantId,
           pojOrderId: selectedOrder.source_poj_id || selectedOrder.id,
-          patch,
+          patch: workingPatch,
         });
         updatedPoj = Boolean(pojRes?.ok);
         if (selectedOrder._fromPoj && !updatedPoj && pojRes?.error) {
