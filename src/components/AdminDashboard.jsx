@@ -679,9 +679,14 @@ export function AdminDashboard({
           .order('created_at', { ascending: true }),
       ];
 
+      const canLoadStaff = isAdmin || canDo(TAB_PERMISSION.staff);
+      if (canLoadStaff) {
+        phase2Tasks.push(
+          supabase.rpc('staff_list', { p_actor_id: pinUser.id || null })
+        );
+      }
       if (isAdmin) {
         phase2Tasks.push(
-          supabase.rpc('staff_list', { p_actor_id: pinUser.id || null }),
           supabase.from('pos_feedback').select('*').eq('restaurant_id', currentRestaurantId).order('created_at', { ascending: false }),
           resolvedSlug
             ? supabase.from('tenant_links').select('*').eq('tenant_id', resolvedSlug).order('display_order', { ascending: true })
@@ -692,7 +697,14 @@ export function AdminDashboard({
       }
 
       Promise.allSettled(phase2Tasks).then((p2) => {
-        const [discountsRes, branchesRes, staffRes, feedbackRes, linksRes, suppliersRes, auditRes] = p2;
+        const discountsRes = p2[0];
+        const branchesRes = p2[1];
+        let idx = 2;
+        const staffRes = canLoadStaff ? p2[idx++] : null;
+        const feedbackRes = isAdmin ? p2[idx++] : null;
+        const linksRes = isAdmin ? p2[idx++] : null;
+        const suppliersRes = isAdmin ? p2[idx++] : null;
+        const auditRes = isAdmin ? p2[idx++] : null;
 
         if (discountsRes?.status === 'fulfilled' && !discountsRes.value?.error) {
           setDiscounts(discountsRes.value?.data || []);
@@ -703,7 +715,7 @@ export function AdminDashboard({
           setBranches(branchesRes.value.data);
         }
 
-        if (isAdmin) {
+        if (canLoadStaff) {
           const rpcStaff = (staffRes?.status === 'fulfilled' && !staffRes.value?.error && Array.isArray(staffRes.value?.data))
             ? staffRes.value.data
             : null;
@@ -723,6 +735,9 @@ export function AdminDashboard({
               })
               .catch(() => setStaffList([]));
           }
+        }
+
+        if (isAdmin) {
           if (feedbackRes?.status === 'fulfilled' && !feedbackRes.value?.error) {
             setFeedbackList(feedbackRes.value?.data || []);
           }

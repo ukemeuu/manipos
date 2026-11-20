@@ -127,11 +127,12 @@ serve(async (req) => {
     if (body.action === 'list_staff') {
       const { data: staffRows, error: sErr } = await maniAdmin
         .from('staff_access')
-        .select('id, name, email, role, active, permissions, branch_id, staff_code, department, designation, phone, created_at')
+        .select('*')
         .eq('restaurant_id', restaurantId)
         .order('name');
       if (sErr) return jsonResponse({ ok: false, error: sErr.message }, 500);
-      return jsonResponse({ ok: true, staff: staffRows || [] });
+      const safeRows = (staffRows || []).map(({ pin_hash: _ph, pin_code: _pc, ...rest }) => rest);
+      return jsonResponse({ ok: true, staff: safeRows });
     }
 
     // Create or update a staff_access row for this restaurant
@@ -231,8 +232,7 @@ serve(async (req) => {
           email,
           role: normRole(p.role || d.role),
           phone: d.phone || p.phone || null,
-          department: d.department || null,
-          designation: d.designation || null,
+          job_title: d.designation || d.job_title || d.department || null,
           active: p.is_active !== false,
         });
       }
