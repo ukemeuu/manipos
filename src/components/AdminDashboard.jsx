@@ -4267,7 +4267,7 @@ export function AdminDashboard({
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-slate-900 border border-slate-800 w-full max-w-md p-8 rounded-3xl space-y-6"
+              className="bg-slate-900 border border-slate-800 w-full max-w-md max-h-[90vh] overflow-y-auto p-8 rounded-3xl space-y-6"
             >
               <div className="flex justify-between items-center">
                 <h3 className="text-xl font-black text-white">{editingItem.id ? 'Edit Menu Item' : 'Add Menu Item'}</h3>
@@ -4361,7 +4361,7 @@ export function AdminDashboard({
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-slate-900 border border-slate-800 w-full max-w-md p-8 rounded-3xl space-y-6"
+              className="bg-slate-900 border border-slate-800 w-full max-w-md max-h-[90vh] overflow-y-auto p-8 rounded-3xl space-y-6"
             >
               <div className="flex justify-between items-center">
                 <h3 className="text-xl font-black text-white">{editingStaff.id ? 'Edit Staff Account' : 'Add Staff Account'}</h3>
@@ -4463,7 +4463,7 @@ export function AdminDashboard({
                       ? 'This person has an explicit permission list. Untick everything and press reset to inherit their role defaults.'
                       : `Inheriting the ${(editingStaff.role || 'cashier')} role defaults. Tick any box to give this person an explicit list.`}
                   </p>
-                  <div className="max-h-56 overflow-y-auto pr-1 space-y-3">
+                  <div className="max-h-72 overflow-y-auto pr-1 space-y-3">
                     {Object.entries(PERMISSION_GROUPS).map(([group, perms]) => (
                       <div key={group}>
                         <div className="text-[10px] font-black uppercase tracking-widest text-slate-500 mb-1">{group}</div>
@@ -4518,7 +4518,7 @@ export function AdminDashboard({
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-slate-900 border border-slate-800 w-full max-w-md p-8 rounded-3xl space-y-6"
+              className="bg-slate-900 border border-slate-800 w-full max-w-md max-h-[90vh] overflow-y-auto p-8 rounded-3xl space-y-6"
             >
               <div className="flex justify-between items-center">
                 <h3 className="text-xl font-black text-white">{editingSupplier.id ? 'Edit Supplier' : 'Add Supplier'}</h3>
@@ -4603,7 +4603,7 @@ export function AdminDashboard({
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-slate-900 border border-slate-800 w-full max-w-md p-8 rounded-3xl space-y-6"
+              className="bg-slate-900 border border-slate-800 w-full max-w-md max-h-[90vh] overflow-y-auto p-8 rounded-3xl space-y-6"
             >
               <div className="flex justify-between items-center">
                 <h3 className="text-xl font-black text-white">{editingLink.id ? 'Edit Landing Link' : 'Add New Landing Link'}</h3>
