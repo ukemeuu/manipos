@@ -4401,7 +4401,7 @@ export function AdminDashboard({
                   </div>
                 )}
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className={`grid ${editingStaff.id && (editingStaff.has_pin || editingStaff.pin_code || editingStaff.pin_hash || (!editingStaff.email && !editingStaff.staff_code)) ? 'grid-cols-1' : 'grid-cols-2'} gap-4`}>
                   <div className="space-y-1">
                     <label className="text-xs font-bold text-slate-400 block">Role</label>
                     <select
@@ -4424,23 +4424,25 @@ export function AdminDashboard({
                     </select>
                   </div>
 
-                  <div className="space-y-1">
-                    <label className="text-xs font-bold text-slate-400 block">
-                      {(editingStaff.has_pin || editingStaff.pin_code || editingStaff.pin_hash || (!editingStaff.email && !editingStaff.staff_code && editingStaff.id))
-                        ? (editingStaff.id ? 'New PIN (Optional)' : '4-Digit PIN')
-                        : (editingStaff.id ? 'New PIN / Password (Optional)' : 'PIN / Password')}
-                    </label>
-                    <input
-                      name="password"
-                      type="text"
-                      inputMode="numeric"
-                      autoComplete="new-password"
-                      required={!editingStaff.id}
-                      defaultValue=""
-                      placeholder={editingStaff.id ? 'Leave blank to keep' : 'e.g. 1234'}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:border-amber-400 focus:outline-none font-medium"
-                    />
-                  </div>
+                  {!(editingStaff.id && (editingStaff.has_pin || editingStaff.pin_code || editingStaff.pin_hash || (!editingStaff.email && !editingStaff.staff_code))) && (
+                    <div className="space-y-1">
+                      <label className="text-xs font-bold text-slate-400 block">
+                        {(editingStaff.has_pin || editingStaff.pin_code || editingStaff.pin_hash || (!editingStaff.email && !editingStaff.staff_code))
+                          ? '4-Digit PIN'
+                          : (editingStaff.id ? 'New PIN / Password (Optional)' : 'PIN / Password')}
+                      </label>
+                      <input
+                        name="password"
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="new-password"
+                        required={!editingStaff.id}
+                        defaultValue=""
+                        placeholder={editingStaff.id ? 'Leave blank to keep' : 'e.g. 1234'}
+                        className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:border-amber-400 focus:outline-none font-medium"
+                      />
+                    </div>
+                  )}
                 </div>
 
                 {/* Granular permissions. An empty/untouched list inherits the
