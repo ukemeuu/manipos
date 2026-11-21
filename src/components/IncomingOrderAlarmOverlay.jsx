@@ -41,6 +41,16 @@ function extractDeliveryAddress(order) {
 
 export function IncomingOrderAlarmOverlay({ restaurantId, tenantSlug = '', staffName = 'Staff', staffRole = 'cashier' }) {
   const [pendingOrders, setPendingOrders] = useState([]);
+  const [dismissedOrderIds, setDismissedOrderIds] = useState(() => {
+    try {
+      const key = `manipos_dismissed_alarms_${restaurantId || 'default'}_${staffName || 'staff'}`;
+      const raw = sessionStorage.getItem(key);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return new Set(Array.isArray(parsed) ? parsed.map(String) : []);
+    } catch (_) {
+      return new Set();
+    }
+  });
   const [busyOrderId, setBusyOrderId] = useState(null);
   const [snoozedUntil, setSnoozedUntil] = useState(0);
   const [audioUnlocked, setAudioUnlocked] = useState(false);
@@ -189,15 +199,31 @@ export function IncomingOrderAlarmOverlay({ restaurantId, tenantSlug = '', staff
     };
   }, [restaurantId, tenantSlug]);
 
-  // Continuous loud alarm whenever pending incoming queue is non-empty
+  const visiblePendingOrders = pendingOrders.filter((o) => !dismissedOrderIds.has(String(o.id)));
+
+  // Continuous loud alarm whenever visible pending incoming queue is non-empty
   useEffect(() => {
-    if (pendingOrders.length > 0) {
+    if (visiblePendingOrders.length > 0) {
       startContinuousOrderAlarm();
     } else {
       stopContinuousOrderAlarm();
       setSnoozedUntil(0);
     }
-  }, [pendingOrders.length]);
+  }, [visiblePendingOrders.length]);
+
+  const dismissNotificationLocally = () => {
+    const next = new Set(dismissedOrderIds);
+    pendingOrders.forEach((o) => {
+      if (o?.id) next.add(String(o.id));
+    });
+    setDismissedOrderIds(next);
+    try {
+      const key = `manipos_dismissed_alarms_${restaurantId || 'default'}_${staffName || 'staff'}`;
+      sessionStorage.setItem(key, JSON.stringify(Array.from(next).slice(-100)));
+    } catch (_) {}
+    stopContinuousOrderAlarm();
+    setSnoozedUntil(0);
+  };
 
   const handleDecision = async (order, nextStatus) => {
     if (!order?.id || !restaurantId) return;
@@ -341,7 +367,7 @@ export function IncomingOrderAlarmOverlay({ restaurantId, tenantSlug = '', staff
     }
   };
 
-  if (pendingOrders.length === 0) {
+  if (visiblePendingOrders.length === 0) {
     const needsPushPrompt =
       !alertBannerDismissed &&
       notifPermission === 'default' &&
@@ -373,7 +399,7 @@ export function IncomingOrderAlarmOverlay({ restaurantId, tenantSlug = '', staff
     );
   }
 
-  const activeOrder = pendingOrders[0];
+  const activeOrder = visiblePendingOrders[0];
   const isSnoozed = snoozedUntil > Date.now();
   const items = Array.isArray(activeOrder.pos_order_items)
     ? activeOrder.pos_order_items
@@ -394,7 +420,7 @@ export function IncomingOrderAlarmOverlay({ restaurantId, tenantSlug = '', staff
             <div>
               <div className="flex items-center gap-2">
                 <span className="px-2 py-0.5 rounded-full bg-red-500 text-white text-[10px] font-black uppercase tracking-wider animate-pulse">
-                  Incoming Order ({pendingOrders.length} Waiting)
+                  Incoming Order ({visiblePendingOrders.length} Waiting)
                 </span>
                 <span className="text-xs font-mono font-black text-amber-300">
                   #{activeOrder.ticket_number || String(activeOrder.id).slice(0, 6)}
@@ -430,6 +456,16 @@ export function IncomingOrderAlarmOverlay({ restaurantId, tenantSlug = '', staff
             >
               {isSnoozed ? <VolumeX className="w-3.5 h-3.5 text-amber-400" /> : <Clock className="w-3.5 h-3.5" />}
               {isSnoozed ? 'Snoozed 30s' : 'Snooze 30s'}
+            </button>
+            <button
+              type="button"
+              data-testid="dismiss-order-alarm-btn"
+              onClick={dismissNotificationLocally}
+              title="Silence & hide this notification on your screen only (order stays pending for staff)"
+              aria-label="Close notification"
+              className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white cursor-pointer"
+            >
+              <X className="w-4 h-4" />
             </button>
           </div>
         </div>
