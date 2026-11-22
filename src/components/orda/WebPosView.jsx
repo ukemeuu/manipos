@@ -740,7 +740,24 @@ export function WebPosView({
         enabledSet.has(t.label.toLowerCase()) ||
         (t.aliases || []).some((a) => enabledSet.has(a.toLowerCase()))
     );
-    const base = filtered.length === 0 ? PAYMENT_TENDERS : filtered;
+    const customTenders = tendersConfig
+      .filter((t) => t.pos_enabled !== false && (t.is_custom || t.name))
+      .filter((t) => {
+        const key = String(t.code || t.name || '').toLowerCase().trim();
+        return !PAYMENT_TENDERS.some(
+          (std) =>
+            std.id.toLowerCase() === key ||
+            std.label.toLowerCase() === key ||
+            (std.aliases || []).some((a) => a.toLowerCase() === key)
+        );
+      })
+      .map((t) => ({
+        id: String(t.name || t.code).trim(),
+        label: String(t.name || t.code).trim(),
+        aliases: [String(t.code || t.name).trim()],
+        icon: CreditCard,
+      }));
+    const base = [...(filtered.length === 0 ? PAYMENT_TENDERS : filtered), ...customTenders];
     const withSplit = base.some((t) => t.id === 'Split Payment') ? base : [...base, splitTender];
     return String(salesChannel || '').toLowerCase() === 'microsite'
       ? withSplit.filter((t) => t.id !== 'Paid to App')

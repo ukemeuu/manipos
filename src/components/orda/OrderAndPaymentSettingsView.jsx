@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import {
   CreditCard, Plus, Trash2, Save, Loader2, Percent, Truck, ShieldAlert,
-  Building2, Clock, Check, Globe, Monitor, Smartphone
+  Building2, Clock, Check, Globe, Monitor, Smartphone, Edit3
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { DEFAULT_TENDERS } from '../../lib/orderCharges';
 import { SlideOverDrawer } from './SlideOverDrawer';
+import { CostingAndCommissionsPanel } from './CostingAndCommissionsPanel';
 
 const KENYA_BANKS_AND_WALLETS = [
   'KCB Bank Kenya',
@@ -41,6 +42,8 @@ export function OrderAndPaymentSettingsView({
   mode = 'payment-settings', // 'order-settings' | 'payment-settings'
   restaurantId,
   settings = {},
+  brands = [],
+  menuItems = [],
   onSettingsUpdated,
 }) {
   const [saving, setSaving] = useState(false);
@@ -476,15 +479,26 @@ export function OrderAndPaymentSettingsView({
                     />
                   </td>
                   <td className="py-2.5 px-4 text-right">
-                    {t.is_custom && (
+                    <div className="inline-flex items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => setTenders((prev) => prev.filter((_, i) => i !== idx))}
-                        className="text-rose-500 hover:text-rose-700"
+                        onClick={() => setCustomTenderModal({ ...t, editIndex: idx })}
+                        className="text-slate-600 hover:text-amber-700 font-bold inline-flex items-center gap-1 cursor-pointer"
+                        title="Edit payment method"
                       >
-                        <Trash2 size={14} />
+                        <Edit3 size={13} /> Edit
                       </button>
-                    )}
+                      {t.is_custom && (
+                        <button
+                          type="button"
+                          onClick={() => setTenders((prev) => prev.filter((_, i) => i !== idx))}
+                          className="text-rose-500 hover:text-rose-700 cursor-pointer"
+                          title="Delete custom payment method"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -650,6 +664,22 @@ export function OrderAndPaymentSettingsView({
         </button>
       </div>
 
+      {/* 3. Aggregator Channels & Per-Brand Commissions */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4 shadow-xs">
+        <div>
+          <h3 className="text-sm font-black text-slate-900">3. Aggregator Channels &amp; Per-Brand Commission Segments</h3>
+          <p className="text-xs text-slate-500">
+            Configure default aggregator commissions (Glovo, Uber Eats, Bolt Food, Microsite, WhatsApp) and segment commission rates per brand.
+          </p>
+        </div>
+        <CostingAndCommissionsPanel
+          restaurantId={restaurantId}
+          brands={brands}
+          items={menuItems}
+          onDataUpdated={onSettingsUpdated}
+        />
+      </div>
+
       {/* Add/Edit Charge Drawer */}
       <SlideOverDrawer
         open={Boolean(chargeDrawer)}
@@ -774,7 +804,9 @@ export function OrderAndPaymentSettingsView({
       {customTenderModal && (
         <div className="fixed inset-0 z-[120] bg-slate-900/50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl border border-slate-200 p-6 w-full max-w-md space-y-4">
-            <h3 className="text-base font-black text-slate-900">Add Custom Payment Tender</h3>
+            <h3 className="text-base font-black text-slate-900">
+              {customTenderModal.editIndex !== undefined ? 'Edit Payment Method' : 'Add Payment Method'}
+            </h3>
             <div>
               <label className={labelCls}>Payment Name</label>
               <input
@@ -823,15 +855,34 @@ export function OrderAndPaymentSettingsView({
               </button>
               <button
                 type="button"
-                onClick={() => {
+                disabled={saving}
+                onClick={async () => {
                   if (!customTenderModal.name.trim()) return;
-                  const code = customTenderModal.code.trim() || customTenderModal.name.trim().toUpperCase();
-                  setTenders((prev) => [...prev, { ...customTenderModal, code, is_custom: true }]);
+                  const code = customTenderModal.code.trim() || customTenderModal.name.trim().toUpperCase().replace(/\s+/g, '_');
+                  const { editIndex, ...rest } = customTenderModal;
+                  const updatedRow = {
+                    ...rest,
+                    name: customTenderModal.name.trim(),
+                    code,
+                    is_custom: editIndex !== undefined ? Boolean(rest.is_custom) : true,
+                  };
+                  const nextTenders =
+                    editIndex !== undefined
+                      ? tenders.map((row, i) => (i === editIndex ? updatedRow : row))
+                      : [...tenders, updatedRow];
+                  setTenders(nextTenders);
                   setCustomTenderModal(null);
+                  await persistSettingsPatch(
+                    {
+                      payment_tenders_config: nextTenders,
+                      enabled_payment_methods: nextTenders.filter((t) => t.pos_enabled).map((t) => t.code),
+                    },
+                    editIndex !== undefined ? 'Payment method updated.' : 'New payment method added.'
+                  );
                 }}
-                className="px-4 py-2 rounded-xl bg-amber-400 text-black text-xs font-black"
+                className="px-4 py-2 rounded-xl bg-amber-400 text-black text-xs font-black cursor-pointer disabled:opacity-50"
               >
-                Add to Matrix
+                {customTenderModal.editIndex !== undefined ? 'Save Payment Method' : 'Add & Save'}
               </button>
             </div>
           </div>

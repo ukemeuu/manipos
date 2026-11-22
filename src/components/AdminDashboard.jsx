@@ -2498,6 +2498,8 @@ export function AdminDashboard({
               mode={activeTab}
               restaurantId={activeRestaurantId}
               settings={settings}
+              brands={brands}
+              menuItems={menuItems}
               onSettingsUpdated={fetchDashboardData}
             />
           ) : activeTab === 'delivery-areas' ? (
