@@ -2,8 +2,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Boxes, Plus, Download, Upload, Search, AlertTriangle, Calendar, ArrowLeftRight,
   ClipboardCheck, ShoppingCart, Settings, ChefHat, BarChart3, Trash2, CheckCircle2,
-  X, Edit3, RefreshCw, PackageCheck, Receipt
+  X, Edit3, RefreshCw, PackageCheck, Receipt, MessageCircle, Eye
 } from 'lucide-react';
+import jsPDF from 'jspdf';
 import { PojOperationsView } from './PojOperationsView';
 import { supabase } from '../../lib/supabase';
 import {
@@ -161,8 +162,12 @@ export function OrdaInventoryErpView({
     notes: '',
   });
 
-  // Purchase Order drawer
+  // Purchase Order drawer & history controls
   const [poDrawer, setPoDrawer] = useState(false);
+  const [editingPoId, setEditingPoId] = useState(null);
+  const [viewingPo, setViewingPo] = useState(null);
+  const [poSearch, setPoSearch] = useState('');
+  const [poStatusFilter, setPoStatusFilter] = useState('all');
   const [poForm, setPoForm] = useState({
     supplier_name: '',
     store_id: '',
@@ -748,6 +753,158 @@ export function OrdaInventoryErpView({
     }
   };
 
+  const getPoLines = (po) => {
+    const raw = Array.isArray(po?.purchase_order_items) && po.purchase_order_items.length > 0
+      ? po.purchase_order_items
+      : (Array.isArray(po?.items) ? po.items : []);
+    return raw.map((l) => {
+      const qty = Number(l.ordered_qty ?? l.qty ?? l.quantity ?? 1);
+      const unitCost = Number(l.unit_cost ?? l.unit_price ?? l.price ?? 0);
+      return {
+        inventory_item_id: l.inventory_item_id || l.id || '',
+        item_name: l.item_name || l.name || 'Item',
+        unit: l.unit || 'pcs',
+        ordered_qty: qty,
+        unit_cost: unitCost,
+        line_total: Number(l.line_total || 0) || qty * unitCost,
+      };
+    });
+  };
+
+  const getPoTotal = (po) => {
+    const direct = Number(po?.total_cost || po?.total_amount || 0);
+    if (direct > 0) return direct;
+    return getPoLines(po).reduce((s, l) => s + l.line_total, 0);
+  };
+
+  const downloadPoPdf = (po) => {
+    if (!po) return;
+    const lines = getPoLines(po);
+    const total = getPoTotal(po);
+    const sup = localSuppliers.find((s) => String(s.name || '').trim().toLowerCase() === String(po.supplier_name || '').trim().toLowerCase());
+    const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+    let y = 48;
+    doc.setFontSize(18);
+    doc.setFont('helvetica', 'bold');
+    doc.text('PURCHASE ORDER', 40, y);
+    doc.setFontSize(11);
+    doc.text(String(po.po_number || 'PO'), 400, y);
+    y += 22;
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'normal');
+    doc.text(`Supplier: ${po.supplier_name || 'Supplier'}${sup?.phone || po.supplier_phone ? ` (${sup?.phone || po.supplier_phone})` : ''}`, 40, y);
+    doc.text(`Date: ${po.created_at ? String(po.created_at).slice(0, 10) : new Date().toISOString().slice(0, 10)}`, 400, y);
+    y += 16;
+    doc.text(`Status: ${String(po.status || 'ordered').toUpperCase()}`, 40, y);
+    if (po.expected_date) doc.text(`Expected: ${String(po.expected_date).slice(0, 10)}`, 400, y);
+    y += 22;
+    doc.setDrawColor(210);
+    doc.line(40, y, 555, y);
+    y += 16;
+    doc.setFont('helvetica', 'bold');
+    doc.text('Item', 40, y);
+    doc.text('Qty', 280, y, { align: 'right' });
+    doc.text('Unit', 330, y);
+    doc.text('Unit Price', 440, y, { align: 'right' });
+    doc.text('Total (KES)', 555, y, { align: 'right' });
+    y += 8;
+    doc.line(40, y, 555, y);
+    y += 16;
+    doc.setFont('helvetica', 'normal');
+    lines.forEach((l) => {
+      if (y > 760) {
+        doc.addPage();
+        y = 48;
+      }
+      doc.text(String(l.item_name || 'Item').slice(0, 40), 40, y);
+      doc.text(String(l.ordered_qty), 280, y, { align: 'right' });
+      doc.text(String(l.unit || 'pcs'), 330, y);
+      doc.text(`KES ${Number(l.unit_cost || 0).toLocaleString()}`, 440, y, { align: 'right' });
+      doc.text(`KES ${Number(l.line_total || 0).toLocaleString()}`, 555, y, { align: 'right' });
+      y += 18;
+    });
+    if (po.notes) {
+      y += 8;
+      doc.setFontSize(9);
+      doc.text(`Notes: ${String(po.notes).slice(0, 110)}`, 40, y);
+      y += 16;
+    }
+    y += 8;
+    doc.line(40, y, 555, y);
+    y += 20;
+    doc.setFontSize(13);
+    doc.setFont('helvetica', 'bold');
+    doc.text(`TOTAL: KES ${total.toLocaleString()}`, 555, y, { align: 'right' });
+    doc.save(`${po.po_number || 'purchase-order'}.pdf`);
+  };
+
+  const sendPoViaWhatsApp = (po) => {
+    if (!po) return;
+    const lines = getPoLines(po);
+    const total = getPoTotal(po);
+    const sup = localSuppliers.find((s) => String(s.name || '').trim().toLowerCase() === String(po.supplier_name || '').trim().toLowerCase());
+    const rawPhone = String(sup?.phone || po.supplier_phone || '').trim();
+    let waPhone = rawPhone.replace(/[^\d]/g, '');
+    if (waPhone.startsWith('0') && waPhone.length === 10) waPhone = `254${waPhone.slice(1)}`;
+    const itemLines = lines
+      .map((l, i) => `${i + 1}. ${l.item_name} — ${l.ordered_qty} ${l.unit} @ KES ${Number(l.unit_cost || 0).toLocaleString()} = KES ${Number(l.line_total || 0).toLocaleString()}`)
+      .join('\n');
+    const msg = [
+      `*PURCHASE ORDER: ${po.po_number || ''}*`,
+      `Supplier: ${po.supplier_name || 'Supplier'}`,
+      `Date: ${po.created_at ? String(po.created_at).slice(0, 10) : new Date().toISOString().slice(0, 10)}`,
+      '',
+      itemLines || 'See attached PO',
+      '',
+      po.notes ? `${po.notes}\n` : '',
+      `*TOTAL: KES ${total.toLocaleString()}*`,
+    ].filter(Boolean).join('\n');
+    const base = waPhone ? `https://wa.me/${waPhone}` : 'https://wa.me/';
+    window.open(`${base}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+  };
+
+  const openEditPo = (po) => {
+    if (!po) return;
+    const lines = getPoLines(po);
+    setEditingPoId(po.id);
+    setPoForm({
+      supplier_name: po.supplier_name || '',
+      store_id: po.store_id || selectedStoreId || '',
+      expected_date: po.expected_date ? String(po.expected_date).slice(0, 10) : new Date().toISOString().slice(0, 10),
+      lines: lines.length > 0 ? lines : [],
+      delivery_included: Boolean(po.delivery_included || Number(po.delivery_fee || 0) > 0),
+      delivery_fee: po.delivery_fee ? String(po.delivery_fee) : '',
+      delivery_charged_to_bill: po.delivery_charged_to_bill !== false,
+      rider_name: po.rider_name || '',
+      delivery_payment_method: po.delivery_payment_method || 'M-Pesa',
+    });
+    setPoQuickSupplier(null);
+    setPoQuickItem(null);
+    setPoDrawer(true);
+  };
+
+  const handleDeletePo = async (po) => {
+    if (!po?.id || !restaurantId) return;
+    if (!window.confirm(`Delete Purchase Order ${po.po_number || ''}? This cannot be undone.`)) return;
+    setSaving(true);
+    try {
+      await supabase.from('purchase_order_items').delete().eq('purchase_order_id', po.id);
+      const { error } = await supabase
+        .from('purchase_orders')
+        .delete()
+        .eq('id', po.id)
+        .eq('restaurant_id', restaurantId);
+      if (error) throw error;
+      if (viewingPo?.id === po.id) setViewingPo(null);
+      setNotice(`Deleted Purchase Order ${po.po_number || ''}.`);
+      await loadAll();
+    } catch (err) {
+      alert('Failed to delete Purchase Order: ' + (err?.message || err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleSavePo = async (e) => {
     e.preventDefault();
     if (!restaurantId || poForm.lines.length === 0) {
@@ -756,7 +913,8 @@ export function OrdaInventoryErpView({
     }
     setSaving(true);
     try {
-      const poNumber = `PO-${Date.now().toString().slice(-6)}`;
+      const existingPo = editingPoId ? purchaseOrders.find((p) => p.id === editingPoId) : null;
+      const poNumber = existingPo?.po_number || `PO-${Date.now().toString().slice(-6)}`;
       const itemsTotal = poForm.lines.reduce((s, l) => s + Number(l.ordered_qty || 0) * Number(l.unit_cost || 0), 0);
       const deliveryFee = poForm.delivery_included ? (Number(poForm.delivery_fee) || 0) : 0;
       const chargedToBill = Boolean(poForm.delivery_charged_to_bill);
@@ -772,10 +930,10 @@ export function OrdaInventoryErpView({
         po_number: poNumber,
         supplier_name: poForm.supplier_name.trim() || 'General Supplier',
         store_id: poForm.store_id || selectedStoreId || null,
-        status: 'ordered',
+        status: existingPo?.status || 'ordered',
         total_cost: totalCost,
         expected_date: poForm.expected_date || null,
-        created_by: staffName,
+        created_by: existingPo?.created_by || staffName,
         ...(deliveryNote ? { notes: deliveryNote } : {}),
         ...(poForm.delivery_included
           ? {
@@ -793,11 +951,9 @@ export function OrdaInventoryErpView({
       let poData = null;
       let poErr = null;
       for (let i = 0; i <= optionalPoCols.length; i += 1) {
-        const res = await supabase
-          .from('purchase_orders')
-          .insert([workingPo])
-          .select('*')
-          .single();
+        const res = editingPoId
+          ? await supabase.from('purchase_orders').update(workingPo).eq('id', editingPoId).eq('restaurant_id', restaurantId).select('*').single()
+          : await supabase.from('purchase_orders').insert([workingPo]).select('*').single();
         poData = res.data;
         poErr = res.error;
         if (!poErr) break;
@@ -810,19 +966,28 @@ export function OrdaInventoryErpView({
       }
       if (poErr) throw poErr;
 
-      const itemsRows = poForm.lines.map((l) => ({
-        purchase_order_id: poData.id,
-        inventory_item_id: l.inventory_item_id,
-        item_name: l.item_name,
-        unit: l.unit,
-        ordered_qty: Number(l.ordered_qty || 0),
-        received_qty: 0,
-        unit_cost: Number(l.unit_cost || 0),
-        line_total: Number(l.ordered_qty || 0) * Number(l.unit_cost || 0),
-      }));
-      await supabase.from('purchase_order_items').insert(itemsRows);
+      if (editingPoId) {
+        await supabase.from('purchase_order_items').delete().eq('purchase_order_id', editingPoId);
+      }
+
+      const itemsRows = poForm.lines
+        .filter((l) => l.inventory_item_id)
+        .map((l) => ({
+          purchase_order_id: poData.id,
+          inventory_item_id: l.inventory_item_id,
+          item_name: l.item_name,
+          unit: l.unit,
+          ordered_qty: Number(l.ordered_qty || 0),
+          received_qty: 0,
+          unit_cost: Number(l.unit_cost || 0),
+          line_total: Number(l.ordered_qty || 0) * Number(l.unit_cost || 0),
+        }));
+      if (itemsRows.length > 0) {
+        await supabase.from('purchase_order_items').insert(itemsRows);
+      }
 
       setPoDrawer(false);
+      setEditingPoId(null);
       setPoForm({
         supplier_name: '',
         store_id: '',
@@ -836,10 +1001,10 @@ export function OrdaInventoryErpView({
       });
       setPoQuickSupplier(null);
       setPoQuickItem(null);
-      setNotice(`Purchase Order ${poNumber} created.`);
+      setNotice(editingPoId ? `Purchase Order ${poNumber} updated.` : `Purchase Order ${poNumber} created.`);
       await loadAll();
     } catch (err) {
-      alert('Failed to create Purchase Order: ' + (err.message || err));
+      alert('Failed to save Purchase Order: ' + (err.message || err));
     } finally {
       setSaving(false);
     }
@@ -2035,8 +2200,22 @@ export function OrdaInventoryErpView({
             {poSubTab === 'orders' ? (
               <button
                 type="button"
-                onClick={() => setPoDrawer(true)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-400 text-black text-xs font-black"
+                onClick={() => {
+                  setEditingPoId(null);
+                  setPoForm({
+                    supplier_name: '',
+                    store_id: selectedStoreId || '',
+                    expected_date: new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10),
+                    lines: [],
+                    delivery_included: false,
+                    delivery_fee: '',
+                    delivery_charged_to_bill: true,
+                    rider_name: '',
+                    delivery_payment_method: 'M-Pesa',
+                  });
+                  setPoDrawer(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-400 text-black text-xs font-black cursor-pointer"
               >
                 <Plus size={14} /> Create Purchase Order
               </button>
@@ -2052,54 +2231,137 @@ export function OrdaInventoryErpView({
           </div>
 
           {poSubTab === 'orders' ? (
-            <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 border-b border-slate-200 text-[10px] uppercase text-slate-500">
-                  <tr>
-                    <th className="py-3 px-4">PO #</th>
-                    <th className="py-3 px-4">Supplier</th>
-                    <th className="py-3 px-4">Items</th>
-                    <th className="py-3 px-4 text-right">Total Cost</th>
-                    <th className="py-3 px-4">Status</th>
-                    <th className="py-3 px-4 text-right">GRN Receiving</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {purchaseOrders.map((po) => (
-                    <tr key={po.id}>
-                      <td className="py-3 px-4 font-mono font-bold">{po.po_number}</td>
-                      <td className="py-3 px-4 font-bold">{po.supplier_name}</td>
-                      <td className="py-3 px-4 text-slate-600">{(po.purchase_order_items || []).map((l) => `${l.ordered_qty} ${l.unit} ${l.item_name}`).join(', ')}</td>
-                      <td className="py-3 px-4 text-right font-mono font-bold">
-                        KES {(
-                          Number(po.total_cost || po.total_amount || 0) ||
-                          (po.purchase_order_items || []).reduce(
-                            (s, l) => s + (Number(l.line_total || 0) || Number(l.ordered_qty || 0) * Number(l.unit_cost || 0)),
-                            0
-                          )
-                        ).toLocaleString()}
-                      </td>
-                      <td className="py-3 px-4 uppercase font-bold">{po.status}</td>
-                      <td className="py-3 px-4 text-right">
-                        {po.status !== 'received' ? (
-                          <button
-                            type="button"
-                            onClick={() => handleReceiveGrn(po)}
-                            className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-amber-400 text-black font-bold"
-                          >
-                            <PackageCheck size={13} /> Receive GRN
-                          </button>
-                        ) : (
-                          <span className="text-amber-700 font-bold">Received</span>
-                        )}
-                      </td>
-                    </tr>
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center gap-2 bg-white border border-slate-200 rounded-2xl p-3">
+                <div className="relative flex-1 min-w-[200px]">
+                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    value={poSearch}
+                    onChange={(e) => setPoSearch(e.target.value)}
+                    placeholder="Search PO #, supplier, or item..."
+                    className="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs"
+                  />
+                </div>
+                <div className="flex flex-wrap gap-1.5 text-xs font-bold">
+                  {['all', 'ordered', 'received', 'draft', 'cancelled'].map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => setPoStatusFilter(st)}
+                      className={`px-3 py-1.5 rounded-xl capitalize cursor-pointer ${
+                        poStatusFilter === st ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'
+                      }`}
+                    >
+                      {st}
+                    </button>
                   ))}
-                  {purchaseOrders.length === 0 && (
-                    <tr><td colSpan={6} className="py-10 text-center text-slate-400">No purchase orders created yet.</td></tr>
-                  )}
-                </tbody>
-              </table>
+                </div>
+              </div>
+              <div className="bg-white border border-slate-200 rounded-2xl overflow-x-auto shadow-sm">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-[10px] uppercase text-slate-500">
+                    <tr>
+                      <th className="py-3 px-4">Date</th>
+                      <th className="py-3 px-4">PO #</th>
+                      <th className="py-3 px-4">Supplier</th>
+                      <th className="py-3 px-4">Items</th>
+                      <th className="py-3 px-4 text-right">Total Cost</th>
+                      <th className="py-3 px-4">Status</th>
+                      <th className="py-3 px-4 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {purchaseOrders
+                      .filter((po) => {
+                        if (poStatusFilter !== 'all' && String(po.status || '').toLowerCase() !== poStatusFilter) return false;
+                        const q = poSearch.trim().toLowerCase();
+                        if (!q) return true;
+                        const itemTxt = getPoLines(po).map((l) => l.item_name).join(' ').toLowerCase();
+                        return (
+                          String(po.po_number || '').toLowerCase().includes(q) ||
+                          String(po.supplier_name || '').toLowerCase().includes(q) ||
+                          itemTxt.includes(q)
+                        );
+                      })
+                      .map((po) => {
+                        const poLines = getPoLines(po);
+                        return (
+                          <tr key={po.id} className="hover:bg-slate-50/60">
+                            <td className="py-3 px-4 text-slate-500 whitespace-nowrap">
+                              {po.created_at ? String(po.created_at).slice(0, 10) : '—'}
+                            </td>
+                            <td className="py-3 px-4 font-mono font-bold whitespace-nowrap">{po.po_number}</td>
+                            <td className="py-3 px-4 font-bold">{po.supplier_name}</td>
+                            <td className="py-3 px-4 text-slate-600 max-w-xs truncate">
+                              {poLines.map((l) => `${l.ordered_qty} ${l.unit} ${l.item_name}`).join(', ') || '—'}
+                            </td>
+                            <td className="py-3 px-4 text-right font-mono font-bold whitespace-nowrap">
+                              KES {getPoTotal(po).toLocaleString()}
+                            </td>
+                            <td className="py-3 px-4 uppercase font-bold">{po.status}</td>
+                            <td className="py-3 px-4 text-right whitespace-nowrap">
+                              <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => setViewingPo(po)}
+                                  className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold inline-flex items-center gap-1 cursor-pointer"
+                                  title="View PO"
+                                >
+                                  <Eye size={12} /> View
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => downloadPoPdf(po)}
+                                  className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold inline-flex items-center gap-1 cursor-pointer"
+                                  title="Download PDF"
+                                >
+                                  <Download size={12} /> PDF
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => sendPoViaWhatsApp(po)}
+                                  className="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold inline-flex items-center gap-1 cursor-pointer"
+                                  title="Send to Supplier via WhatsApp"
+                                >
+                                  <MessageCircle size={12} /> WhatsApp
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => openEditPo(po)}
+                                  className="px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold inline-flex items-center gap-1 cursor-pointer"
+                                  title="Edit PO"
+                                >
+                                  <Edit3 size={12} /> Edit
+                                </button>
+                                {po.status !== 'received' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleReceiveGrn(po)}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-400 text-black font-bold cursor-pointer"
+                                  >
+                                    <PackageCheck size={12} /> GRN
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeletePo(po)}
+                                  className="p-1 rounded-lg text-rose-500 hover:bg-rose-50 cursor-pointer"
+                                  title="Delete PO"
+                                >
+                                  <Trash2 size={13} />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    {purchaseOrders.length === 0 && (
+                      <tr><td colSpan={7} className="py-10 text-center text-slate-400">No purchase orders created yet.</td></tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </div>
           ) : (
             <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 text-xs">
@@ -2352,11 +2614,14 @@ export function OrdaInventoryErpView({
         </form>
       </SlideOverDrawer>
 
-      {/* PO CREATE DRAWER */}
+      {/* PO CREATE / EDIT DRAWER */}
       <SlideOverDrawer
         open={poDrawer}
-        onClose={() => setPoDrawer(false)}
-        title="Create Purchase Order"
+        onClose={() => {
+          setPoDrawer(false);
+          setEditingPoId(null);
+        }}
+        title={editingPoId ? 'Edit Purchase Order' : 'Create Purchase Order'}
         subtitle="Order stock from suppliers and receive via GRN"
       >
         <form onSubmit={handleSavePo} className="space-y-3 text-xs">
@@ -2731,10 +2996,78 @@ export function OrdaInventoryErpView({
               </span>
             </div>
           </div>
-          <button type="submit" disabled={saving} className="w-full py-2.5 rounded-xl bg-amber-400 text-black font-black">
-            {saving ? 'Creating...' : 'Create Purchase Order'}
+          <button type="submit" disabled={saving} className="w-full py-2.5 rounded-xl bg-amber-400 text-black font-black cursor-pointer">
+            {saving ? 'Saving...' : (editingPoId ? 'Save Purchase Order Changes' : 'Create Purchase Order')}
           </button>
         </form>
+      </SlideOverDrawer>
+
+      {/* PO VIEW / HISTORY DETAIL DRAWER */}
+      <SlideOverDrawer
+        open={Boolean(viewingPo)}
+        onClose={() => setViewingPo(null)}
+        title={`Purchase Order ${viewingPo?.po_number || ''}`}
+        subtitle={`${viewingPo?.supplier_name || ''} · ${viewingPo?.created_at ? String(viewingPo.created_at).slice(0, 10) : ''}`}
+      >
+        {viewingPo && (
+          <div className="space-y-4 text-xs">
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+              <p><strong>Supplier:</strong> {viewingPo.supplier_name}</p>
+              <p><strong>Status:</strong> {String(viewingPo.status || 'ordered').toUpperCase()}</p>
+              {viewingPo.notes && <p><strong>Notes:</strong> {viewingPo.notes}</p>}
+            </div>
+            <div className="border border-slate-200 rounded-xl divide-y divide-slate-100">
+              {getPoLines(viewingPo).length === 0 ? (
+                <p className="p-3 text-slate-400 text-center">No line items recorded.</p>
+              ) : (
+                getPoLines(viewingPo).map((l, idx) => (
+                  <div key={idx} className="p-2.5 flex justify-between gap-2">
+                    <span>{l.ordered_qty} {l.unit} · {l.item_name} @ KES {Number(l.unit_cost || 0).toLocaleString()}</span>
+                    <span className="font-bold font-mono shrink-0">KES {Number(l.line_total || 0).toLocaleString()}</span>
+                  </div>
+                ))
+              )}
+            </div>
+            <div className="flex justify-between text-sm font-black pt-2 border-t border-slate-200">
+              <span>Purchase Order Total</span>
+              <span className="font-mono">KES {getPoTotal(viewingPo).toLocaleString()}</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => downloadPoPdf(viewingPo)}
+                className="py-2.5 rounded-xl bg-slate-900 text-white font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Download size={14} /> Download PDF
+              </button>
+              <button
+                type="button"
+                onClick={() => sendPoViaWhatsApp(viewingPo)}
+                className="py-2.5 rounded-xl bg-emerald-600 text-white font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <MessageCircle size={14} /> Send via WhatsApp
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = viewingPo;
+                  setViewingPo(null);
+                  openEditPo(target);
+                }}
+                className="py-2.5 rounded-xl bg-amber-400 text-black font-black flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Edit3 size={14} /> Edit PO
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDeletePo(viewingPo)}
+                className="py-2.5 rounded-xl bg-rose-50 text-rose-700 font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Trash2 size={14} /> Delete PO
+              </button>
+            </div>
+          </div>
+        )}
       </SlideOverDrawer>
 
       {/* EXPIRY BATCH MODAL */}
