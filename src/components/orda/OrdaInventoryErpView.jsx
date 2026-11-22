@@ -168,7 +168,14 @@ export function OrdaInventoryErpView({
     store_id: '',
     expected_date: new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10),
     lines: [],
+    delivery_included: false,
+    delivery_fee: '',
+    delivery_charged_to_bill: true,
+    rider_name: '',
+    delivery_payment_method: 'M-Pesa',
   });
+  const [poQuickSupplier, setPoQuickSupplier] = useState(null);
+  const [poQuickItem, setPoQuickItem] = useState(null);
 
   // New Store quick input
   const [newStoreName, setNewStoreName] = useState('');
@@ -750,23 +757,57 @@ export function OrdaInventoryErpView({
     setSaving(true);
     try {
       const poNumber = `PO-${Date.now().toString().slice(-6)}`;
-      const totalCost = poForm.lines.reduce((s, l) => s + Number(l.ordered_qty || 0) * Number(l.unit_cost || 0), 0);
-      const { data: poData, error: poErr } = await supabase
-        .from('purchase_orders')
-        .insert([
-          {
-            restaurant_id: restaurantId,
-            po_number: poNumber,
-            supplier_name: poForm.supplier_name.trim() || 'General Supplier',
-            store_id: poForm.store_id || selectedStoreId || null,
-            status: 'ordered',
-            total_cost: totalCost,
-            expected_date: poForm.expected_date || null,
-            created_by: staffName,
-          },
-        ])
-        .select('*')
-        .single();
+      const itemsTotal = poForm.lines.reduce((s, l) => s + Number(l.ordered_qty || 0) * Number(l.unit_cost || 0), 0);
+      const deliveryFee = poForm.delivery_included ? (Number(poForm.delivery_fee) || 0) : 0;
+      const chargedToBill = Boolean(poForm.delivery_charged_to_bill);
+      const totalCost = itemsTotal + (chargedToBill ? deliveryFee : 0);
+      const deliveryNote = poForm.delivery_included
+        ? (chargedToBill
+          ? `Delivery: KES ${deliveryFee.toLocaleString()} (Included in Supplier Bill)`
+          : `Delivery: KES ${deliveryFee.toLocaleString()} (Pay Rider Separately${poForm.rider_name ? ` — ${poForm.rider_name}` : ''} via ${poForm.delivery_payment_method || 'M-Pesa'})`)
+        : null;
+
+      const basePoPayload = {
+        restaurant_id: restaurantId,
+        po_number: poNumber,
+        supplier_name: poForm.supplier_name.trim() || 'General Supplier',
+        store_id: poForm.store_id || selectedStoreId || null,
+        status: 'ordered',
+        total_cost: totalCost,
+        expected_date: poForm.expected_date || null,
+        created_by: staffName,
+        ...(deliveryNote ? { notes: deliveryNote } : {}),
+        ...(poForm.delivery_included
+          ? {
+              delivery_included: true,
+              delivery_fee: deliveryFee,
+              delivery_charged_to_bill: chargedToBill,
+              ...(poForm.rider_name?.trim() ? { rider_name: poForm.rider_name.trim() } : {}),
+              ...(!chargedToBill ? { delivery_payment_method: poForm.delivery_payment_method || 'M-Pesa' } : {}),
+            }
+          : { delivery_included: false, delivery_fee: 0 }),
+      };
+
+      const optionalPoCols = ['notes', 'delivery_included', 'delivery_fee', 'delivery_charged_to_bill', 'rider_name', 'delivery_payment_method'];
+      let workingPo = { ...basePoPayload };
+      let poData = null;
+      let poErr = null;
+      for (let i = 0; i <= optionalPoCols.length; i += 1) {
+        const res = await supabase
+          .from('purchase_orders')
+          .insert([workingPo])
+          .select('*')
+          .single();
+        poData = res.data;
+        poErr = res.error;
+        if (!poErr) break;
+        const msg = String(poErr.message || '').toLowerCase();
+        const missingCol = optionalPoCols.find((c) => c in workingPo && msg.includes(c));
+        if (!missingCol) break;
+        const next = { ...workingPo };
+        delete next[missingCol];
+        workingPo = next;
+      }
       if (poErr) throw poErr;
 
       const itemsRows = poForm.lines.map((l) => ({
@@ -782,7 +823,19 @@ export function OrdaInventoryErpView({
       await supabase.from('purchase_order_items').insert(itemsRows);
 
       setPoDrawer(false);
-      setPoForm({ supplier_name: '', store_id: '', expected_date: '', lines: [] });
+      setPoForm({
+        supplier_name: '',
+        store_id: '',
+        expected_date: new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10),
+        lines: [],
+        delivery_included: false,
+        delivery_fee: '',
+        delivery_charged_to_bill: true,
+        rider_name: '',
+        delivery_payment_method: 'M-Pesa',
+      });
+      setPoQuickSupplier(null);
+      setPoQuickItem(null);
       setNotice(`Purchase Order ${poNumber} created.`);
       await loadAll();
     } catch (err) {
@@ -2308,7 +2361,16 @@ export function OrdaInventoryErpView({
       >
         <form onSubmit={handleSavePo} className="space-y-3 text-xs">
           <div>
-            <label className="block font-bold text-slate-600 mb-1">Supplier *</label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="font-bold text-slate-600">Supplier *</label>
+              <button
+                type="button"
+                onClick={() => setPoQuickSupplier((v) => (v ? null : { name: '', phone: '' }))}
+                className="text-amber-700 font-bold hover:underline cursor-pointer"
+              >
+                {poQuickSupplier ? 'Close' : '+ New Supplier'}
+              </button>
+            </div>
             <input
               type="text"
               required
@@ -2321,28 +2383,154 @@ export function OrdaInventoryErpView({
             <datalist id="manipos-suppliers-list">
               {localSuppliers.map((s) => <option key={s.id} value={s.name} />)}
             </datalist>
+            {poQuickSupplier && (
+              <div className="mt-2 p-2.5 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2">
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    placeholder="Supplier Name *"
+                    value={poQuickSupplier.name}
+                    onChange={(e) => setPoQuickSupplier((s) => ({ ...s, name: e.target.value }))}
+                    className="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Phone (optional)"
+                    value={poQuickSupplier.phone}
+                    onChange={(e) => setPoQuickSupplier((s) => ({ ...s, phone: e.target.value }))}
+                    className="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const nm = String(poQuickSupplier.name || '').trim();
+                    if (!nm || !restaurantId) return;
+                    try {
+                      const { data, error } = await supabase
+                        .from('suppliers')
+                        .insert([{ restaurant_id: restaurantId, name: nm, phone: poQuickSupplier.phone.trim() || null }])
+                        .select('*')
+                        .single();
+                      if (error) throw error;
+                      if (data) setLocalSuppliers((prev) => [data, ...prev]);
+                      setPoForm((p) => ({ ...p, supplier_name: nm }));
+                      setPoQuickSupplier(null);
+                    } catch (err) {
+                      alert('Could not add supplier: ' + (err?.message || err));
+                    }
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-slate-900 text-white font-bold cursor-pointer"
+                >
+                  Save &amp; Select Supplier
+                </button>
+              </div>
+            )}
           </div>
           <div className="space-y-2">
             <div className="flex justify-between items-center">
               <span className="font-bold text-slate-700">PO Items</span>
-              <button
-                type="button"
-                onClick={() => {
-                  const first = ingredients[0];
-                  if (!first) return;
-                  setPoForm((p) => ({
-                    ...p,
-                    lines: [
-                      ...p.lines,
-                      { inventory_item_id: first.id, item_name: first.name, unit: first.unit, ordered_qty: 10, unit_cost: Number(first.cost_price || 0) },
-                    ],
-                  }));
-                }}
-                className="text-amber-700 font-bold hover:underline"
-              >
-                + Add Line
-              </button>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setPoQuickItem((v) => (v ? null : { name: '', unit: 'kg', cost_price: '', category: 'Food & Produce' }))}
+                  className="text-slate-700 font-bold hover:underline cursor-pointer"
+                >
+                  {poQuickItem ? 'Close' : '+ New Item'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const first = ingredients[0];
+                    if (!first) {
+                      setPoQuickItem({ name: '', unit: 'kg', cost_price: '', category: 'Food & Produce' });
+                      return;
+                    }
+                    setPoForm((p) => ({
+                      ...p,
+                      lines: [
+                        ...p.lines,
+                        { inventory_item_id: first.id, item_name: first.name, unit: first.unit, ordered_qty: 10, unit_cost: Number(first.cost_price || 0) },
+                      ],
+                    }));
+                  }}
+                  className="text-amber-700 font-bold hover:underline cursor-pointer"
+                >
+                  + Add Line
+                </button>
+              </div>
             </div>
+            {poQuickItem && (
+              <div className="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2">
+                <div className="grid grid-cols-12 gap-1.5">
+                  <input
+                    type="text"
+                    placeholder="New Item Name *"
+                    value={poQuickItem.name}
+                    onChange={(e) => setPoQuickItem((it) => ({ ...it, name: e.target.value }))}
+                    className="col-span-6 bg-white border border-slate-200 rounded-lg px-2 py-1.5"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Unit (kg)"
+                    value={poQuickItem.unit}
+                    onChange={(e) => setPoQuickItem((it) => ({ ...it, unit: e.target.value }))}
+                    className="col-span-3 bg-white border border-slate-200 rounded-lg px-2 py-1.5"
+                  />
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    placeholder="Cost"
+                    value={poQuickItem.cost_price}
+                    onChange={(e) => setPoQuickItem((it) => ({ ...it, cost_price: e.target.value }))}
+                    className="col-span-3 bg-white border border-slate-200 rounded-lg px-2 py-1.5 font-mono"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const nm = String(poQuickItem.name || '').trim();
+                    if (!nm || !restaurantId) return;
+                    const cost = Number(poQuickItem.cost_price) || 0;
+                    const unit = String(poQuickItem.unit || 'piece').trim() || 'piece';
+                    try {
+                      const { data, error } = await supabase
+                        .from('inventory_items')
+                        .insert([{
+                          restaurant_id: restaurantId,
+                          name: nm,
+                          unit,
+                          cost_price: cost,
+                          category: poQuickItem.category || 'Food & Produce',
+                          quantity: 0,
+                          reorder_threshold: 0,
+                          is_active: true,
+                        }])
+                        .select('*')
+                        .single();
+                      if (error) throw error;
+                      if (data) {
+                        setIngredients((prev) => [...prev, data].sort((a, b) => String(a.name).localeCompare(String(b.name))));
+                        setPoForm((p) => ({
+                          ...p,
+                          lines: [
+                            ...p.lines,
+                            { inventory_item_id: data.id, item_name: data.name, unit: data.unit, ordered_qty: 1, unit_cost: Number(data.cost_price || 0) },
+                          ],
+                        }));
+                      }
+                      setPoQuickItem(null);
+                    } catch (err) {
+                      alert('Could not add inventory item: ' + (err?.message || err));
+                    }
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-slate-900 text-white font-bold cursor-pointer"
+                >
+                  Save Item &amp; Add to PO
+                </button>
+              </div>
+            )}
             {poForm.lines.length > 0 && (
               <div className="grid grid-cols-12 gap-1.5 text-[10px] font-bold uppercase text-slate-400 px-0.5">
                 <span className="col-span-5">Item</span>
@@ -2409,11 +2597,104 @@ export function OrdaInventoryErpView({
               );
             })}
           </div>
-          <div className="flex items-center justify-between px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-            <span className="font-bold text-slate-600 uppercase">Purchase Order Total</span>
-            <span className="font-black text-slate-900 font-mono text-sm">
-              KES {poForm.lines.reduce((s, l) => s + (Number(l.ordered_qty) || 0) * (Number(l.unit_cost) || 0), 0).toLocaleString()}
-            </span>
+          <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+            <label className="flex items-center gap-2 font-bold text-slate-800 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={Boolean(poForm.delivery_included)}
+                onChange={(e) => setPoForm((p) => ({ ...p, delivery_included: e.target.checked }))}
+              />
+              Add Delivery Fee / Rider Dispatch
+            </label>
+            {poForm.delivery_included && (
+              <div className="space-y-2.5 pt-1">
+                <div>
+                  <label className="block font-bold text-slate-600 mb-1">Delivery Fee (KES)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    placeholder="e.g. 400"
+                    value={poForm.delivery_fee}
+                    onChange={(e) => setPoForm((p) => ({ ...p, delivery_fee: e.target.value }))}
+                    className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 font-mono"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPoForm((p) => ({ ...p, delivery_charged_to_bill: true }))}
+                    className={`px-2.5 py-2 rounded-lg border font-bold text-center cursor-pointer ${
+                      poForm.delivery_charged_to_bill
+                        ? 'bg-amber-400 border-amber-500 text-black'
+                        : 'bg-white border-slate-200 text-slate-600'
+                    }`}
+                  >
+                    Included in Supplier&apos;s Bill
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPoForm((p) => ({ ...p, delivery_charged_to_bill: false }))}
+                    className={`px-2.5 py-2 rounded-lg border font-bold text-center cursor-pointer ${
+                      !poForm.delivery_charged_to_bill
+                        ? 'bg-amber-400 border-amber-500 text-black'
+                        : 'bg-white border-slate-200 text-slate-600'
+                    }`}
+                  >
+                    Pay Rider Separately
+                  </button>
+                </div>
+                {!poForm.delivery_charged_to_bill && (
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block font-bold text-slate-600 mb-1">Rider Name</label>
+                      <input
+                        type="text"
+                        placeholder="e.g. Patrick"
+                        value={poForm.rider_name}
+                        onChange={(e) => setPoForm((p) => ({ ...p, rider_name: e.target.value }))}
+                        className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-600 mb-1">Rider Payment</label>
+                      <select
+                        value={poForm.delivery_payment_method}
+                        onChange={(e) => setPoForm((p) => ({ ...p, delivery_payment_method: e.target.value }))}
+                        className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5"
+                      >
+                        <option value="M-Pesa">M-Pesa</option>
+                        <option value="Cash">Cash</option>
+                        <option value="Bank Transfer">Bank Transfer</option>
+                      </select>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+          <div className="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+            <div className="flex justify-between text-slate-600">
+              <span>Items Subtotal</span>
+              <span className="font-mono font-bold">
+                KES {poForm.lines.reduce((s, l) => s + (Number(l.ordered_qty) || 0) * (Number(l.unit_cost) || 0), 0).toLocaleString()}
+              </span>
+            </div>
+            {poForm.delivery_included && (
+              <div className="flex justify-between text-slate-600">
+                <span>Delivery ({poForm.delivery_charged_to_bill ? 'In Supplier Bill' : 'Paid to Rider'})</span>
+                <span className="font-mono font-bold">KES {(Number(poForm.delivery_fee) || 0).toLocaleString()}</span>
+              </div>
+            )}
+            <div className="flex items-center justify-between pt-1 border-t border-slate-200">
+              <span className="font-bold text-slate-700 uppercase">Purchase Order Total</span>
+              <span className="font-black text-slate-900 font-mono text-sm">
+                KES {(
+                  poForm.lines.reduce((s, l) => s + (Number(l.ordered_qty) || 0) * (Number(l.unit_cost) || 0), 0) +
+                  (poForm.delivery_included && poForm.delivery_charged_to_bill ? (Number(poForm.delivery_fee) || 0) : 0)
+                ).toLocaleString()}
+              </span>
+            </div>
           </div>
           <button type="submit" disabled={saving} className="w-full py-2.5 rounded-xl bg-amber-400 text-black font-black">
             {saving ? 'Creating...' : 'Create Purchase Order'}
