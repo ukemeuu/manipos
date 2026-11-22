@@ -848,7 +848,7 @@ export function LiveOrdersView({
 
       let updatedLocally = false;
       let workingPatch = { ...patch };
-      if (!selectedOrder._fromPoj) {
+      {
         const optionalCols = ['sales_channel', 'order_channel', 'mpesa_receipt_number', 'paid_at', 'payment_status', 'notes'];
         let res = null;
         for (let i = 0; i <= optionalCols.length; i += 1) {
@@ -866,8 +866,19 @@ export function LiveOrdersView({
           delete next[missingCol];
           workingPatch = next;
         }
-        if (res?.error) throw res.error;
+        if (res?.error && !selectedOrder._fromPoj) throw res.error;
         updatedLocally = Array.isArray(res?.data) && res.data.length > 0;
+        if (!updatedLocally && selectedOrder.source_poj_id) {
+          const byPoj = await supabase
+            .from('pos_orders')
+            .update(workingPatch)
+            .eq('source_poj_id', String(selectedOrder.source_poj_id))
+            .eq('restaurant_id', restaurantId)
+            .select('id, payment_method, payment_status');
+          if (!byPoj.error && Array.isArray(byPoj.data) && byPoj.data.length > 0) {
+            updatedLocally = true;
+          }
+        }
       }
 
       let updatedPoj = false;

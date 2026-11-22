@@ -2433,10 +2433,10 @@ export function OrdaInventoryErpView({
               <div className="flex items-center gap-3">
                 <button
                   type="button"
-                  onClick={() => setPoQuickItem((v) => (v ? null : { name: '', unit: 'kg', cost_price: '', category: 'Food & Produce' }))}
-                  className="text-slate-700 font-bold hover:underline cursor-pointer"
+                  onClick={() => setPoQuickItem((v) => (v ? null : { name: '', unit: 'pcs', ordered_qty: '1', cost_price: '', category: 'Supplies' }))}
+                  className="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-bold hover:bg-slate-800 cursor-pointer"
                 >
-                  {poQuickItem ? 'Close' : '+ New Item'}
+                  {poQuickItem ? 'Close New Item' : '+ New Stock Item'}
                 </button>
                 <button
                   type="button"
@@ -2461,30 +2461,44 @@ export function OrdaInventoryErpView({
               </div>
             </div>
             {poQuickItem && (
-              <div className="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2">
+              <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2">
+                <div className="text-[11px] font-black text-amber-900">
+                  Add New Item (Automatically saved to Store Items &amp; added to this PO)
+                </div>
                 <div className="grid grid-cols-12 gap-1.5">
                   <input
                     type="text"
-                    placeholder="New Item Name *"
+                    placeholder="Item Name (e.g. Television) *"
                     value={poQuickItem.name}
                     onChange={(e) => setPoQuickItem((it) => ({ ...it, name: e.target.value }))}
-                    className="col-span-6 bg-white border border-slate-200 rounded-lg px-2 py-1.5"
+                    className="col-span-5 bg-white border border-slate-200 rounded-lg px-2 py-1.5"
                   />
-                  <input
-                    type="text"
-                    placeholder="Unit (kg)"
+                  <select
                     value={poQuickItem.unit}
                     onChange={(e) => setPoQuickItem((it) => ({ ...it, unit: e.target.value }))}
-                    className="col-span-3 bg-white border border-slate-200 rounded-lg px-2 py-1.5"
+                    className="col-span-3 bg-white border border-slate-200 rounded-lg px-2 py-1.5 font-bold"
+                  >
+                    {['pcs', 'kg', 'rolls', 'liters', 'packs', 'boxes', 'trays', 'crates', 'bottles', 'sachets', 'grams', 'ml', 'units'].map((u) => (
+                      <option key={u} value={u}>{u}</option>
+                    ))}
+                  </select>
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    placeholder="Qty"
+                    value={poQuickItem.ordered_qty ?? '1'}
+                    onChange={(e) => setPoQuickItem((it) => ({ ...it, ordered_qty: e.target.value }))}
+                    className="col-span-2 bg-white border border-slate-200 rounded-lg px-2 py-1.5 font-mono"
                   />
                   <input
                     type="number"
                     step="any"
                     min="0"
-                    placeholder="Cost"
+                    placeholder="Price"
                     value={poQuickItem.cost_price}
                     onChange={(e) => setPoQuickItem((it) => ({ ...it, cost_price: e.target.value }))}
-                    className="col-span-3 bg-white border border-slate-200 rounded-lg px-2 py-1.5 font-mono"
+                    className="col-span-2 bg-white border border-slate-200 rounded-lg px-2 py-1.5 font-mono"
                   />
                 </div>
                 <button
@@ -2493,7 +2507,8 @@ export function OrdaInventoryErpView({
                     const nm = String(poQuickItem.name || '').trim();
                     if (!nm || !restaurantId) return;
                     const cost = Number(poQuickItem.cost_price) || 0;
-                    const unit = String(poQuickItem.unit || 'piece').trim() || 'piece';
+                    const qty = Math.max(1, Number(poQuickItem.ordered_qty) || 1);
+                    const unit = String(poQuickItem.unit || 'pcs').trim() || 'pcs';
                     try {
                       const { data, error } = await supabase
                         .from('inventory_items')
@@ -2502,7 +2517,7 @@ export function OrdaInventoryErpView({
                           name: nm,
                           unit,
                           cost_price: cost,
-                          category: poQuickItem.category || 'Food & Produce',
+                          category: poQuickItem.category || 'Supplies',
                           quantity: 0,
                           reorder_threshold: 0,
                           is_active: true,
@@ -2511,12 +2526,21 @@ export function OrdaInventoryErpView({
                         .single();
                       if (error) throw error;
                       if (data) {
+                        const targetStore = poForm.store_id || selectedStoreId;
+                        if (targetStore) {
+                          try {
+                            await supabase.from('inventory_store_stock').upsert(
+                              [{ restaurant_id: restaurantId, store_id: targetStore, inventory_item_id: data.id, quantity: 0 }],
+                              { onConflict: 'store_id,inventory_item_id' }
+                            );
+                          } catch (_) {}
+                        }
                         setIngredients((prev) => [...prev, data].sort((a, b) => String(a.name).localeCompare(String(b.name))));
                         setPoForm((p) => ({
                           ...p,
                           lines: [
                             ...p.lines,
-                            { inventory_item_id: data.id, item_name: data.name, unit: data.unit, ordered_qty: 1, unit_cost: Number(data.cost_price || 0) },
+                            { inventory_item_id: data.id, item_name: data.name, unit: data.unit, ordered_qty: qty, unit_cost: Number(data.cost_price || 0) },
                           ],
                         }));
                       }
@@ -2527,23 +2551,25 @@ export function OrdaInventoryErpView({
                   }}
                   className="px-3 py-1.5 rounded-lg bg-slate-900 text-white font-bold cursor-pointer"
                 >
-                  Save Item &amp; Add to PO
+                  Save to Store Items &amp; Add to PO
                 </button>
               </div>
             )}
             {poForm.lines.length > 0 && (
-              <div className="grid grid-cols-12 gap-1.5 text-[10px] font-bold uppercase text-slate-400 px-0.5">
-                <span className="col-span-5">Item</span>
+              <div className="grid grid-cols-12 gap-1 text-[10px] font-bold uppercase text-slate-400 px-0.5">
+                <span className="col-span-3">Item</span>
                 <span className="col-span-2">Qty</span>
-                <span className="col-span-2">Unit Price</span>
+                <span className="col-span-2">Unit</span>
+                <span className="col-span-2">Price</span>
                 <span className="col-span-2 text-right">Total</span>
                 <span className="col-span-1" />
               </div>
             )}
             {poForm.lines.map((l, idx) => {
               const lineTotal = (Number(l.ordered_qty) || 0) * (Number(l.unit_cost) || 0);
+              const unitList = Array.from(new Set([l.unit || 'pcs', 'pcs', 'kg', 'rolls', 'liters', 'packs', 'boxes', 'trays', 'crates', 'bottles', 'sachets', 'grams', 'ml', 'units']));
               return (
-                <div key={idx} className="grid grid-cols-12 gap-1.5 items-center">
+                <div key={idx} className="grid grid-cols-12 gap-1 items-center">
                   <select
                     value={l.inventory_item_id}
                     onChange={(e) => {
@@ -2556,7 +2582,7 @@ export function OrdaInventoryErpView({
                         ),
                       }));
                     }}
-                    className="col-span-5 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5"
+                    className="col-span-3 bg-slate-50 border border-slate-200 rounded-lg px-1.5 py-1.5"
                   >
                     {ingredients.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
                   </select>
@@ -2569,8 +2595,17 @@ export function OrdaInventoryErpView({
                     onChange={(e) =>
                       setPoForm((p) => ({ ...p, lines: p.lines.map((x, k) => (k === idx ? { ...x, ordered_qty: e.target.value } : x)) }))
                     }
-                    className="col-span-2 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 font-mono"
+                    className="col-span-2 bg-slate-50 border border-slate-200 rounded-lg px-1.5 py-1.5 font-mono"
                   />
+                  <select
+                    value={l.unit || 'pcs'}
+                    onChange={(e) =>
+                      setPoForm((p) => ({ ...p, lines: p.lines.map((x, k) => (k === idx ? { ...x, unit: e.target.value } : x)) }))
+                    }
+                    className="col-span-2 bg-slate-50 border border-slate-200 rounded-lg px-1 py-1.5 font-bold"
+                  >
+                    {unitList.map((u) => <option key={u} value={u}>{u}</option>)}
+                  </select>
                   <input
                     type="number"
                     step="any"
