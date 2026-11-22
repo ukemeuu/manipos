@@ -43,12 +43,14 @@ export function PojOperationsView({
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploadingReceipt, setUploadingReceipt] = useState(false);
+  const [uploadingWasteProof, setUploadingWasteProof] = useState(false);
   const [notice, setNotice] = useState('');
 
   const [expenses, setExpenses] = useState([]);
   const [tempLogs, setTempLogs] = useState([]);
   const [requisitions, setRequisitions] = useState([]);
   const [wasteMovements, setWasteMovements] = useState([]);
+  const [inventoryItems, setInventoryItems] = useState([]);
   const [fpaBudgets, setFpaBudgets] = useState([]);
 
   const [expForm, setExpForm] = useState({
@@ -62,10 +64,19 @@ export function PojOperationsView({
   });
   const [tempForm, setTempForm] = useState({ equipment_name: 'Walk-in Chiller', temp_celsius: '3.5', notes: '' });
   const [reqForm, setReqForm] = useState({ department: 'Kitchen', item_name: '', quantity: 1, unit: 'kg', notes: '' });
-  const [wasteForm, setWasteForm] = useState({ item_name: '', quantity: 1, unit: 'kg', reason: 'Spoilage / Expiry', estimated_cost: '' });
-  const [budgetMonth, setBudgetMonth] = useState(() => new Date().toISOString().slice(0, 7));
-
   const actorName = staffUser?.name || 'Staff';
+  const [wasteForm, setWasteForm] = useState({
+    item_name: '',
+    chef_name: staffUser?.name || '',
+    waste_date: new Date().toISOString().slice(0, 10),
+    quantity: 1,
+    unit: 'kg',
+    reason: 'Spoilage / Expiry',
+    custom_reason: '',
+    estimated_cost: '',
+    proof_url: '',
+  });
+  const [budgetMonth, setBudgetMonth] = useState(() => new Date().toISOString().slice(0, 7));
 
   const loadData = async () => {
     if (!restaurantId) {
@@ -74,18 +85,20 @@ export function PojOperationsView({
     }
     setLoading(true);
     try {
-      const [expRes, tempRes, reqRes, movRes, budRes] = await Promise.all([
+      const [expRes, tempRes, reqRes, movRes, budRes, invRes] = await Promise.all([
         supabase.from('expenses').select('*').eq('restaurant_id', restaurantId).order('expense_date', { ascending: false }),
         supabase.from('temperature_logs').select('*').eq('restaurant_id', restaurantId).order('created_at', { ascending: false }).limit(50),
         supabase.from('stock_requisitions').select('*').eq('restaurant_id', restaurantId).order('created_at', { ascending: false }).limit(50),
-        supabase.from('stock_movements').select('*').eq('restaurant_id', restaurantId).in('movement_type', ['wastage', 'waste', 'spoilage']).order('created_at', { ascending: false }).limit(50),
+        supabase.from('stock_movements').select('*, inventory_items(name, unit)').eq('restaurant_id', restaurantId).in('movement_type', ['wastage', 'waste', 'spoilage']).order('created_at', { ascending: false }).limit(50),
         supabase.from('fpa_department_budgets').select('*').eq('restaurant_id', restaurantId).eq('month_key', budgetMonth),
+        supabase.from('inventory_items').select('id, name, unit, cost_price, quantity').eq('restaurant_id', restaurantId).order('name'),
       ]);
       setExpenses(expRes.data || []);
       setTempLogs(tempRes.data || []);
       setRequisitions(reqRes.data || []);
       setWasteMovements(movRes.data || []);
       setFpaBudgets(budRes.data || []);
+      setInventoryItems(invRes.data || []);
     } catch (_) {
     } finally {
       setLoading(false);
@@ -127,6 +140,123 @@ export function PojOperationsView({
       setNotice('Receipt upload failed: ' + (err.message || err));
     } finally {
       setUploadingReceipt(false);
+    }
+  };
+
+  const handleWasteProofUpload = async (file) => {
+    if (!file || !restaurantId) return;
+    setUploadingWasteProof(true);
+    setNotice('');
+    try {
+      const ext = (file.name.split('.').pop() || 'jpg').replace(/[^a-z0-9]/gi, '').toLowerCase();
+      const path = `waste-proofs/${restaurantId}/${Date.now()}.${ext}`;
+      const { error: upErr } = await supabase.storage.from('menu_images').upload(path, file, { upsert: true });
+      if (upErr) throw upErr;
+      const { data } = supabase.storage.from('menu_images').getPublicUrl(path);
+      if (data?.publicUrl) {
+        setWasteForm((p) => ({ ...p, proof_url: data.publicUrl }));
+        setNotice('Wastage photo uploaded.');
+      }
+    } catch (err) {
+      setNotice('Photo upload failed: ' + (err.message || err));
+    } finally {
+      setUploadingWasteProof(false);
+    }
+  };
+
+  const handleSaveWaste = async (e) => {
+    e.preventDefault();
+    if (!restaurantId) return;
+    const itemName = String(wasteForm.item_name || '').trim();
+    if (!itemName) return;
+    setSaving(true);
+    setNotice('');
+    try {
+      const qty = Math.abs(Number(wasteForm.quantity || 1));
+      const unit = String(wasteForm.unit || 'piece').trim() || 'piece';
+      const estCost = Number(wasteForm.estimated_cost || 0);
+      const chefName = String(wasteForm.chef_name || '').trim() || actorName;
+      const finalReason =
+        wasteForm.reason === 'Other'
+          ? (String(wasteForm.custom_reason || '').trim() || 'Other')
+          : wasteForm.reason;
+
+      // Resolve or create inventory_item_id because stock_movements.inventory_item_id is NOT NULL
+      let matchedItem = inventoryItems.find(
+        (it) => String(it.name || '').trim().toLowerCase() === itemName.toLowerCase()
+      );
+      if (!matchedItem) {
+        const { data: createdItem, error: invErr } = await supabase
+          .from('inventory_items')
+          .insert([{
+            restaurant_id: restaurantId,
+            name: itemName,
+            unit,
+            cost_price: qty > 0 ? estCost / qty : estCost,
+            category: 'Kitchen / Prep',
+            quantity: 0,
+            reorder_threshold: 0,
+            is_active: true,
+          }])
+          .select('id, name, unit, cost_price, quantity')
+          .single();
+        if (invErr) throw invErr;
+        matchedItem = createdItem;
+      }
+
+      const noteParts = [
+        `${itemName} (${qty} ${unit})`,
+        estCost > 0 ? `Cost: KES ${estCost.toLocaleString()}` : null,
+        `Chef: ${chefName}`,
+        wasteForm.proof_url ? `Photo: ${wasteForm.proof_url}` : null,
+      ].filter(Boolean);
+
+      const wasteCreatedAt = wasteForm.waste_date
+        ? new Date(`${wasteForm.waste_date}T12:00:00+03:00`).toISOString()
+        : new Date().toISOString();
+
+      let payload = {
+        restaurant_id: restaurantId,
+        inventory_item_id: matchedItem.id,
+        movement_type: 'wastage',
+        quantity: -qty,
+        staff_name: chefName,
+        reason: finalReason,
+        unit_cost: qty > 0 ? estCost / qty : estCost,
+        notes: noteParts.join(' | '),
+        created_at: wasteCreatedAt,
+      };
+      const optionalCols = ['reason', 'unit_cost', 'staff_name', 'notes'];
+      let res = null;
+      for (let i = 0; i <= optionalCols.length; i += 1) {
+        res = await supabase.from('stock_movements').insert([payload]);
+        if (!res.error) break;
+        const msg = String(res.error.message || '').toLowerCase();
+        const missing = optionalCols.find((c) => c in payload && msg.includes(c));
+        if (!missing) break;
+        const next = { ...payload };
+        delete next[missing];
+        payload = next;
+      }
+      if (res?.error) throw res.error;
+
+      setWasteForm({
+        item_name: '',
+        chef_name: actorName,
+        waste_date: new Date().toISOString().slice(0, 10),
+        quantity: 1,
+        unit: 'kg',
+        reason: 'Spoilage / Expiry',
+        custom_reason: '',
+        estimated_cost: '',
+        proof_url: '',
+      });
+      setNotice('Kitchen waste entry logged.');
+      await loadData();
+    } catch (err) {
+      setNotice(err.message || 'Could not log kitchen waste.');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -449,58 +579,142 @@ export function PojOperationsView({
         {mode === 'waste' && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
             <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                insertAndReload(
-                  'stock_movements',
-                  {
-                    item_name: wasteForm.item_name,
-                    movement_type: 'wastage',
-                    quantity: -Math.abs(Number(wasteForm.quantity || 1)),
-                    unit: wasteForm.unit,
-                    reason: wasteForm.reason,
-                    total_cost: Number(wasteForm.estimated_cost || 0),
-                    recorded_by: actorName,
-                  },
-                  () => setWasteForm({ item_name: '', quantity: 1, unit: 'kg', reason: 'Spoilage / Expiry', estimated_cost: '' }),
-                  'Kitchen waste entry logged.'
-                );
-              }}
+              onSubmit={handleSaveWaste}
               className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3"
             >
               <h3 className="text-sm font-black text-slate-900 flex items-center gap-2"><Trash2 size={15} className="text-rose-600" /> Log Kitchen Waste / Spoilage</h3>
-              <input type="text" required value={wasteForm.item_name} onChange={(e) => setWasteForm((p) => ({ ...p, item_name: e.target.value }))} placeholder="Ingredient or Dish Name" className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold" />
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Chef&apos;s Name *</label>
+                  <input
+                    type="text"
+                    required
+                    value={wasteForm.chef_name}
+                    onChange={(e) => setWasteForm((p) => ({ ...p, chef_name: e.target.value }))}
+                    placeholder="Chef name"
+                    className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Date *</label>
+                  <input
+                    type="date"
+                    required
+                    value={wasteForm.waste_date}
+                    onChange={(e) => setWasteForm((p) => ({ ...p, waste_date: e.target.value }))}
+                    className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Ingredient or Dish Name *</label>
+                <input
+                  type="text"
+                  required
+                  list="manipos-waste-items"
+                  value={wasteForm.item_name}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    const match = inventoryItems.find((it) => String(it.name || '').toLowerCase() === val.toLowerCase());
+                    setWasteForm((p) => ({
+                      ...p,
+                      item_name: val,
+                      ...(match?.unit ? { unit: match.unit } : {}),
+                    }));
+                  }}
+                  placeholder="Ingredient or Dish Name"
+                  className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold"
+                />
+                <datalist id="manipos-waste-items">
+                  {inventoryItems.map((it) => <option key={it.id} value={it.name} />)}
+                </datalist>
+              </div>
               <div className="grid grid-cols-2 gap-2">
                 <input type="number" min="0.1" step="0.1" required value={wasteForm.quantity} onChange={(e) => setWasteForm((p) => ({ ...p, quantity: e.target.value }))} placeholder="Qty" className="border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold" />
-                <input type="text" value={wasteForm.unit} onChange={(e) => setWasteForm((p) => ({ ...p, unit: e.target.value }))} placeholder="Unit" className="border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold" />
+                <input type="text" value={wasteForm.unit} onChange={(e) => setWasteForm((p) => ({ ...p, unit: e.target.value }))} placeholder="Unit (kg, Pcs)" className="border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold" />
               </div>
-              <select value={wasteForm.reason} onChange={(e) => setWasteForm((p) => ({ ...p, reason: e.target.value }))} className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold">
-                <option>Spoilage / Expiry</option>
-                <option>Kitchen Spill / Burnt</option>
-                <option>Overproduction</option>
-                <option>Customer Return</option>
-                <option>Damaged Packaging</option>
-              </select>
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Reason for Wastage</label>
+                <select value={wasteForm.reason} onChange={(e) => setWasteForm((p) => ({ ...p, reason: e.target.value }))} className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold">
+                  <option>Spoilage / Expiry</option>
+                  <option>Kitchen Spill / Burnt</option>
+                  <option>Overproduction</option>
+                  <option>Customer Return</option>
+                  <option>Damaged Packaging</option>
+                  <option>Prep / Trimming Loss</option>
+                  <option>Power / Chiller Issue</option>
+                  <option>Other</option>
+                </select>
+              </div>
+              {wasteForm.reason === 'Other' && (
+                <input
+                  type="text"
+                  required
+                  value={wasteForm.custom_reason}
+                  onChange={(e) => setWasteForm((p) => ({ ...p, custom_reason: e.target.value }))}
+                  placeholder="Specify other reason for wastage *"
+                  className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold"
+                />
+              )}
               <input type="number" min="0" value={wasteForm.estimated_cost} onChange={(e) => setWasteForm((p) => ({ ...p, estimated_cost: e.target.value }))} placeholder="Estimated Cost (KES)" className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold" />
-              <button type="submit" disabled={saving} className="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black cursor-pointer">
-                Record Waste
+              <div className="flex items-center gap-2">
+                <label className="flex-1 text-center py-2 px-3 rounded-xl border border-dashed border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-700 cursor-pointer">
+                  {uploadingWasteProof ? 'Uploading photo...' : (wasteForm.proof_url ? 'Photo Attached (Change)' : 'Upload Wastage Photo (Optional)')}
+                  <input
+                    type="file"
+                    accept="image/*,.pdf"
+                    className="hidden"
+                    disabled={uploadingWasteProof}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) handleWasteProofUpload(f);
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
+                {wasteForm.proof_url && (
+                  <a href={wasteForm.proof_url} target="_blank" rel="noreferrer" className="text-[11px] font-bold text-amber-700 underline shrink-0">
+                    View
+                  </a>
+                )}
+              </div>
+              <button type="submit" disabled={saving || uploadingWasteProof} className="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black cursor-pointer disabled:opacity-50">
+                {saving ? 'Recording...' : 'Record Waste'}
               </button>
             </form>
             <div className="lg:col-span-2 bg-white border border-slate-200 rounded-2xl p-5 space-y-2">
               <h3 className="text-sm font-black text-slate-900">Recent Waste & Shrinkage Log</h3>
               {wasteMovements.length === 0 ? (
                 <p className="text-xs text-slate-400 py-8 text-center">No waste entries logged yet.</p>
-              ) : wasteMovements.map((w) => (
-                <div key={w.id} className="p-3 rounded-xl border border-slate-200 flex items-center justify-between">
-                  <div>
-                    <p className="text-xs font-black text-slate-900">{w.item_name || 'Inventory Item'} · {Math.abs(Number(w.quantity || 0))} {w.unit || ''}</p>
-                    <p className="text-[11px] text-slate-500">{w.reason || 'Wastage'} · By {w.recorded_by || 'Chef'}</p>
+              ) : wasteMovements.map((w) => {
+                const qtyAbs = Math.abs(Number(w.quantity || 0));
+                const estTotal = Math.round(qtyAbs * Number(w.unit_cost || 0));
+                const photoMatch = String(w.notes || '').match(/Photo:\s*(https?:\/\/\S+)/i);
+                const itemLabel = w.inventory_items?.name || String(w.notes || '').split('(')[0]?.trim() || 'Inventory Item';
+                const unitLabel = w.inventory_items?.unit || '';
+                return (
+                  <div key={w.id} className="p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-xs font-black text-slate-900">
+                        {itemLabel} · {qtyAbs} {unitLabel}
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        {w.reason || 'Wastage'} · Chef: {w.staff_name || 'Chef'} · {String(w.created_at || '').slice(0, 10)}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {photoMatch?.[1] && (
+                        <a href={photoMatch[1]} target="_blank" rel="noreferrer" className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[10px] font-bold text-slate-700">
+                          Photo
+                        </a>
+                      )}
+                      <span className="font-mono text-xs font-black text-rose-700">
+                        {estTotal > 0 ? `KES ${estTotal.toLocaleString()}` : 'Logged'}
+                      </span>
+                    </div>
                   </div>
-                  <span className="font-mono text-xs font-black text-rose-700">
-                    {Number(w.total_cost || 0) > 0 ? `KES ${Number(w.total_cost).toLocaleString()}` : 'Logged'}
-                  </span>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}
