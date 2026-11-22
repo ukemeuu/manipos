@@ -2017,7 +2017,15 @@ export function OrdaInventoryErpView({
                       <td className="py-3 px-4 font-mono font-bold">{po.po_number}</td>
                       <td className="py-3 px-4 font-bold">{po.supplier_name}</td>
                       <td className="py-3 px-4 text-slate-600">{(po.purchase_order_items || []).map((l) => `${l.ordered_qty} ${l.unit} ${l.item_name}`).join(', ')}</td>
-                      <td className="py-3 px-4 text-right font-mono font-bold">KES {Number(po.total_cost || 0).toLocaleString()}</td>
+                      <td className="py-3 px-4 text-right font-mono font-bold">
+                        KES {(
+                          Number(po.total_cost || po.total_amount || 0) ||
+                          (po.purchase_order_items || []).reduce(
+                            (s, l) => s + (Number(l.line_total || 0) || Number(l.ordered_qty || 0) * Number(l.unit_cost || 0)),
+                            0
+                          )
+                        ).toLocaleString()}
+                      </td>
                       <td className="py-3 px-4 uppercase font-bold">{po.status}</td>
                       <td className="py-3 px-4 text-right">
                         {po.status !== 'received' ? (
@@ -2335,43 +2343,77 @@ export function OrdaInventoryErpView({
                 + Add Line
               </button>
             </div>
-            {poForm.lines.map((l, idx) => (
-              <div key={idx} className="grid grid-cols-12 gap-1.5">
-                <select
-                  value={l.inventory_item_id}
-                  onChange={(e) => {
-                    const ing = ingredientMap.get(e.target.value);
-                    setPoForm((p) => ({
-                      ...p,
-                      lines: p.lines.map((x, k) =>
-                        k === idx ? { ...x, inventory_item_id: ing.id, item_name: ing.name, unit: ing.unit, unit_cost: Number(ing.cost_price || 0) } : x
-                      ),
-                    }));
-                  }}
-                  className="col-span-6 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5"
-                >
-                  {ingredients.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
-                </select>
-                <input
-                  type="number"
-                  step="any"
-                  value={l.ordered_qty}
-                  onChange={(e) =>
-                    setPoForm((p) => ({ ...p, lines: p.lines.map((x, k) => (k === idx ? { ...x, ordered_qty: e.target.value } : x)) }))
-                  }
-                  className="col-span-3 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 font-mono"
-                />
-                <input
-                  type="number"
-                  step="any"
-                  value={l.unit_cost}
-                  onChange={(e) =>
-                    setPoForm((p) => ({ ...p, lines: p.lines.map((x, k) => (k === idx ? { ...x, unit_cost: e.target.value } : x)) }))
-                  }
-                  className="col-span-3 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 font-mono"
-                />
+            {poForm.lines.length > 0 && (
+              <div className="grid grid-cols-12 gap-1.5 text-[10px] font-bold uppercase text-slate-400 px-0.5">
+                <span className="col-span-5">Item</span>
+                <span className="col-span-2">Qty</span>
+                <span className="col-span-2">Unit Price</span>
+                <span className="col-span-2 text-right">Total</span>
+                <span className="col-span-1" />
               </div>
-            ))}
+            )}
+            {poForm.lines.map((l, idx) => {
+              const lineTotal = (Number(l.ordered_qty) || 0) * (Number(l.unit_cost) || 0);
+              return (
+                <div key={idx} className="grid grid-cols-12 gap-1.5 items-center">
+                  <select
+                    value={l.inventory_item_id}
+                    onChange={(e) => {
+                      const ing = ingredientMap.get(e.target.value);
+                      if (!ing) return;
+                      setPoForm((p) => ({
+                        ...p,
+                        lines: p.lines.map((x, k) =>
+                          k === idx ? { ...x, inventory_item_id: ing.id, item_name: ing.name, unit: ing.unit, unit_cost: Number(ing.cost_price || 0) } : x
+                        ),
+                      }));
+                    }}
+                    className="col-span-5 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5"
+                  >
+                    {ingredients.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
+                  </select>
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    placeholder="Qty"
+                    value={l.ordered_qty}
+                    onChange={(e) =>
+                      setPoForm((p) => ({ ...p, lines: p.lines.map((x, k) => (k === idx ? { ...x, ordered_qty: e.target.value } : x)) }))
+                    }
+                    className="col-span-2 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 font-mono"
+                  />
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    placeholder="Price"
+                    value={l.unit_cost}
+                    onChange={(e) =>
+                      setPoForm((p) => ({ ...p, lines: p.lines.map((x, k) => (k === idx ? { ...x, unit_cost: e.target.value } : x)) }))
+                    }
+                    className="col-span-2 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 font-mono"
+                  />
+                  <span className="col-span-2 text-right font-mono font-bold text-slate-700 truncate">
+                    {lineTotal.toLocaleString()}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setPoForm((p) => ({ ...p, lines: p.lines.filter((_, k) => k !== idx) }))}
+                    className="col-span-1 text-slate-400 hover:text-rose-600 flex justify-center"
+                    title="Remove line"
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+          <div className="flex items-center justify-between px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+            <span className="font-bold text-slate-600 uppercase">Purchase Order Total</span>
+            <span className="font-black text-slate-900 font-mono text-sm">
+              KES {poForm.lines.reduce((s, l) => s + (Number(l.ordered_qty) || 0) * (Number(l.unit_cost) || 0), 0).toLocaleString()}
+            </span>
           </div>
           <button type="submit" disabled={saving} className="w-full py-2.5 rounded-xl bg-amber-400 text-black font-black">
             {saving ? 'Creating...' : 'Create Purchase Order'}
