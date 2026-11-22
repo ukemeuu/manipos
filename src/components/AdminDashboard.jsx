@@ -1135,6 +1135,16 @@ export function AdminDashboard({
         }
       }
 
+      const nextName = form.staffName.value.trim();
+      if (editingStaff?.id && nextName) {
+        setStaffList((prev) =>
+          prev.map((s) =>
+            s.id === editingStaff.id
+              ? { ...s, name: nextName, role: form.role.value, email: resolvedEmail, permissions: staffPermissions }
+              : s
+          )
+        );
+      }
       setEditingStaff(null);
       setStaffPermissions(null);
       fetchDashboardData();
@@ -2610,6 +2620,7 @@ export function AdminDashboard({
                 email: JSON.parse(localStorage.getItem('pin_staff_user') || '{}').email || '',
               }}
               staffList={staffList}
+              onStaffUpdated={fetchDashboardData}
             />
           ) : activeTab === 'fpa-expenses' || activeTab === 'receiving' || activeTab === 'waste' || activeTab === 'store-ops' || activeTab === 'qr-vault' ? (
             <PojOperationsView
@@ -4370,7 +4381,7 @@ export function AdminDashboard({
                 <button onClick={() => setEditingStaff(null)} className="text-slate-400 hover:text-white"><X size={20} /></button>
               </div>
 
-              <form onSubmit={handleSaveStaff} autoComplete="off" className="space-y-4">
+              <form key={editingStaff.id || 'new'} onSubmit={handleSaveStaff} autoComplete="off" className="space-y-4">
                 <div className="space-y-1">
                   <label className="text-xs font-bold text-slate-400 block">Staff Name</label>
                   <input

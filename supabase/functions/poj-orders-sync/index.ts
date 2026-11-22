@@ -144,10 +144,16 @@ serve(async (req) => {
       const patch: Record<string, unknown> = {
         restaurant_id: restaurantId,
         name: String(st.name || 'Staff').trim(),
-        email: st.email ? String(st.email).trim().toLowerCase() : null,
-        role: String(st.role || 'cashier').toLowerCase(),
-        permissions: Array.isArray(st.permissions) ? st.permissions : null,
       };
+      if (st.email !== undefined) {
+        patch.email = st.email ? String(st.email).trim().toLowerCase() : null;
+      }
+      if (st.role !== undefined) {
+        patch.role = String(st.role || 'cashier').toLowerCase();
+      }
+      if (st.permissions !== undefined) {
+        patch.permissions = Array.isArray(st.permissions) ? st.permissions : null;
+      }
       if (st.pin && String(st.pin).trim().length >= 4) {
         patch.pin_code = String(st.pin).trim();
       }
@@ -157,18 +163,26 @@ serve(async (req) => {
           .update(patch)
           .eq('id', String(st.id))
           .eq('restaurant_id', restaurantId)
-          .select('id, name, email, role, active, permissions')
+          .select('*')
           .single();
         if (uErr) return jsonResponse({ ok: false, error: uErr.message }, 400);
-        return jsonResponse({ ok: true, staff: upd });
+        const { pin_hash: _ph, pin_code: _pc, ...safeUpd } = upd as Record<string, unknown>;
+        return jsonResponse({ ok: true, staff: { ...safeUpd, has_pin: Boolean(_ph || _pc) } });
       }
       const { data: ins, error: iErr } = await maniAdmin
         .from('staff_access')
-        .insert([{ ...patch, active: true }])
-        .select('id, name, email, role, active, permissions')
+        .insert([{
+          email: null,
+          role: 'cashier',
+          permissions: null,
+          ...patch,
+          active: true,
+        }])
+        .select('*')
         .single();
       if (iErr) return jsonResponse({ ok: false, error: iErr.message }, 400);
-      return jsonResponse({ ok: true, staff: ins });
+      const { pin_hash: _ph, pin_code: _pc, ...safeIns } = ins as Record<string, unknown>;
+      return jsonResponse({ ok: true, staff: { ...safeIns, has_pin: Boolean(_ph || _pc) } });
     }
 
     // Sync all POJ staff (profiles + staff_access + staff_details) and their submitted HR requests

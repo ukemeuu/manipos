@@ -190,6 +190,7 @@ export function HrAndStaffPortalView({
   staffList = [],
   onSignOut,
   onOpenPos,
+  onStaffUpdated,
 }) {
   const isAdminMode = mode === 'hr-admin';
   const [subTab, setSubTab] = useState(isAdminMode ? 'requests' : 'overview');
@@ -1006,13 +1007,42 @@ export function HrAndStaffPortalView({
                         <span className="text-slate-500">
                           Annual: {s.annual_leave_limit || 21}d · Sick: {s.sick_leave_limit || 15}d
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => printStaffIdCard(s)}
-                          className="font-black text-amber-700 hover:underline cursor-pointer"
-                        >
-                          ID Card
-                        </button>
+                        <div className="flex items-center gap-3">
+                          {isAdminMode && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const nextName = window.prompt('Edit staff name:', s.name || '');
+                                const trimmed = String(nextName || '').trim();
+                                if (!trimmed || trimmed === s.name) return;
+                                try {
+                                  const { data, error } = await supabase.functions.invoke('poj-orders-sync', {
+                                    body: {
+                                      action: 'save_staff',
+                                      restaurant_id: restaurantId,
+                                      staff: { id: s.id, name: trimmed },
+                                    },
+                                  });
+                                  if (error || !data?.ok) throw new Error(data?.error || error?.message || 'Could not update name');
+                                  setNotice(`Updated staff name to ${trimmed}.`);
+                                  await onStaffUpdated?.();
+                                } catch (err) {
+                                  alert('Could not update staff name: ' + (err?.message || err));
+                                }
+                              }}
+                              className="font-bold text-slate-700 hover:text-slate-900 hover:underline cursor-pointer"
+                            >
+                              Edit Name
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => printStaffIdCard(s)}
+                            className="font-black text-amber-700 hover:underline cursor-pointer"
+                          >
+                            ID Card
+                          </button>
+                        </div>
                       </div>
                     </div>
                   );

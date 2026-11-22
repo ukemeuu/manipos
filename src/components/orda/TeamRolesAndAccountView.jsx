@@ -215,7 +215,7 @@ export function TeamRolesAndAccountView({
           .eq('id', branchId);
       }
       setNotice(`Generated 24-hour Support Verification PIN: ${pin}`);
-    } catch (_) {}
+    } catch (_) { }
   };
 
   return (
@@ -326,9 +326,8 @@ export function TeamRolesAndAccountView({
                     key={tab.id}
                     type="button"
                     onClick={() => setStaffTypeFilter(tab.id)}
-                    className={`px-3 py-1 rounded-xl text-[11px] font-bold cursor-pointer ${
-                      staffTypeFilter === tab.id ? 'bg-[#0d0d0d] text-white' : 'bg-slate-100 text-slate-700'
-                    }`}
+                    className={`px-3 py-1 rounded-xl text-[11px] font-bold cursor-pointer ${staffTypeFilter === tab.id ? 'bg-[#0d0d0d] text-white' : 'bg-slate-100 text-slate-700'
+                      }`}
                   >
                     {tab.label}
                   </button>
@@ -358,7 +357,37 @@ export function TeamRolesAndAccountView({
                   const isPin = Boolean(st.has_pin || st.pin_code || st.pin_hash || (!st.email && !st.staff_code));
                   return (
                     <tr key={st.id}>
-                      <td className="py-3 px-4 font-bold text-slate-900">{st.name}</td>
+                      <td className="py-3 px-4 font-bold text-slate-900">
+                        <div className="inline-flex items-center gap-2">
+                          <span>{st.name}</span>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const nextName = window.prompt('Edit staff name:', st.name || '');
+                              const trimmed = String(nextName || '').trim();
+                              if (!trimmed || trimmed === st.name) return;
+                              try {
+                                const { data, error } = await supabase.functions.invoke('poj-orders-sync', {
+                                  body: {
+                                    action: 'save_staff',
+                                    restaurant_id: restaurantId,
+                                    staff: { id: st.id, name: trimmed },
+                                  },
+                                });
+                                if (error || !data?.ok) throw new Error(data?.error || error?.message || 'Could not update name');
+                                setNotice(`Updated staff name to ${trimmed}.`);
+                                await onStaffUpdated?.();
+                              } catch (err) {
+                                alert('Could not update staff name: ' + (err?.message || err));
+                              }
+                            }}
+                            title="Edit staff name"
+                            className="text-slate-400 hover:text-amber-700 cursor-pointer"
+                          >
+                            <Edit3 size={13} />
+                          </button>
+                        </div>
+                      </td>
                       <td className="py-3 px-4">
                         <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${isPin ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800'}`}>
                           {isPin ? 'PIN Terminal' : 'Email Staff'}
