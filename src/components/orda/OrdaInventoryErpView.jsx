@@ -1052,69 +1052,69 @@ export function OrdaInventoryErpView({
       let y = 38;
       const logoDataUrl = poTemplate.logo_url ? await loadPoLogoDataUrl(poTemplate.logo_url) : null;
 
-      // Top Left: Company Logo + Our Company Details (Name, Location, KRA PIN, Email, Phone)
+      // Top Left: Supplier Business Name + PO Meta (Doc Title, PO #, Order Date, Delivery Date)
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(14);
+      doc.setTextColor(accentR, accentG, accentB);
+      doc.text(docTitle, 40, y + 14);
+
+      doc.setFontSize(11);
+      doc.setTextColor(15, 23, 42);
+      doc.text(`Supplier: ${po.supplier_name || 'General Supplier'}`, 40, y + 31);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9);
+      doc.setTextColor(71, 85, 105);
+      let leftY = y + 44;
+      if (sup?.phone || po.supplier_phone) {
+        doc.text(`Supplier Tel: ${sup?.phone || po.supplier_phone}`, 40, leftY);
+        leftY += 12;
+      }
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(15, 23, 42);
+      doc.text(`PO #: ${po.po_number || 'PO'}`, 40, leftY);
+      leftY += 12;
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(71, 85, 105);
+      doc.text(`Order Date: ${orderDateStr}`, 40, leftY);
+      leftY += 12;
+      doc.text(`Delivery Date: ${deliveryDateStr}`, 40, leftY);
+      leftY += 12;
+
+      // Top Right: Company Logo + Our Company Details (Name, Location, KRA PIN, Email, Phone)
       if (logoDataUrl) {
         try {
-          doc.addImage(logoDataUrl, 40, y, 54, 54);
+          doc.addImage(logoDataUrl, pageWidth - 94, y, 54, 54);
         } catch {
           // ignore image decode error
         }
       }
-      const leftTextX = logoDataUrl ? 104 : 40;
+      const rightTextX = logoDataUrl ? pageWidth - 104 : pageWidth - 40;
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(15);
       doc.setTextColor(15, 23, 42);
-      doc.text(businessName, leftTextX, y + 14);
+      doc.text(businessName, rightTextX, y + 14, { align: 'right' });
 
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(9);
       doc.setTextColor(71, 85, 105);
-      let leftY = y + 28;
+      let rightY = y + 28;
       if (poTemplate.business_address) {
-        doc.text(`Location: ${poTemplate.business_address}`, leftTextX, leftY);
-        leftY += 12;
-      }
-      if (poTemplate.tax_pin) {
-        doc.text(`KRA PIN: ${poTemplate.tax_pin}`, leftTextX, leftY);
-        leftY += 12;
-      }
-      if (poTemplate.business_phone) {
-        doc.text(`Tel: ${poTemplate.business_phone}`, leftTextX, leftY);
-        leftY += 12;
-      }
-      if (poTemplate.business_email) {
-        doc.text(`Email: ${poTemplate.business_email}`, leftTextX, leftY);
-        leftY += 12;
-      }
-
-      // Top Right: Supplier Business Name + PO Meta (Doc Title, PO #, Order Date, Delivery Date)
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(14);
-      doc.setTextColor(accentR, accentG, accentB);
-      doc.text(docTitle, pageWidth - 40, y + 14, { align: 'right' });
-
-      doc.setFontSize(11);
-      doc.setTextColor(15, 23, 42);
-      doc.text(`Supplier: ${po.supplier_name || 'General Supplier'}`, pageWidth - 40, y + 31, { align: 'right' });
-
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(9);
-      doc.setTextColor(71, 85, 105);
-      let rightY = y + 44;
-      if (sup?.phone || po.supplier_phone) {
-        doc.text(`Supplier Tel: ${sup?.phone || po.supplier_phone}`, pageWidth - 40, rightY, { align: 'right' });
+        doc.text(`Location: ${poTemplate.business_address}`, rightTextX, rightY, { align: 'right' });
         rightY += 12;
       }
-      doc.setFont('helvetica', 'bold');
-      doc.setTextColor(15, 23, 42);
-      doc.text(`PO #: ${po.po_number || 'PO'}`, pageWidth - 40, rightY, { align: 'right' });
-      rightY += 12;
-      doc.setFont('helvetica', 'normal');
-      doc.setTextColor(71, 85, 105);
-      doc.text(`Order Date: ${orderDateStr}`, pageWidth - 40, rightY, { align: 'right' });
-      rightY += 12;
-      doc.text(`Delivery Date: ${deliveryDateStr}`, pageWidth - 40, rightY, { align: 'right' });
-      rightY += 12;
+      if (poTemplate.tax_pin) {
+        doc.text(`KRA PIN: ${poTemplate.tax_pin}`, rightTextX, rightY, { align: 'right' });
+        rightY += 12;
+      }
+      if (poTemplate.business_phone) {
+        doc.text(`Tel: ${poTemplate.business_phone}`, rightTextX, rightY, { align: 'right' });
+        rightY += 12;
+      }
+      if (poTemplate.business_email) {
+        doc.text(`Email: ${poTemplate.business_email}`, rightTextX, rightY, { align: 'right' });
+        rightY += 12;
+      }
 
       y = Math.max(leftY, rightY, y + 66) + 8;
 
@@ -3156,19 +3156,7 @@ export function OrdaInventoryErpView({
                   <div className="h-2" style={{ backgroundColor: poTemplate.accent_color || '#f59e0b' }} />
                   <div className="p-5 space-y-4">
                     <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-start gap-3">
-                        {poTemplate.logo_url && (
-                          <img src={poTemplate.logo_url} alt="Logo preview" className="w-12 h-12 object-contain rounded-lg border border-slate-100 shrink-0" />
-                        )}
-                        <div>
-                          <p className="text-sm font-black text-slate-900">{poTemplate.business_name || restaurantName || 'Company Name'}</p>
-                          {poTemplate.business_address && <p className="text-[10px] text-slate-500">Location: {poTemplate.business_address}</p>}
-                          {poTemplate.tax_pin && <p className="text-[10px] text-slate-500">KRA PIN: {poTemplate.tax_pin}</p>}
-                          {poTemplate.business_phone && <p className="text-[10px] text-slate-500">Tel: {poTemplate.business_phone}</p>}
-                          {poTemplate.business_email && <p className="text-[10px] text-slate-500">Email: {poTemplate.business_email}</p>}
-                        </div>
-                      </div>
-                      <div className="text-right shrink-0">
+                      <div className="text-left shrink-0">
                         <p className="text-sm font-black" style={{ color: poTemplate.accent_color || '#f59e0b' }}>
                           {poTemplate.doc_title || 'PURCHASE ORDER'}
                         </p>
@@ -3176,6 +3164,18 @@ export function OrdaInventoryErpView({
                         <p className="text-[10px] font-mono font-bold text-slate-700">PO #: PO-123456</p>
                         <p className="text-[10px] text-slate-500">Order Date: {new Date().toISOString().slice(0, 10)}</p>
                         <p className="text-[10px] text-slate-500">Delivery Date: {new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10)}</p>
+                      </div>
+                      <div className="flex items-start justify-end gap-3 text-right">
+                        <div>
+                          <p className="text-sm font-black text-slate-900">{poTemplate.business_name || restaurantName || 'Company Name'}</p>
+                          {poTemplate.business_address && <p className="text-[10px] text-slate-500">Location: {poTemplate.business_address}</p>}
+                          {poTemplate.tax_pin && <p className="text-[10px] text-slate-500">KRA PIN: {poTemplate.tax_pin}</p>}
+                          {poTemplate.business_phone && <p className="text-[10px] text-slate-500">Tel: {poTemplate.business_phone}</p>}
+                          {poTemplate.business_email && <p className="text-[10px] text-slate-500">Email: {poTemplate.business_email}</p>}
+                        </div>
+                        {poTemplate.logo_url && (
+                          <img src={poTemplate.logo_url} alt="Logo preview" className="w-12 h-12 object-contain rounded-lg border border-slate-100 shrink-0" />
+                        )}
                       </div>
                     </div>
                     <div className="border-t pt-3" style={{ borderColor: poTemplate.accent_color || '#f59e0b' }}>
