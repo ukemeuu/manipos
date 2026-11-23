@@ -232,7 +232,7 @@ export function OrdaInventoryErpView({
   }, [suppliers]);
   const [showAddSupplier, setShowAddSupplier] = useState(false);
   const [editingSupplierId, setEditingSupplierId] = useState(null);
-  const [supplierForm, setSupplierForm] = useState({ name: '', category: 'Food & Produce', phone: '', email: '' });
+  const [supplierForm, setSupplierForm] = useState({ name: '', category: 'Food & Produce', phone: '', email: '', kra_pin: '', address: '' });
   const [syncingPojHistory, setSyncingPojHistory] = useState(false);
 
   const poTemplateStorageKey = restaurantId ? `manipos_po_template_${restaurantId}` : 'manipos_po_template_default';
@@ -342,37 +342,54 @@ export function OrdaInventoryErpView({
     setSaving(true);
     setTenantContext(restaurantId);
     try {
-      const payload = {
+      const basePayload = {
         restaurant_id: restaurantId,
         name: supplierForm.name.trim(),
         category: supplierForm.category.trim() || 'Vendor',
         phone: supplierForm.phone.trim() || null,
         email: supplierForm.email.trim() || null,
+        kra_pin: supplierForm.kra_pin.trim() || null,
+        address: supplierForm.address.trim() || null,
       };
+      const optionalSupplierCols = ['kra_pin', 'address', 'category'];
+      let workingPayload = { ...basePayload };
+      let data = null;
+      let error = null;
+      for (let i = 0; i <= optionalSupplierCols.length; i += 1) {
+        const res = editingSupplierId
+          ? await supabase
+              .from('suppliers')
+              .update(workingPayload)
+              .eq('id', editingSupplierId)
+              .eq('restaurant_id', restaurantId)
+              .select('*')
+              .single()
+          : await supabase
+              .from('suppliers')
+              .insert([workingPayload])
+              .select('*')
+              .single();
+        data = res.data;
+        error = res.error;
+        if (!error) break;
+        const msg = String(error.message || '').toLowerCase();
+        const missingCol = optionalSupplierCols.find((c) => c in workingPayload && msg.includes(c));
+        if (!missingCol) break;
+        const next = { ...workingPayload };
+        delete next[missingCol];
+        workingPayload = next;
+      }
+      if (error) throw error;
       if (editingSupplierId) {
-        const { data, error } = await supabase
-          .from('suppliers')
-          .update(payload)
-          .eq('id', editingSupplierId)
-          .eq('restaurant_id', restaurantId)
-          .select('*')
-          .single();
-        if (error) throw error;
         if (data) {
           setLocalSuppliers((prev) => prev.map((s) => (s.id === editingSupplierId ? data : s)));
         }
-        setNotice(`Supplier "${payload.name}" updated.`);
+        setNotice(`Supplier "${basePayload.name}" updated.`);
       } else {
-        const { data, error } = await supabase
-          .from('suppliers')
-          .insert([payload])
-          .select('*')
-          .single();
-        if (error) throw error;
         if (data) setLocalSuppliers((prev) => [data, ...prev]);
-        setNotice(`Supplier "${payload.name}" added.`);
+        setNotice(`Supplier "${basePayload.name}" added.`);
       }
-      setSupplierForm({ name: '', category: 'Food & Produce', phone: '', email: '' });
+      setSupplierForm({ name: '', category: 'Food & Produce', phone: '', email: '', kra_pin: '', address: '' });
       setEditingSupplierId(null);
       setShowAddSupplier(false);
       onRefreshDashboard?.();
@@ -391,6 +408,8 @@ export function OrdaInventoryErpView({
       category: supplier.category || 'Food & Produce',
       phone: supplier.phone || '',
       email: supplier.email || '',
+      kra_pin: supplier.kra_pin || '',
+      address: supplier.address || '',
     });
     setShowAddSupplier(true);
   };
@@ -1066,6 +1085,14 @@ export function OrdaInventoryErpView({
       doc.setFontSize(9);
       doc.setTextColor(71, 85, 105);
       let leftY = y + 44;
+      if (sup?.address) {
+        doc.text(`Location: ${sup.address}`, 40, leftY);
+        leftY += 12;
+      }
+      if (sup?.kra_pin) {
+        doc.text(`KRA PIN: ${sup.kra_pin}`, 40, leftY);
+        leftY += 12;
+      }
       if (sup?.phone || po.supplier_phone) {
         doc.text(`Supplier Tel: ${sup?.phone || po.supplier_phone}`, 40, leftY);
         leftY += 12;
@@ -2705,7 +2732,7 @@ export function OrdaInventoryErpView({
                 type="button"
                 onClick={() => {
                   setEditingSupplierId(null);
-                  setSupplierForm({ name: '', category: 'Food & Produce', phone: '', email: '' });
+                  setSupplierForm({ name: '', category: 'Food & Produce', phone: '', email: '', kra_pin: '', address: '' });
                   setShowAddSupplier((v) => !v);
                 }}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-400 text-black text-xs font-black cursor-pointer"
@@ -2890,7 +2917,7 @@ export function OrdaInventoryErpView({
                       <X size={14} />
                     </button>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     <input
                       type="text"
                       required
@@ -2913,12 +2940,26 @@ export function OrdaInventoryErpView({
                       onChange={(e) => setSupplierForm((p) => ({ ...p, phone: e.target.value }))}
                       className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
                     />
+                    <input
+                      type="email"
+                      placeholder="Email"
+                      value={supplierForm.email}
+                      onChange={(e) => setSupplierForm((p) => ({ ...p, email: e.target.value }))}
+                      className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                    />
+                    <input
+                      type="text"
+                      placeholder="KRA PIN (e.g. P051...)"
+                      value={supplierForm.kra_pin}
+                      onChange={(e) => setSupplierForm((p) => ({ ...p, kra_pin: e.target.value }))}
+                      className="px-3 py-2 bg-white border border-slate-200 rounded-xl font-mono"
+                    />
                     <div className="flex gap-1.5">
                       <input
-                        type="email"
-                        placeholder="Email"
-                        value={supplierForm.email}
-                        onChange={(e) => setSupplierForm((p) => ({ ...p, email: e.target.value }))}
+                        type="text"
+                        placeholder="Location / Address"
+                        value={supplierForm.address}
+                        onChange={(e) => setSupplierForm((p) => ({ ...p, address: e.target.value }))}
                         className="flex-1 px-3 py-2 bg-white border border-slate-200 rounded-xl"
                       />
                       <button type="submit" disabled={saving} className="px-3 py-2 rounded-xl bg-amber-400 text-black font-black cursor-pointer">
@@ -2935,8 +2976,8 @@ export function OrdaInventoryErpView({
                   onClick={() =>
                     downloadCsv(
                       'suppliers.csv',
-                      ['Name', 'Category', 'Phone', 'Email'],
-                      localSuppliers.map((s) => [s.name, s.category || '', s.phone || '', s.email || ''])
+                      ['Name', 'Category', 'Phone', 'Email', 'KRA PIN', 'Location'],
+                      localSuppliers.map((s) => [s.name, s.category || '', s.phone || '', s.email || '', s.kra_pin || '', s.address || ''])
                     )
                   }
                   className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 font-bold cursor-pointer"
@@ -2948,7 +2989,13 @@ export function OrdaInventoryErpView({
                 <div key={s.id} className="p-3 rounded-xl border border-slate-100 flex items-center justify-between gap-3">
                   <div>
                     <p className="font-bold text-slate-900">{s.name}</p>
-                    <p className="text-slate-400">{s.category || 'Vendor'}{s.phone ? ` · ${s.phone}` : ''}{s.email ? ` · ${s.email}` : ''}</p>
+                    <p className="text-slate-400">
+                      {s.category || 'Vendor'}
+                      {s.phone ? ` · ${s.phone}` : ''}
+                      {s.email ? ` · ${s.email}` : ''}
+                      {s.kra_pin ? ` · KRA: ${s.kra_pin}` : ''}
+                      {s.address ? ` · ${s.address}` : ''}
+                    </p>
                   </div>
                   <div className="inline-flex items-center gap-1.5 shrink-0">
                     <button
