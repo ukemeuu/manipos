@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Search, Clock, User, Package, MapPin, Truck, Store, UtensilsCrossed,
-  Check, X, CheckCircle2, Ban, Printer, RefreshCw, ExternalLink, AlertCircle, Calendar, CreditCard
+  Check, X, XCircle, CheckCircle2, Ban, Printer, RefreshCw, ExternalLink, AlertCircle, Calendar, CreditCard
 } from 'lucide-react';
 import { supabase, setTenantContext } from '../../lib/supabase';
 import { logAuditEvent } from '../../lib/auditLogger';
