@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Boxes, Plus, Download, Upload, Search, AlertTriangle, Calendar, ArrowLeftRight,
   ClipboardCheck, ShoppingCart, Settings, ChefHat, BarChart3, Trash2, CheckCircle2,
-  X, Edit3, RefreshCw, PackageCheck, Receipt, MessageCircle, Eye, Palette
+  X, Edit3, RefreshCw, PackageCheck, Receipt, MessageCircle, Eye, Palette, Archive, RotateCcw
 } from 'lucide-react';
 import jsPDF from 'jspdf';
 import { PojOperationsView } from './PojOperationsView';
@@ -199,13 +199,25 @@ export function OrdaInventoryErpView({
   const [poForm, setPoForm] = useState({
     supplier_name: '',
     store_id: '',
+    order_date: new Date().toISOString().slice(0, 10),
     expected_date: new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10),
     lines: [],
     delivery_included: false,
+    delivery_address: '',
     delivery_fee: '',
     delivery_charged_to_bill: true,
     rider_name: '',
     delivery_payment_method: 'M-Pesa',
+  });
+  const [showArchivedItems, setShowArchivedItems] = useState(false);
+  const [archivedItemIds, setArchivedItemIds] = useState(() => {
+    try {
+      const raw = localStorage.getItem(restaurantId ? `manipos_archived_items_${restaurantId}` : 'manipos_archived_items');
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
   });
   const [poQuickSupplier, setPoQuickSupplier] = useState(null);
   const [poQuickItem, setPoQuickItem] = useState(null);
@@ -229,6 +241,7 @@ export function OrdaInventoryErpView({
       business_name: restaurantName || 'ManiPOS Store',
       logo_url: settings?.logo_url || '',
       business_address: settings?.address || '',
+      delivery_address: settings?.address || '',
       business_phone: settings?.phone || '',
       business_email: settings?.email || '',
       tax_pin: '',
@@ -519,16 +532,59 @@ export function OrdaInventoryErpView({
     return hit ? Number(hit.quantity || 0) : Number(ingredientMap.get(itemId)?.quantity || 0);
   };
 
+  const isItemArchived = (item) => Boolean(item?.is_archived) || archivedItemIds.includes(item?.id);
+
+  const archivedCount = useMemo(
+    () => ingredients.filter((i) => isItemArchived(i)).length,
+    [ingredients, archivedItemIds]
+  );
+
+  const activeIngredients = useMemo(
+    () => ingredients.filter((i) => !isItemArchived(i)),
+    [ingredients, archivedItemIds]
+  );
+
   const filteredIngredients = useMemo(() => {
-    if (!search.trim()) return ingredients;
+    const base = ingredients.filter((i) => (showArchivedItems ? isItemArchived(i) : !isItemArchived(i)));
+    if (!search.trim()) return base;
     const q = search.toLowerCase().trim();
-    return ingredients.filter(
+    return base.filter(
       (i) =>
         String(i.name || '').toLowerCase().includes(q) ||
         String(i.category || '').toLowerCase().includes(q) ||
         String(i.sku || '').toLowerCase().includes(q)
     );
-  }, [ingredients, search]);
+  }, [ingredients, search, showArchivedItems, archivedItemIds]);
+
+  const handleToggleArchiveIngredient = async (item) => {
+    if (!item?.id || !restaurantId) return;
+    const currentlyArchived = isItemArchived(item);
+    const nextArchived = !currentlyArchived;
+    setTenantContext(restaurantId);
+    const storageKey = `manipos_archived_items_${restaurantId}`;
+    const nextIds = nextArchived
+      ? Array.from(new Set([...archivedItemIds, item.id]))
+      : archivedItemIds.filter((id) => id !== item.id);
+    setArchivedItemIds(nextIds);
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(nextIds));
+    } catch {
+      // ignore storage errors
+    }
+    try {
+      const { error } = await supabase
+        .from('inventory_items')
+        .update({ is_archived: nextArchived })
+        .eq('id', item.id)
+        .eq('restaurant_id', restaurantId);
+      if (!error) {
+        setIngredients((prev) => prev.map((row) => (row.id === item.id ? { ...row, is_archived: nextArchived } : row)));
+      }
+    } catch {
+      // column may not exist yet; localStorage state handles archive cleanly
+    }
+    setNotice(nextArchived ? `"${item.name}" archived. You can restore it anytime from Archived items.` : `"${item.name}" restored to active store items.`);
+  };
 
   // --- CRUD HANDLERS ---
   const saveIngredient = async (e) => {
@@ -981,135 +1037,101 @@ export function OrdaInventoryErpView({
       const [accentR, accentG, accentB] = hexToRgb(poTemplate.accent_color || '#f59e0b');
       const businessName = poTemplate.business_name || restaurantName || 'ManiPOS Store';
       const docTitle = poTemplate.doc_title || 'PURCHASE ORDER';
-      const layout = poTemplate.header_layout || 'left';
+      const orderDateStr = po.order_date
+        ? String(po.order_date).slice(0, 10)
+        : (po.created_at ? String(po.created_at).slice(0, 10) : new Date().toISOString().slice(0, 10));
+      const deliveryDateStr = po.expected_date ? String(po.expected_date).slice(0, 10) : '—';
+      const deliveryAddr = po.delivery_address || poTemplate.delivery_address || poTemplate.business_address || '';
+      const deliveryFeeAmt = Number(po.delivery_fee || 0);
+      const hasDelivery = Boolean(po.delivery_included || deliveryFeeAmt > 0 || po.delivery_address);
 
       // Top accent bar
       doc.setFillColor(accentR, accentG, accentB);
       doc.rect(0, 0, pageWidth, 8, 'F');
 
-      let y = 40;
+      let y = 38;
       const logoDataUrl = poTemplate.logo_url ? await loadPoLogoDataUrl(poTemplate.logo_url) : null;
 
-      if (layout === 'center') {
-        if (logoDataUrl) {
-          try {
-            doc.addImage(logoDataUrl, pageWidth / 2 - 26, y, 52, 52);
-            y += 60;
-          } catch {
-            // ignore image decode error
-          }
-        }
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(17);
-        doc.setTextColor(15, 23, 42);
-        doc.text(businessName, pageWidth / 2, y, { align: 'center' });
-        y += 15;
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(9.5);
-        doc.setTextColor(71, 85, 105);
-        if (poTemplate.business_address) {
-          doc.text(String(poTemplate.business_address), pageWidth / 2, y, { align: 'center' });
-          y += 13;
-        }
-        const contactParts = [poTemplate.business_phone, poTemplate.business_email, poTemplate.tax_pin ? `PIN: ${poTemplate.tax_pin}` : ''].filter(Boolean);
-        if (contactParts.length > 0) {
-          doc.text(contactParts.join(' · '), pageWidth / 2, y, { align: 'center' });
-          y += 14;
-        }
-        y += 8;
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(15);
-        doc.setTextColor(accentR, accentG, accentB);
-        doc.text(docTitle, 40, y);
-        doc.setFontSize(11);
-        doc.setTextColor(15, 23, 42);
-        doc.text(String(po.po_number || 'PO'), pageWidth - 40, y, { align: 'right' });
-        y += 20;
-      } else {
-        if (logoDataUrl) {
-          try {
-            doc.addImage(logoDataUrl, 40, y, 52, 52);
-          } catch {
-            // ignore image decode error
-          }
-        }
-        const textX = logoDataUrl ? 104 : 40;
-        if (layout === 'split') {
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(16);
-          doc.setTextColor(accentR, accentG, accentB);
-          doc.text(docTitle, textX, y + 16);
-          doc.setFontSize(11);
-          doc.setTextColor(15, 23, 42);
-          doc.text(String(po.po_number || 'PO'), textX, y + 32);
-
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(13);
-          doc.text(businessName, pageWidth - 40, y + 14, { align: 'right' });
-          doc.setFont('helvetica', 'normal');
-          doc.setFontSize(9);
-          doc.setTextColor(71, 85, 105);
-          let rightY = y + 28;
-          if (poTemplate.business_address) {
-            doc.text(String(poTemplate.business_address), pageWidth - 40, rightY, { align: 'right' });
-            rightY += 12;
-          }
-          const contactParts = [poTemplate.business_phone, poTemplate.business_email, poTemplate.tax_pin ? `PIN: ${poTemplate.tax_pin}` : ''].filter(Boolean);
-          if (contactParts.length > 0) {
-            doc.text(contactParts.join(' · '), pageWidth - 40, rightY, { align: 'right' });
-            rightY += 12;
-          }
-          y = Math.max(y + 62, rightY + 10);
-        } else {
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(16);
-          doc.setTextColor(15, 23, 42);
-          doc.text(businessName, textX, y + 16);
-          doc.setFont('helvetica', 'normal');
-          doc.setFontSize(9.5);
-          doc.setTextColor(71, 85, 105);
-          let metaY = y + 31;
-          if (poTemplate.business_address) {
-            doc.text(String(poTemplate.business_address), textX, metaY);
-            metaY += 13;
-          }
-          const contactParts = [poTemplate.business_phone, poTemplate.business_email, poTemplate.tax_pin ? `PIN: ${poTemplate.tax_pin}` : ''].filter(Boolean);
-          if (contactParts.length > 0) {
-            doc.text(contactParts.join(' · '), textX, metaY);
-            metaY += 13;
-          }
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(15);
-          doc.setTextColor(accentR, accentG, accentB);
-          doc.text(docTitle, pageWidth - 40, y + 16, { align: 'right' });
-          doc.setFontSize(11);
-          doc.setTextColor(15, 23, 42);
-          doc.text(String(po.po_number || 'PO'), pageWidth - 40, y + 33, { align: 'right' });
-          y = Math.max(y + 64, metaY + 10);
+      // Top Left: Company Logo + Our Company Details (Name, Location, KRA PIN, Email, Phone)
+      if (logoDataUrl) {
+        try {
+          doc.addImage(logoDataUrl, 40, y, 54, 54);
+        } catch {
+          // ignore image decode error
         }
       }
+      const leftTextX = logoDataUrl ? 104 : 40;
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(15);
+      doc.setTextColor(15, 23, 42);
+      doc.text(businessName, leftTextX, y + 14);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9);
+      doc.setTextColor(71, 85, 105);
+      let leftY = y + 28;
+      if (poTemplate.business_address) {
+        doc.text(`Location: ${poTemplate.business_address}`, leftTextX, leftY);
+        leftY += 12;
+      }
+      if (poTemplate.tax_pin) {
+        doc.text(`KRA PIN: ${poTemplate.tax_pin}`, leftTextX, leftY);
+        leftY += 12;
+      }
+      if (poTemplate.business_phone) {
+        doc.text(`Tel: ${poTemplate.business_phone}`, leftTextX, leftY);
+        leftY += 12;
+      }
+      if (poTemplate.business_email) {
+        doc.text(`Email: ${poTemplate.business_email}`, leftTextX, leftY);
+        leftY += 12;
+      }
+
+      // Top Right: Supplier Business Name + PO Meta (Doc Title, PO #, Order Date, Delivery Date)
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(14);
+      doc.setTextColor(accentR, accentG, accentB);
+      doc.text(docTitle, pageWidth - 40, y + 14, { align: 'right' });
+
+      doc.setFontSize(11);
+      doc.setTextColor(15, 23, 42);
+      doc.text(`Supplier: ${po.supplier_name || 'General Supplier'}`, pageWidth - 40, y + 31, { align: 'right' });
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9);
+      doc.setTextColor(71, 85, 105);
+      let rightY = y + 44;
+      if (sup?.phone || po.supplier_phone) {
+        doc.text(`Supplier Tel: ${sup?.phone || po.supplier_phone}`, pageWidth - 40, rightY, { align: 'right' });
+        rightY += 12;
+      }
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(15, 23, 42);
+      doc.text(`PO #: ${po.po_number || 'PO'}`, pageWidth - 40, rightY, { align: 'right' });
+      rightY += 12;
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(71, 85, 105);
+      doc.text(`Order Date: ${orderDateStr}`, pageWidth - 40, rightY, { align: 'right' });
+      rightY += 12;
+      doc.text(`Delivery Date: ${deliveryDateStr}`, pageWidth - 40, rightY, { align: 'right' });
+      rightY += 12;
+
+      y = Math.max(leftY, rightY, y + 66) + 8;
 
       doc.setDrawColor(accentR, accentG, accentB);
       doc.setLineWidth(1.2);
       doc.line(40, y, pageWidth - 40, y);
-      y += 18;
+      y += 16;
 
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(10);
+      doc.setFontSize(9.5);
       doc.setTextColor(15, 23, 42);
-      doc.text(`Supplier: ${po.supplier_name || 'Supplier'}${sup?.phone || po.supplier_phone ? ` (${sup?.phone || po.supplier_phone})` : ''}`, 40, y);
-      doc.text(`Date: ${po.created_at ? String(po.created_at).slice(0, 10) : new Date().toISOString().slice(0, 10)}`, pageWidth - 40, y, { align: 'right' });
-      y += 16;
       doc.text(`Status: ${String(po.status || 'ordered').toUpperCase()}`, 40, y);
-      if (po.expected_date) doc.text(`Expected Delivery: ${String(po.expected_date).slice(0, 10)}`, pageWidth - 40, y, { align: 'right' });
-      y += 16;
       if (po.created_by) {
-        doc.setTextColor(71, 85, 105);
-        doc.text(`Prepared By: ${po.created_by}`, 40, y);
-        y += 16;
+        doc.text(`Prepared By: ${po.created_by}`, pageWidth - 40, y, { align: 'right' });
       }
+      y += 18;
 
-      y += 6;
       doc.setFillColor(248, 250, 252);
       doc.rect(40, y - 12, pageWidth - 80, 20, 'F');
       doc.setDrawColor(203, 213, 225);
@@ -1139,8 +1161,29 @@ export function OrdaInventoryErpView({
         y += 18;
       });
 
+      // Delivery address & fee rendered as an item row
+      if (hasDelivery) {
+        if (y > 720) {
+          doc.addPage();
+          y = 48;
+        }
+        const billMode = po.delivery_charged_to_bill === false ? 'Paid Separately' : 'Included in Bill';
+        const delLabel = `Delivery${deliveryAddr ? ` to ${deliveryAddr}` : ''} (${billMode})`.slice(0, 46);
+        doc.text(delLabel, 46, y);
+        doc.text('1', 290, y, { align: 'right' });
+        doc.text('trip', 335, y);
+        doc.text(`KES ${deliveryFeeAmt.toLocaleString()}`, 445, y, { align: 'right' });
+        doc.text(
+          po.delivery_charged_to_bill === false ? 'Paid Separately' : `KES ${deliveryFeeAmt.toLocaleString()}`,
+          pageWidth - 46,
+          y,
+          { align: 'right' }
+        );
+        y += 18;
+      }
+
       if (po.notes) {
-        y += 8;
+        y += 6;
         doc.setFontSize(9);
         doc.setTextColor(71, 85, 105);
         doc.text(`Notes: ${String(po.notes).slice(0, 110)}`, 40, y);
@@ -1156,26 +1199,31 @@ export function OrdaInventoryErpView({
       doc.setTextColor(15, 23, 42);
       doc.text(`TOTAL: KES ${total.toLocaleString()}`, pageWidth - 40, y, { align: 'right' });
 
-      if (poTemplate.footer_notes || poTemplate.show_signature_line) {
-        y += 32;
-        if (y > 760) {
-          doc.addPage();
-          y = 48;
-        }
-        if (poTemplate.footer_notes) {
-          doc.setFont('helvetica', 'normal');
-          doc.setFontSize(9);
-          doc.setTextColor(100, 116, 139);
-          doc.text(String(poTemplate.footer_notes).slice(0, 140), 40, y);
-          y += 24;
-        }
-        if (poTemplate.show_signature_line) {
-          doc.setDrawColor(148, 163, 184);
-          doc.line(40, y + 12, 220, y + 12);
-          doc.setFontSize(8.5);
-          doc.text('Authorized Signature & Stamp', 40, y + 24);
-        }
+      y += 32;
+      if (y > 740) {
+        doc.addPage();
+        y = 48;
       }
+      if (poTemplate.footer_notes) {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9);
+        doc.setTextColor(100, 116, 139);
+        doc.text(String(poTemplate.footer_notes).slice(0, 140), 40, y);
+        y += 20;
+      }
+      if (poTemplate.show_signature_line) {
+        doc.setDrawColor(148, 163, 184);
+        doc.line(40, y + 12, 220, y + 12);
+        doc.setFontSize(8.5);
+        doc.setTextColor(100, 116, 139);
+        doc.text('Authorized Signature & Stamp', 40, y + 24);
+        y += 36;
+      }
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9);
+      doc.setTextColor(71, 85, 105);
+      doc.text(`Purchase Order Generated by ${businessName}`, pageWidth / 2, Math.max(y + 12, 800), { align: 'center' });
 
       const safeFile = String(po.po_number || 'purchase-order').replace(/[^a-zA-Z0-9._-]+/g, '-');
       doc.save(`${safeFile}.pdf`);
@@ -1192,18 +1240,28 @@ export function OrdaInventoryErpView({
     const rawPhone = String(sup?.phone || po.supplier_phone || '').trim();
     let waPhone = rawPhone.replace(/[^\d]/g, '');
     if (waPhone.startsWith('0') && waPhone.length === 10) waPhone = `254${waPhone.slice(1)}`;
+    const orderDateStr = po.order_date
+      ? String(po.order_date).slice(0, 10)
+      : (po.created_at ? String(po.created_at).slice(0, 10) : new Date().toISOString().slice(0, 10));
+    const deliveryDateStr = po.expected_date ? String(po.expected_date).slice(0, 10) : '';
+    const deliveryAddr = po.delivery_address || poTemplate.delivery_address || poTemplate.business_address || '';
     const itemLines = lines
       .map((l, i) => `${i + 1}. ${l.item_name} — ${l.ordered_qty} ${l.unit} @ KES ${Number(l.unit_cost || 0).toLocaleString()} = KES ${Number(l.line_total || 0).toLocaleString()}`)
       .join('\n');
+    const businessName = poTemplate.business_name || restaurantName || 'ManiPOS Store';
     const msg = [
       `*PURCHASE ORDER: ${po.po_number || ''}*`,
+      `From: ${businessName}`,
       `Supplier: ${po.supplier_name || 'Supplier'}`,
-      `Date: ${po.created_at ? String(po.created_at).slice(0, 10) : new Date().toISOString().slice(0, 10)}`,
+      `Order Date: ${orderDateStr}`,
+      deliveryDateStr ? `Delivery Date: ${deliveryDateStr}` : '',
+      deliveryAddr ? `Delivery Address: ${deliveryAddr}` : '',
       '',
       itemLines || 'See attached PO',
       '',
       po.notes ? `${po.notes}\n` : '',
       `*TOTAL: KES ${total.toLocaleString()}*`,
+      `_Purchase Order Generated by ${businessName}_`,
     ].filter(Boolean).join('\n');
     const base = waPhone ? `https://wa.me/${waPhone}` : 'https://wa.me/';
     window.open(`${base}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
@@ -1216,9 +1274,13 @@ export function OrdaInventoryErpView({
     setPoForm({
       supplier_name: po.supplier_name || '',
       store_id: po.store_id || selectedStoreId || '',
+      order_date: po.order_date
+        ? String(po.order_date).slice(0, 10)
+        : (po.created_at ? String(po.created_at).slice(0, 10) : new Date().toISOString().slice(0, 10)),
       expected_date: po.expected_date ? String(po.expected_date).slice(0, 10) : new Date().toISOString().slice(0, 10),
       lines: lines.length > 0 ? lines : [],
-      delivery_included: Boolean(po.delivery_included || Number(po.delivery_fee || 0) > 0),
+      delivery_included: Boolean(po.delivery_included || Number(po.delivery_fee || 0) > 0 || po.delivery_address),
+      delivery_address: po.delivery_address || poTemplate.delivery_address || poTemplate.business_address || '',
       delivery_fee: po.delivery_fee ? String(po.delivery_fee) : '',
       delivery_charged_to_bill: po.delivery_charged_to_bill !== false,
       rider_name: po.rider_name || '',
@@ -1267,11 +1329,14 @@ export function OrdaInventoryErpView({
       const deliveryFee = poForm.delivery_included ? (Number(poForm.delivery_fee) || 0) : 0;
       const chargedToBill = Boolean(poForm.delivery_charged_to_bill);
       const totalCost = itemsTotal + (chargedToBill ? deliveryFee : 0);
+      const deliveryAddr = poForm.delivery_address?.trim() || '';
       const deliveryNote = poForm.delivery_included
         ? (chargedToBill
-          ? `Delivery: KES ${deliveryFee.toLocaleString()} (Included in Supplier Bill)`
-          : `Delivery: KES ${deliveryFee.toLocaleString()} (Pay Rider Separately${poForm.rider_name ? ` — ${poForm.rider_name}` : ''} via ${poForm.delivery_payment_method || 'M-Pesa'})`)
-        : null;
+          ? `Delivery${deliveryAddr ? ` to ${deliveryAddr}` : ''}: KES ${deliveryFee.toLocaleString()} (Included in Supplier Bill)`
+          : `Delivery${deliveryAddr ? ` to ${deliveryAddr}` : ''}: KES ${deliveryFee.toLocaleString()} (Paid Separately to Rider${poForm.rider_name ? ` — ${poForm.rider_name}` : ''} via ${poForm.delivery_payment_method || 'M-Pesa'})`)
+        : (deliveryAddr ? `Delivery Address: ${deliveryAddr}` : null);
+      const orderDateStr = poForm.order_date || new Date().toISOString().slice(0, 10);
+      const backdatedCreatedAt = new Date(`${orderDateStr}T12:00:00`).toISOString();
 
       const basePoPayload = {
         restaurant_id: restaurantId,
@@ -1280,8 +1345,11 @@ export function OrdaInventoryErpView({
         store_id: poForm.store_id || selectedStoreId || null,
         status: existingPo?.status || 'ordered',
         total_cost: totalCost,
+        order_date: orderDateStr,
+        created_at: backdatedCreatedAt,
         expected_date: poForm.expected_date || null,
         created_by: existingPo?.created_by || staffName,
+        ...(deliveryAddr ? { delivery_address: deliveryAddr } : {}),
         ...(deliveryNote ? { notes: deliveryNote } : {}),
         ...(poForm.delivery_included
           ? {
@@ -1294,7 +1362,7 @@ export function OrdaInventoryErpView({
           : { delivery_included: false, delivery_fee: 0 }),
       };
 
-      const optionalPoCols = ['notes', 'delivery_included', 'delivery_fee', 'delivery_charged_to_bill', 'rider_name', 'delivery_payment_method'];
+      const optionalPoCols = ['order_date', 'delivery_address', 'notes', 'delivery_included', 'delivery_fee', 'delivery_charged_to_bill', 'rider_name', 'delivery_payment_method'];
       let workingPo = { ...basePoPayload };
       let poData = null;
       let poErr = null;
@@ -1339,9 +1407,11 @@ export function OrdaInventoryErpView({
       setPoForm({
         supplier_name: '',
         store_id: '',
+        order_date: new Date().toISOString().slice(0, 10),
         expected_date: new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10),
         lines: [],
         delivery_included: false,
+        delivery_address: poTemplate.delivery_address || poTemplate.business_address || '',
         delivery_fee: '',
         delivery_charged_to_bill: true,
         rider_name: '',
@@ -1928,15 +1998,33 @@ export function OrdaInventoryErpView({
 
           {itemsSubTab === 'ingredients' && (
             <>
-              <div className="relative max-w-md">
-                <Search size={14} className="absolute left-3.5 top-3 text-slate-400" />
-                <input
-                  type="text"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search ingredients, category, SKU..."
-                  className="w-full bg-white border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs"
-                />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="relative flex-1 min-w-[220px] max-w-md">
+                  <Search size={14} className="absolute left-3.5 top-3 text-slate-400" />
+                  <input
+                    type="text"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder={showArchivedItems ? 'Search archived items...' : 'Search ingredients, category, SKU...'}
+                    className="w-full bg-white border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs"
+                  />
+                </div>
+                <div className="flex items-center gap-1.5 text-xs font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setShowArchivedItems(false)}
+                    className={`px-3 py-2 rounded-xl cursor-pointer ${!showArchivedItems ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-600'}`}
+                  >
+                    Active ({activeIngredients.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowArchivedItems(true)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl cursor-pointer ${showArchivedItems ? 'bg-amber-400 text-black' : 'bg-white border border-slate-200 text-slate-600'}`}
+                  >
+                    <Archive size={13} /> Archived ({archivedCount})
+                  </button>
+                </div>
               </div>
 
               <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
@@ -1956,7 +2044,12 @@ export function OrdaInventoryErpView({
                   <tbody className="divide-y divide-slate-100">
                     {filteredIngredients.map((i) => (
                       <tr key={i.id} className="hover:bg-slate-50/70">
-                        <td className="py-3 px-4 font-bold text-slate-900">{i.name}</td>
+                        <td className="py-3 px-4 font-bold text-slate-900">
+                          {i.name}
+                          {isItemArchived(i) && (
+                            <span className="ml-2 px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[10px] font-bold">Archived</span>
+                          )}
+                        </td>
                         <td className="py-3 px-4">{i.category}</td>
                         <td className="py-3 px-4 font-mono text-slate-500">{i.sku || '—'}</td>
                         <td className="py-3 px-4">{i.unit}</td>
@@ -1965,30 +2058,52 @@ export function OrdaInventoryErpView({
                         </td>
                         <td className="py-3 px-4 text-right font-mono">{i.reorder_threshold}</td>
                         <td className="py-3 px-4 text-right font-mono">KES {Number(i.cost_price || 0).toLocaleString()}</td>
-                        <td className="py-3 px-4 text-right">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setIngForm({
-                                name: i.name || '',
-                                category: i.category || 'Other',
-                                unit: i.unit || 'kg',
-                                quantity: String(i.quantity || 0),
-                                reorder_threshold: String(i.reorder_threshold || 0),
-                                cost_price: String(i.cost_price || 0),
-                                sku: i.sku || '',
-                                brand: i.brand || '',
-                                supplier: i.supplier || '',
-                              });
-                              setIngredientDrawer(i);
-                            }}
-                            className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100"
-                          >
-                            <Edit3 size={13} />
-                          </button>
+                        <td className="py-3 px-4 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setIngForm({
+                                  name: i.name || '',
+                                  category: i.category || 'Other',
+                                  unit: i.unit || 'kg',
+                                  quantity: String(i.quantity || 0),
+                                  reorder_threshold: String(i.reorder_threshold || 0),
+                                  cost_price: String(i.cost_price || 0),
+                                  sku: i.sku || '',
+                                  brand: i.brand || '',
+                                  supplier: i.supplier || '',
+                                });
+                                setIngredientDrawer(i);
+                              }}
+                              className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 cursor-pointer"
+                              title="Edit Item"
+                            >
+                              <Edit3 size={13} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleArchiveIngredient(i)}
+                              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-bold cursor-pointer ${
+                                isItemArchived(i)
+                                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                                  : 'border-slate-200 text-slate-600 hover:bg-slate-100'
+                              }`}
+                              title={isItemArchived(i) ? 'Restore to Active Items' : 'Archive Item'}
+                            >
+                              {isItemArchived(i) ? <><RotateCcw size={12} /> Restore</> : <><Archive size={12} /> Archive</>}
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
+                    {filteredIngredients.length === 0 && (
+                      <tr>
+                        <td colSpan={8} className="py-8 text-center text-slate-400">
+                          {showArchivedItems ? 'No archived store items.' : 'No active store items match your search.'}
+                        </td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -2568,9 +2683,11 @@ export function OrdaInventoryErpView({
                     setPoForm({
                       supplier_name: '',
                       store_id: selectedStoreId || '',
+                      order_date: new Date().toISOString().slice(0, 10),
                       expected_date: new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10),
                       lines: [],
                       delivery_included: false,
+                      delivery_address: poTemplate.delivery_address || poTemplate.business_address || '',
                       delivery_fee: '',
                       delivery_charged_to_bill: true,
                       rider_name: '',
@@ -2651,7 +2768,8 @@ export function OrdaInventoryErpView({
                 <table className="w-full text-left text-xs">
                   <thead className="bg-slate-50 border-b border-slate-200 text-[10px] uppercase text-slate-500">
                     <tr>
-                      <th className="py-3 px-4">Date</th>
+                      <th className="py-3 px-4">Order Date</th>
+                      <th className="py-3 px-4">Delivery Date</th>
                       <th className="py-3 px-4">PO #</th>
                       <th className="py-3 px-4">Supplier</th>
                       <th className="py-3 px-4">Items</th>
@@ -2678,7 +2796,10 @@ export function OrdaInventoryErpView({
                         return (
                           <tr key={po.id} className="hover:bg-slate-50/60">
                             <td className="py-3 px-4 text-slate-500 whitespace-nowrap">
-                              {po.created_at ? String(po.created_at).slice(0, 10) : '—'}
+                              {po.order_date ? String(po.order_date).slice(0, 10) : (po.created_at ? String(po.created_at).slice(0, 10) : '—')}
+                            </td>
+                            <td className="py-3 px-4 text-slate-500 whitespace-nowrap">
+                              {po.expected_date ? String(po.expected_date).slice(0, 10) : '—'}
                             </td>
                             <td className="py-3 px-4 font-mono font-bold whitespace-nowrap">{po.po_number}</td>
                             <td className="py-3 px-4 font-bold">{po.supplier_name}</td>
@@ -2746,7 +2867,7 @@ export function OrdaInventoryErpView({
                         );
                       })}
                     {purchaseOrders.length === 0 && (
-                      <tr><td colSpan={7} className="py-10 text-center text-slate-400">No purchase orders created yet.</td></tr>
+                      <tr><td colSpan={8} className="py-10 text-center text-slate-400">No purchase orders created yet.</td></tr>
                     )}
                   </tbody>
                 </table>
@@ -2919,12 +3040,22 @@ export function OrdaInventoryErpView({
                   />
                 </div>
                 <div>
-                  <label className="block font-bold mb-1">Business Address</label>
+                  <label className="block font-bold mb-1">Company Location / Address</label>
                   <input
                     type="text"
                     value={poTemplate.business_address}
                     onChange={(e) => setPoTemplate((p) => ({ ...p, business_address: e.target.value }))}
                     placeholder="e.g. Kilimani, Nairobi, Kenya"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Default Delivery Address (for Goods Delivered)</label>
+                  <input
+                    type="text"
+                    value={poTemplate.delivery_address || ''}
+                    onChange={(e) => setPoTemplate((p) => ({ ...p, delivery_address: e.target.value }))}
+                    placeholder="e.g. Main Kitchen Receiving Bay, Kilimani"
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2"
                   />
                 </div>
@@ -3024,31 +3155,30 @@ export function OrdaInventoryErpView({
                 <div className="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-inner">
                   <div className="h-2" style={{ backgroundColor: poTemplate.accent_color || '#f59e0b' }} />
                   <div className="p-5 space-y-4">
-                    <div className={`flex ${poTemplate.header_layout === 'center' ? 'flex-col items-center text-center gap-2' : 'items-start justify-between gap-3'}`}>
-                      <div className={`flex items-center gap-3 ${poTemplate.header_layout === 'center' ? 'flex-col' : ''}`}>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-start gap-3">
                         {poTemplate.logo_url && (
-                          <img src={poTemplate.logo_url} alt="Logo preview" className="w-12 h-12 object-contain rounded-lg border border-slate-100" />
+                          <img src={poTemplate.logo_url} alt="Logo preview" className="w-12 h-12 object-contain rounded-lg border border-slate-100 shrink-0" />
                         )}
                         <div>
-                          <p className="text-sm font-black text-slate-900">{poTemplate.business_name || restaurantName || 'Business Name'}</p>
-                          {poTemplate.business_address && <p className="text-[11px] text-slate-500">{poTemplate.business_address}</p>}
-                          <p className="text-[10px] text-slate-400">
-                            {[poTemplate.business_phone, poTemplate.business_email, poTemplate.tax_pin ? `PIN: ${poTemplate.tax_pin}` : ''].filter(Boolean).join(' · ')}
-                          </p>
+                          <p className="text-sm font-black text-slate-900">{poTemplate.business_name || restaurantName || 'Company Name'}</p>
+                          {poTemplate.business_address && <p className="text-[10px] text-slate-500">Location: {poTemplate.business_address}</p>}
+                          {poTemplate.tax_pin && <p className="text-[10px] text-slate-500">KRA PIN: {poTemplate.tax_pin}</p>}
+                          {poTemplate.business_phone && <p className="text-[10px] text-slate-500">Tel: {poTemplate.business_phone}</p>}
+                          {poTemplate.business_email && <p className="text-[10px] text-slate-500">Email: {poTemplate.business_email}</p>}
                         </div>
                       </div>
-                      <div className={poTemplate.header_layout === 'center' ? '' : 'text-right'}>
+                      <div className="text-right shrink-0">
                         <p className="text-sm font-black" style={{ color: poTemplate.accent_color || '#f59e0b' }}>
                           {poTemplate.doc_title || 'PURCHASE ORDER'}
                         </p>
-                        <p className="text-[11px] font-mono font-bold text-slate-700">PO-123456</p>
+                        <p className="text-[11px] font-bold text-slate-900">Supplier: Sample Supplier Ltd</p>
+                        <p className="text-[10px] font-mono font-bold text-slate-700">PO #: PO-123456</p>
+                        <p className="text-[10px] text-slate-500">Order Date: {new Date().toISOString().slice(0, 10)}</p>
+                        <p className="text-[10px] text-slate-500">Delivery Date: {new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10)}</p>
                       </div>
                     </div>
                     <div className="border-t pt-3" style={{ borderColor: poTemplate.accent_color || '#f59e0b' }}>
-                      <div className="flex justify-between text-[11px] text-slate-600 mb-2">
-                        <span><strong>Supplier:</strong> Sample Supplier</span>
-                        <span><strong>Date:</strong> {new Date().toISOString().slice(0, 10)}</span>
-                      </div>
                       <table className="w-full text-[11px]">
                         <thead className="bg-slate-50 text-slate-500">
                           <tr>
@@ -3063,23 +3193,31 @@ export function OrdaInventoryErpView({
                             <td className="py-1.5 px-2 text-right">10</td>
                             <td className="py-1.5 px-2 text-right font-mono">KES 5,000</td>
                           </tr>
+                          <tr>
+                            <td className="py-1.5 px-2 text-slate-600">
+                              Delivery{poTemplate.delivery_address || poTemplate.business_address ? ` to ${poTemplate.delivery_address || poTemplate.business_address}` : ''} (Included in Bill)
+                            </td>
+                            <td className="py-1.5 px-2 text-right">1</td>
+                            <td className="py-1.5 px-2 text-right font-mono">KES 400</td>
+                          </tr>
                         </tbody>
                       </table>
                       <div className="mt-3 pt-2 border-t flex justify-end font-black text-slate-900">
-                        TOTAL: KES 5,000
+                        TOTAL: KES 5,400
                       </div>
                     </div>
-                    {(poTemplate.footer_notes || poTemplate.show_signature_line) && (
-                      <div className="pt-2 space-y-3 text-[10px] text-slate-500">
-                        {poTemplate.footer_notes && <p>{poTemplate.footer_notes}</p>}
-                        {poTemplate.show_signature_line && (
-                          <div className="pt-3">
-                            <div className="w-36 border-b border-slate-400" />
-                            <p className="mt-1 text-[9px]">Authorized Signature &amp; Stamp</p>
-                          </div>
-                        )}
-                      </div>
-                    )}
+                    <div className="pt-2 space-y-2 text-[10px] text-slate-500">
+                      {poTemplate.footer_notes && <p>{poTemplate.footer_notes}</p>}
+                      {poTemplate.show_signature_line && (
+                        <div className="pt-2">
+                          <div className="w-36 border-b border-slate-400" />
+                          <p className="mt-1 text-[9px]">Authorized Signature &amp; Stamp</p>
+                        </div>
+                      )}
+                      <p className="pt-2 text-center font-bold text-slate-600 border-t border-slate-100">
+                        Purchase Order Generated by {poTemplate.business_name || restaurantName || 'Company'}
+                      </p>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -3345,6 +3483,27 @@ export function OrdaInventoryErpView({
               </div>
             )}
           </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div>
+              <label className="block font-bold text-slate-600 mb-1">Order Date (Backdate Allowed)</label>
+              <input
+                type="date"
+                required
+                value={poForm.order_date}
+                onChange={(e) => setPoForm((p) => ({ ...p, order_date: e.target.value }))}
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2"
+              />
+            </div>
+            <div>
+              <label className="block font-bold text-slate-600 mb-1">Delivery Date</label>
+              <input
+                type="date"
+                value={poForm.expected_date}
+                onChange={(e) => setPoForm((p) => ({ ...p, expected_date: e.target.value }))}
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2"
+              />
+            </div>
+          </div>
           <div className="space-y-2">
             <div className="flex justify-between items-center">
               <span className="font-bold text-slate-700">PO Items</span>
@@ -3359,7 +3518,7 @@ export function OrdaInventoryErpView({
                 <button
                   type="button"
                   onClick={() => {
-                    const first = ingredients[0];
+                    const first = activeIngredients[0] || ingredients[0];
                     if (!first) {
                       setPoQuickItem({ name: '', unit: 'kg', cost_price: '', category: 'Food & Produce' });
                       return;
@@ -3557,10 +3716,20 @@ export function OrdaInventoryErpView({
                 checked={Boolean(poForm.delivery_included)}
                 onChange={(e) => setPoForm((p) => ({ ...p, delivery_included: e.target.checked }))}
               />
-              Add Delivery Fee / Rider Dispatch
+              Include Delivery Address &amp; Fee as Item
             </label>
             {poForm.delivery_included && (
               <div className="space-y-2.5 pt-1">
+                <div>
+                  <label className="block font-bold text-slate-600 mb-1">Delivery Address</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Main Kitchen, Kilimani, Nairobi"
+                    value={poForm.delivery_address}
+                    onChange={(e) => setPoForm((p) => ({ ...p, delivery_address: e.target.value }))}
+                    className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5"
+                  />
+                </div>
                 <div>
                   <label className="block font-bold text-slate-600 mb-1">Delivery Fee (KES)</label>
                   <input
@@ -3666,6 +3835,8 @@ export function OrdaInventoryErpView({
           <div className="space-y-4 text-xs">
             <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
               <p><strong>Supplier:</strong> {viewingPo.supplier_name}</p>
+              <p><strong>Order Date:</strong> {viewingPo.order_date ? String(viewingPo.order_date).slice(0, 10) : (viewingPo.created_at ? String(viewingPo.created_at).slice(0, 10) : '—')}</p>
+              <p><strong>Delivery Date:</strong> {viewingPo.expected_date ? String(viewingPo.expected_date).slice(0, 10) : '—'}</p>
               <p><strong>Status:</strong> {String(viewingPo.status || 'ordered').toUpperCase()}</p>
               {viewingPo.notes && <p><strong>Notes:</strong> {viewingPo.notes}</p>}
             </div>
@@ -3679,6 +3850,18 @@ export function OrdaInventoryErpView({
                     <span className="font-bold font-mono shrink-0">KES {Number(l.line_total || 0).toLocaleString()}</span>
                   </div>
                 ))
+              )}
+              {(viewingPo.delivery_included || Number(viewingPo.delivery_fee || 0) > 0 || viewingPo.delivery_address) && (
+                <div className="p-2.5 flex justify-between gap-2 bg-slate-50/70">
+                  <span>
+                    Delivery{viewingPo.delivery_address ? ` to ${viewingPo.delivery_address}` : ''} ({viewingPo.delivery_charged_to_bill === false ? 'Paid Separately' : 'Included in Bill'})
+                  </span>
+                  <span className="font-bold font-mono shrink-0">
+                    {viewingPo.delivery_charged_to_bill === false
+                      ? `KES ${Number(viewingPo.delivery_fee || 0).toLocaleString()} (Rider)`
+                      : `KES ${Number(viewingPo.delivery_fee || 0).toLocaleString()}`}
+                  </span>
+                </div>
               )}
             </div>
             <div className="flex justify-between text-sm font-black pt-2 border-t border-slate-200">
