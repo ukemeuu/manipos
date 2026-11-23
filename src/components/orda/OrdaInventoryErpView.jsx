@@ -1581,7 +1581,7 @@ export function OrdaInventoryErpView({
 
         <div className="flex flex-wrap gap-1.5 pt-2 border-t border-slate-100 text-xs font-bold">
           {[
-            { id: 'reports', label: '7 Inventory Reports', icon: BarChart3 },
+            { id: 'reports', label: 'Inventory Reports', icon: BarChart3 },
             { id: 'items', label: 'Ingredients & Sub-Recipes', icon: Boxes },
             { id: 'stores', label: 'Stores, Batches & Movements', icon: Calendar },
             { id: 'recipes', label: 'Menu & Modifier Recipes', icon: ChefHat },

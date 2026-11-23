@@ -2051,7 +2051,7 @@ export function AdminDashboard({
           {activeModule === 'inventory' && (
             <>
               {[
-                { id: 'reports', label: '7 Inventory Reports', icon: BarChart3 },
+                { id: 'reports', label: 'Inventory Reports', icon: BarChart3 },
                 { id: 'items', label: 'Ingredients & Sub-Recipes', icon: Boxes },
                 { id: 'stores', label: 'Stores, Batches & Ledger', icon: Package },
                 { id: 'recipes', label: 'Menu & Modifier Recipes', icon: ChefHat },
