@@ -152,6 +152,14 @@ export function IncomingOrderAlarmOverlay({ restaurantId, tenantSlug = '', staff
         { event: '*', schema: 'public', table: 'pos_orders', filter: `restaurant_id=eq.${restaurantId}` },
         () => {
           fetchPendingIncoming();
+          setTimeout(() => { fetchPendingIncoming(); }, 600);
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'pos_order_items' },
+        () => {
+          fetchPendingIncoming();
         }
       )
       .subscribe();
@@ -401,9 +409,21 @@ export function IncomingOrderAlarmOverlay({ restaurantId, tenantSlug = '', staff
 
   const activeOrder = visiblePendingOrders[0];
   const isSnoozed = snoozedUntil > Date.now();
-  const items = Array.isArray(activeOrder.pos_order_items)
-    ? activeOrder.pos_order_items
-    : (Array.isArray(activeOrder.items) ? activeOrder.items : []);
+  const parseOrderItemsArr = (val) => {
+    if (Array.isArray(val)) return val;
+    if (typeof val === 'string' && val.trim().startsWith('[')) {
+      try {
+        const parsed = JSON.parse(val);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+    return [];
+  };
+  const posOrderItems = parseOrderItemsArr(activeOrder.pos_order_items);
+  const fallbackItems = parseOrderItemsArr(activeOrder.items);
+  const items = posOrderItems.length > 0 ? posOrderItems : fallbackItems;
   const deliveryAddr = extractDeliveryAddress(activeOrder);
 
   return (

@@ -25,8 +25,22 @@ function ageLabel(minutes) {
 }
 
 function orderItems(order) {
-  if (Array.isArray(order.items)) return order.items;
-  if (Array.isArray(order.pos_order_items)) return order.pos_order_items;
+  const parseArr = (val) => {
+    if (Array.isArray(val)) return val;
+    if (typeof val === 'string' && val.trim().startsWith('[')) {
+      try {
+        const parsed = JSON.parse(val);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+    return [];
+  };
+  const posItems = parseArr(order?.pos_order_items);
+  if (posItems.length > 0) return posItems;
+  const jsonItems = parseArr(order?.items);
+  if (jsonItems.length > 0) return jsonItems;
   return [];
 }
 

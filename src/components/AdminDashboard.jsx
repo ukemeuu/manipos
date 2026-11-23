@@ -1190,8 +1190,7 @@ export function AdminDashboard({
     e.preventDefault();
     setSubmitting(true);
     const form = e.target;
-    const pinUser = JSON.parse(localStorage.getItem('pin_staff_user') || '{}');
-    const currentRestaurantId = pinUser.restaurantId || pinUser.restaurant_id;
+    const currentRestaurantId = getActiveRestaurantId();
 
     const payload = {
       restaurant_id: currentRestaurantId,
@@ -2563,6 +2562,7 @@ export function AdminDashboard({
               mode={invSection}
               restaurantId={activeRestaurantId}
               restaurantName={profileName || restaurantName}
+              settings={settings}
               menuItems={menuItems}
               orders={orders}
               branches={branches}
@@ -4538,16 +4538,16 @@ export function AdminDashboard({
                 <button onClick={() => setEditingSupplier(null)} className="text-slate-400 hover:text-white"><X size={20} /></button>
               </div>
 
-              <form onSubmit={handleSaveSupplier} className="space-y-4">
+              <form key={editingSupplier.id || 'new-supplier'} onSubmit={handleSaveSupplier} className="space-y-4">
                 <div className="space-y-1">
                   <label className="text-xs font-bold text-slate-400 block">Supplier / Vendor Name</label>
                   <input
                     name="supplierName"
                     type="text"
                     required
-                    defaultValue={editingSupplier.name}
+                    defaultValue={editingSupplier.name || ''}
                     placeholder="e.g. East Africa Wholesalers Ltd"
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:border-amber-400 focus:outline-none"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
                   />
                 </div>
 
@@ -4556,9 +4556,9 @@ export function AdminDashboard({
                   <input
                     name="contactName"
                     type="text"
-                    defaultValue={editingSupplier.contact_name}
+                    defaultValue={editingSupplier.contact_name || ''}
                     placeholder="e.g. Jane Njoroge"
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:border-amber-400 focus:outline-none"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
                   />
                 </div>
 
@@ -4568,9 +4568,9 @@ export function AdminDashboard({
                     <input
                       name="phone"
                       type="tel"
-                      defaultValue={editingSupplier.phone}
+                      defaultValue={editingSupplier.phone || ''}
                       placeholder="e.g. +254700000000"
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:border-amber-400 focus:outline-none"
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
                     />
                   </div>
 
@@ -4579,9 +4579,9 @@ export function AdminDashboard({
                     <input
                       name="email"
                       type="email"
-                      defaultValue={editingSupplier.email}
+                      defaultValue={editingSupplier.email || ''}
                       placeholder="e.g. sales@vendor.com"
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:border-amber-400 focus:outline-none text-slate-300"
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
                     />
                   </div>
                 </div>
@@ -4591,9 +4591,9 @@ export function AdminDashboard({
                   <input
                     name="address"
                     type="text"
-                    defaultValue={editingSupplier.address}
+                    defaultValue={editingSupplier.address || ''}
                     placeholder="e.g. Warehouse 4B, Industrial Area, Nairobi"
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:border-amber-400 focus:outline-none"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
                   />
                 </div>
 

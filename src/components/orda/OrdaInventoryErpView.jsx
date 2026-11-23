@@ -2,11 +2,11 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Boxes, Plus, Download, Upload, Search, AlertTriangle, Calendar, ArrowLeftRight,
   ClipboardCheck, ShoppingCart, Settings, ChefHat, BarChart3, Trash2, CheckCircle2,
-  X, Edit3, RefreshCw, PackageCheck, Receipt, MessageCircle, Eye
+  X, Edit3, RefreshCw, PackageCheck, Receipt, MessageCircle, Eye, Palette
 } from 'lucide-react';
 import jsPDF from 'jspdf';
 import { PojOperationsView } from './PojOperationsView';
-import { supabase } from '../../lib/supabase';
+import { supabase, setTenantContext } from '../../lib/supabase';
 import {
   ORDA_UNITS,
   ORDA_MOVEMENT_TYPES,
@@ -31,6 +31,33 @@ function csvEscape(v) {
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
+async function loadPoLogoDataUrl(url) {
+  if (!url) return null;
+  if (String(url).startsWith('data:image/')) return url;
+  try {
+    const res = await fetch(url, { mode: 'cors' });
+    const blob = await res.blob();
+    return await new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : null);
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return null;
+  }
+}
+
+function hexToRgb(hex) {
+  const clean = String(hex || '').replace('#', '');
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return [15, 23, 42];
+  return [
+    parseInt(clean.slice(0, 2), 16),
+    parseInt(clean.slice(2, 4), 16),
+    parseInt(clean.slice(4, 6), 16),
+  ];
+}
+
 function downloadCsv(filename, headers, rows) {
   const lines = [headers.map(csvEscape).join(','), ...rows.map((r) => r.map(csvEscape).join(','))];
   const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
@@ -46,6 +73,7 @@ export function OrdaInventoryErpView({
   mode = 'items', // 'reports' | 'items' | 'stores' | 'recipes' | 'count' | 'transfers' | 'purchase-orders' | 'inv-settings'
   restaurantId,
   restaurantName = 'ManiPOS Store',
+  settings = null,
   menuItems = [],
   orders = [],
   branches = [],
@@ -191,8 +219,80 @@ export function OrdaInventoryErpView({
     setLocalSuppliers(Array.isArray(suppliers) ? suppliers : []);
   }, [suppliers]);
   const [showAddSupplier, setShowAddSupplier] = useState(false);
+  const [editingSupplierId, setEditingSupplierId] = useState(null);
   const [supplierForm, setSupplierForm] = useState({ name: '', category: 'Food & Produce', phone: '', email: '' });
   const [syncingPojHistory, setSyncingPojHistory] = useState(false);
+
+  const poTemplateStorageKey = restaurantId ? `manipos_po_template_${restaurantId}` : 'manipos_po_template_default';
+  const defaultPoTemplate = useMemo(
+    () => ({
+      business_name: restaurantName || 'ManiPOS Store',
+      logo_url: settings?.logo_url || '',
+      business_address: settings?.address || '',
+      business_phone: settings?.phone || '',
+      business_email: settings?.email || '',
+      tax_pin: '',
+      doc_title: 'PURCHASE ORDER',
+      accent_color: '#f59e0b',
+      header_layout: 'left',
+      footer_notes: 'Please confirm item availability and delivery timeline upon receipt of this Purchase Order.',
+      show_signature_line: true,
+    }),
+    [restaurantName, settings?.logo_url, settings?.address, settings?.phone, settings?.email]
+  );
+  const [poTemplate, setPoTemplate] = useState(defaultPoTemplate);
+
+  useEffect(() => {
+    let loaded = null;
+    try {
+      const raw = localStorage.getItem(poTemplateStorageKey);
+      if (raw) loaded = JSON.parse(raw);
+    } catch {
+      loaded = null;
+    }
+    const dbTemplate = invSettings?.po_template && typeof invSettings.po_template === 'object' ? invSettings.po_template : null;
+    setPoTemplate({ ...defaultPoTemplate, ...(loaded || {}), ...(dbTemplate || {}) });
+  }, [poTemplateStorageKey, defaultPoTemplate, invSettings?.po_template]);
+
+  const handlePoLogoUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      if (typeof reader.result === 'string') {
+        setPoTemplate((p) => ({ ...p, logo_url: reader.result }));
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSavePoTemplate = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      localStorage.setItem(poTemplateStorageKey, JSON.stringify(poTemplate));
+      if (restaurantId) {
+        setTenantContext(restaurantId);
+        const { error } = await supabase
+          .from('inventory_settings')
+          .upsert({
+            restaurant_id: restaurantId,
+            disable_menu_item_when_out_of_stock: Boolean(invSettings.disable_menu_item_when_out_of_stock),
+            auto_deduct_on_order: invSettings.auto_deduct_on_order !== false,
+            expiry_alert_days: Number(invSettings.expiry_alert_days || 7),
+            po_template: poTemplate,
+          });
+        if (error && !String(error.message || '').toLowerCase().includes('po_template')) {
+          throw error;
+        }
+      }
+      setNotice('Purchase Order design & branding saved.');
+    } catch (err) {
+      alert('Saved locally, but cloud sync note: ' + (err?.message || err));
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const handleSyncPojHistory = async () => {
     if (!restaurantId) return;
@@ -223,30 +323,86 @@ export function OrdaInventoryErpView({
     }
   };
 
-  const handleAddSupplier = async (e) => {
+  const handleSaveSupplier = async (e) => {
     e.preventDefault();
     if (!supplierForm.name.trim() || !restaurantId) return;
     setSaving(true);
+    setTenantContext(restaurantId);
     try {
-      const { data, error } = await supabase
-        .from('suppliers')
-        .insert([{
-          restaurant_id: restaurantId,
-          name: supplierForm.name.trim(),
-          category: supplierForm.category.trim() || 'Vendor',
-          phone: supplierForm.phone.trim() || null,
-          email: supplierForm.email.trim() || null,
-        }])
-        .select('*')
-        .single();
-      if (error) throw error;
-      if (data) setLocalSuppliers((prev) => [data, ...prev]);
+      const payload = {
+        restaurant_id: restaurantId,
+        name: supplierForm.name.trim(),
+        category: supplierForm.category.trim() || 'Vendor',
+        phone: supplierForm.phone.trim() || null,
+        email: supplierForm.email.trim() || null,
+      };
+      if (editingSupplierId) {
+        const { data, error } = await supabase
+          .from('suppliers')
+          .update(payload)
+          .eq('id', editingSupplierId)
+          .eq('restaurant_id', restaurantId)
+          .select('*')
+          .single();
+        if (error) throw error;
+        if (data) {
+          setLocalSuppliers((prev) => prev.map((s) => (s.id === editingSupplierId ? data : s)));
+        }
+        setNotice(`Supplier "${payload.name}" updated.`);
+      } else {
+        const { data, error } = await supabase
+          .from('suppliers')
+          .insert([payload])
+          .select('*')
+          .single();
+        if (error) throw error;
+        if (data) setLocalSuppliers((prev) => [data, ...prev]);
+        setNotice(`Supplier "${payload.name}" added.`);
+      }
       setSupplierForm({ name: '', category: 'Food & Produce', phone: '', email: '' });
+      setEditingSupplierId(null);
       setShowAddSupplier(false);
-      setNotice(`Supplier "${supplierForm.name.trim()}" added.`);
       onRefreshDashboard?.();
     } catch (err) {
-      alert('Failed to add supplier: ' + (err.message || err));
+      alert('Failed to save supplier: ' + (err.message || err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const openEditSupplier = (supplier) => {
+    if (!supplier) return;
+    setEditingSupplierId(supplier.id);
+    setSupplierForm({
+      name: supplier.name || '',
+      category: supplier.category || 'Food & Produce',
+      phone: supplier.phone || '',
+      email: supplier.email || '',
+    });
+    setShowAddSupplier(true);
+  };
+
+  const handleDeleteSupplier = async (supplier) => {
+    if (!supplier?.id || !restaurantId) return;
+    if (!window.confirm(`Delete supplier "${supplier.name}"?`)) return;
+    setSaving(true);
+    setTenantContext(restaurantId);
+    try {
+      const { error } = await supabase
+        .from('suppliers')
+        .delete()
+        .eq('id', supplier.id)
+        .eq('restaurant_id', restaurantId);
+      if (error) throw error;
+      setLocalSuppliers((prev) => prev.filter((s) => s.id !== supplier.id));
+      if (editingSupplierId === supplier.id) {
+        setEditingSupplierId(null);
+        setShowAddSupplier(false);
+      }
+      setNotice(`Supplier "${supplier.name}" deleted.`);
+      onRefreshDashboard?.();
+    } catch (err) {
+      alert('Failed to delete supplier: ' + (err.message || err));
     } finally {
       setSaving(false);
     }
@@ -257,6 +413,7 @@ export function OrdaInventoryErpView({
       setLoading(false);
       return;
     }
+    setTenantContext(restaurantId);
     setLoading(true);
     try {
       const [
@@ -284,7 +441,7 @@ export function OrdaInventoryErpView({
         supabase.from('menu_modifier_groups').select('*').eq('restaurant_id', restaurantId),
         supabase.from('inventory_stock_counts').select('*').eq('restaurant_id', restaurantId).order('created_at', { ascending: false }).limit(50),
         supabase.from('inventory_transfers').select('*').eq('restaurant_id', restaurantId).order('created_at', { ascending: false }).limit(100),
-        supabase.from('purchase_orders').select('*, purchase_order_items (*)').eq('restaurant_id', restaurantId).order('created_at', { ascending: false }).limit(1000),
+        supabase.from('purchase_orders').select('*, purchase_order_items (*)').eq('restaurant_id', restaurantId).order('created_at', { ascending: false }).limit(2000),
         supabase.from('inventory_settings').select('*').eq('restaurant_id', restaurantId).maybeSingle(),
         supabase.from('suppliers').select('*').eq('restaurant_id', restaurantId).order('name', { ascending: true }),
       ]);
@@ -303,7 +460,43 @@ export function OrdaInventoryErpView({
       if (!modRes.error) setModifierGroups(modRes.data || []);
       if (!cntRes.error) setStockCounts(cntRes.data || []);
       if (!trnRes.error) setTransfers(trnRes.data || []);
-      if (!poRes.error) setPurchaseOrders(poRes.data || []);
+      if (!poRes.error) {
+        setPurchaseOrders(poRes.data || []);
+      } else {
+        // Fallback when nested purchase_order_items join fails on older schema caches
+        const plainPoRes = await supabase
+          .from('purchase_orders')
+          .select('*')
+          .eq('restaurant_id', restaurantId)
+          .order('created_at', { ascending: false })
+          .limit(2000);
+        if (!plainPoRes.error) {
+          const poList = plainPoRes.data || [];
+          const poIds = poList.map((p) => p.id).filter(Boolean);
+          let itemsByPo = new Map();
+          if (poIds.length > 0) {
+            const poItemsRes = await supabase
+              .from('purchase_order_items')
+              .select('*')
+              .in('purchase_order_id', poIds);
+            if (!poItemsRes.error && Array.isArray(poItemsRes.data)) {
+              poItemsRes.data.forEach((it) => {
+                const list = itemsByPo.get(it.purchase_order_id) || [];
+                list.push(it);
+                itemsByPo.set(it.purchase_order_id, list);
+              });
+            }
+          }
+          setPurchaseOrders(
+            poList.map((p) => ({
+              ...p,
+              purchase_order_items: itemsByPo.get(p.id) || p.purchase_order_items || [],
+            }))
+          );
+        } else {
+          setNotice(`Could not load Purchase Orders: ${plainPoRes.error.message || poRes.error.message}`);
+        }
+      }
       if (!setRes.error && setRes.data) setInvSettings(setRes.data);
       if (!supRes.error && Array.isArray(supRes.data)) setLocalSuppliers(supRes.data);
     } catch (err) {
@@ -777,65 +970,218 @@ export function OrdaInventoryErpView({
     return getPoLines(po).reduce((s, l) => s + l.line_total, 0);
   };
 
-  const downloadPoPdf = (po) => {
+  const downloadPoPdf = async (po) => {
     if (!po) return;
-    const lines = getPoLines(po);
-    const total = getPoTotal(po);
-    const sup = localSuppliers.find((s) => String(s.name || '').trim().toLowerCase() === String(po.supplier_name || '').trim().toLowerCase());
-    const doc = new jsPDF({ unit: 'pt', format: 'a4' });
-    let y = 48;
-    doc.setFontSize(18);
-    doc.setFont('helvetica', 'bold');
-    doc.text('PURCHASE ORDER', 40, y);
-    doc.setFontSize(11);
-    doc.text(String(po.po_number || 'PO'), 400, y);
-    y += 22;
-    doc.setFontSize(10);
-    doc.setFont('helvetica', 'normal');
-    doc.text(`Supplier: ${po.supplier_name || 'Supplier'}${sup?.phone || po.supplier_phone ? ` (${sup?.phone || po.supplier_phone})` : ''}`, 40, y);
-    doc.text(`Date: ${po.created_at ? String(po.created_at).slice(0, 10) : new Date().toISOString().slice(0, 10)}`, 400, y);
-    y += 16;
-    doc.text(`Status: ${String(po.status || 'ordered').toUpperCase()}`, 40, y);
-    if (po.expected_date) doc.text(`Expected: ${String(po.expected_date).slice(0, 10)}`, 400, y);
-    y += 22;
-    doc.setDrawColor(210);
-    doc.line(40, y, 555, y);
-    y += 16;
-    doc.setFont('helvetica', 'bold');
-    doc.text('Item', 40, y);
-    doc.text('Qty', 280, y, { align: 'right' });
-    doc.text('Unit', 330, y);
-    doc.text('Unit Price', 440, y, { align: 'right' });
-    doc.text('Total (KES)', 555, y, { align: 'right' });
-    y += 8;
-    doc.line(40, y, 555, y);
-    y += 16;
-    doc.setFont('helvetica', 'normal');
-    lines.forEach((l) => {
-      if (y > 760) {
-        doc.addPage();
-        y = 48;
+    try {
+      const lines = getPoLines(po);
+      const total = getPoTotal(po);
+      const sup = localSuppliers.find((s) => String(s.name || '').trim().toLowerCase() === String(po.supplier_name || '').trim().toLowerCase());
+      const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const [accentR, accentG, accentB] = hexToRgb(poTemplate.accent_color || '#f59e0b');
+      const businessName = poTemplate.business_name || restaurantName || 'ManiPOS Store';
+      const docTitle = poTemplate.doc_title || 'PURCHASE ORDER';
+      const layout = poTemplate.header_layout || 'left';
+
+      // Top accent bar
+      doc.setFillColor(accentR, accentG, accentB);
+      doc.rect(0, 0, pageWidth, 8, 'F');
+
+      let y = 40;
+      const logoDataUrl = poTemplate.logo_url ? await loadPoLogoDataUrl(poTemplate.logo_url) : null;
+
+      if (layout === 'center') {
+        if (logoDataUrl) {
+          try {
+            doc.addImage(logoDataUrl, pageWidth / 2 - 26, y, 52, 52);
+            y += 60;
+          } catch {
+            // ignore image decode error
+          }
+        }
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(17);
+        doc.setTextColor(15, 23, 42);
+        doc.text(businessName, pageWidth / 2, y, { align: 'center' });
+        y += 15;
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9.5);
+        doc.setTextColor(71, 85, 105);
+        if (poTemplate.business_address) {
+          doc.text(String(poTemplate.business_address), pageWidth / 2, y, { align: 'center' });
+          y += 13;
+        }
+        const contactParts = [poTemplate.business_phone, poTemplate.business_email, poTemplate.tax_pin ? `PIN: ${poTemplate.tax_pin}` : ''].filter(Boolean);
+        if (contactParts.length > 0) {
+          doc.text(contactParts.join(' · '), pageWidth / 2, y, { align: 'center' });
+          y += 14;
+        }
+        y += 8;
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(15);
+        doc.setTextColor(accentR, accentG, accentB);
+        doc.text(docTitle, 40, y);
+        doc.setFontSize(11);
+        doc.setTextColor(15, 23, 42);
+        doc.text(String(po.po_number || 'PO'), pageWidth - 40, y, { align: 'right' });
+        y += 20;
+      } else {
+        if (logoDataUrl) {
+          try {
+            doc.addImage(logoDataUrl, 40, y, 52, 52);
+          } catch {
+            // ignore image decode error
+          }
+        }
+        const textX = logoDataUrl ? 104 : 40;
+        if (layout === 'split') {
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(16);
+          doc.setTextColor(accentR, accentG, accentB);
+          doc.text(docTitle, textX, y + 16);
+          doc.setFontSize(11);
+          doc.setTextColor(15, 23, 42);
+          doc.text(String(po.po_number || 'PO'), textX, y + 32);
+
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(13);
+          doc.text(businessName, pageWidth - 40, y + 14, { align: 'right' });
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(9);
+          doc.setTextColor(71, 85, 105);
+          let rightY = y + 28;
+          if (poTemplate.business_address) {
+            doc.text(String(poTemplate.business_address), pageWidth - 40, rightY, { align: 'right' });
+            rightY += 12;
+          }
+          const contactParts = [poTemplate.business_phone, poTemplate.business_email, poTemplate.tax_pin ? `PIN: ${poTemplate.tax_pin}` : ''].filter(Boolean);
+          if (contactParts.length > 0) {
+            doc.text(contactParts.join(' · '), pageWidth - 40, rightY, { align: 'right' });
+            rightY += 12;
+          }
+          y = Math.max(y + 62, rightY + 10);
+        } else {
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(16);
+          doc.setTextColor(15, 23, 42);
+          doc.text(businessName, textX, y + 16);
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(9.5);
+          doc.setTextColor(71, 85, 105);
+          let metaY = y + 31;
+          if (poTemplate.business_address) {
+            doc.text(String(poTemplate.business_address), textX, metaY);
+            metaY += 13;
+          }
+          const contactParts = [poTemplate.business_phone, poTemplate.business_email, poTemplate.tax_pin ? `PIN: ${poTemplate.tax_pin}` : ''].filter(Boolean);
+          if (contactParts.length > 0) {
+            doc.text(contactParts.join(' · '), textX, metaY);
+            metaY += 13;
+          }
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(15);
+          doc.setTextColor(accentR, accentG, accentB);
+          doc.text(docTitle, pageWidth - 40, y + 16, { align: 'right' });
+          doc.setFontSize(11);
+          doc.setTextColor(15, 23, 42);
+          doc.text(String(po.po_number || 'PO'), pageWidth - 40, y + 33, { align: 'right' });
+          y = Math.max(y + 64, metaY + 10);
+        }
       }
-      doc.text(String(l.item_name || 'Item').slice(0, 40), 40, y);
-      doc.text(String(l.ordered_qty), 280, y, { align: 'right' });
-      doc.text(String(l.unit || 'pcs'), 330, y);
-      doc.text(`KES ${Number(l.unit_cost || 0).toLocaleString()}`, 440, y, { align: 'right' });
-      doc.text(`KES ${Number(l.line_total || 0).toLocaleString()}`, 555, y, { align: 'right' });
+
+      doc.setDrawColor(accentR, accentG, accentB);
+      doc.setLineWidth(1.2);
+      doc.line(40, y, pageWidth - 40, y);
       y += 18;
-    });
-    if (po.notes) {
-      y += 8;
-      doc.setFontSize(9);
-      doc.text(`Notes: ${String(po.notes).slice(0, 110)}`, 40, y);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(10);
+      doc.setTextColor(15, 23, 42);
+      doc.text(`Supplier: ${po.supplier_name || 'Supplier'}${sup?.phone || po.supplier_phone ? ` (${sup?.phone || po.supplier_phone})` : ''}`, 40, y);
+      doc.text(`Date: ${po.created_at ? String(po.created_at).slice(0, 10) : new Date().toISOString().slice(0, 10)}`, pageWidth - 40, y, { align: 'right' });
       y += 16;
+      doc.text(`Status: ${String(po.status || 'ordered').toUpperCase()}`, 40, y);
+      if (po.expected_date) doc.text(`Expected Delivery: ${String(po.expected_date).slice(0, 10)}`, pageWidth - 40, y, { align: 'right' });
+      y += 16;
+      if (po.created_by) {
+        doc.setTextColor(71, 85, 105);
+        doc.text(`Prepared By: ${po.created_by}`, 40, y);
+        y += 16;
+      }
+
+      y += 6;
+      doc.setFillColor(248, 250, 252);
+      doc.rect(40, y - 12, pageWidth - 80, 20, 'F');
+      doc.setDrawColor(203, 213, 225);
+      doc.setLineWidth(0.75);
+      doc.line(40, y + 8, pageWidth - 40, y + 8);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9.5);
+      doc.setTextColor(15, 23, 42);
+      doc.text('Item', 46, y);
+      doc.text('Qty', 290, y, { align: 'right' });
+      doc.text('Unit', 335, y);
+      doc.text('Unit Price', 445, y, { align: 'right' });
+      doc.text('Total (KES)', pageWidth - 46, y, { align: 'right' });
+      y += 22;
+
+      doc.setFont('helvetica', 'normal');
+      lines.forEach((l) => {
+        if (y > 720) {
+          doc.addPage();
+          y = 48;
+        }
+        doc.text(String(l.item_name || 'Item').slice(0, 38), 46, y);
+        doc.text(String(l.ordered_qty), 290, y, { align: 'right' });
+        doc.text(String(l.unit || 'pcs'), 335, y);
+        doc.text(`KES ${Number(l.unit_cost || 0).toLocaleString()}`, 445, y, { align: 'right' });
+        doc.text(`KES ${Number(l.line_total || 0).toLocaleString()}`, pageWidth - 46, y, { align: 'right' });
+        y += 18;
+      });
+
+      if (po.notes) {
+        y += 8;
+        doc.setFontSize(9);
+        doc.setTextColor(71, 85, 105);
+        doc.text(`Notes: ${String(po.notes).slice(0, 110)}`, 40, y);
+        y += 16;
+      }
+
+      y += 8;
+      doc.setDrawColor(accentR, accentG, accentB);
+      doc.line(40, y, pageWidth - 40, y);
+      y += 22;
+      doc.setFontSize(13);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(15, 23, 42);
+      doc.text(`TOTAL: KES ${total.toLocaleString()}`, pageWidth - 40, y, { align: 'right' });
+
+      if (poTemplate.footer_notes || poTemplate.show_signature_line) {
+        y += 32;
+        if (y > 760) {
+          doc.addPage();
+          y = 48;
+        }
+        if (poTemplate.footer_notes) {
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(9);
+          doc.setTextColor(100, 116, 139);
+          doc.text(String(poTemplate.footer_notes).slice(0, 140), 40, y);
+          y += 24;
+        }
+        if (poTemplate.show_signature_line) {
+          doc.setDrawColor(148, 163, 184);
+          doc.line(40, y + 12, 220, y + 12);
+          doc.setFontSize(8.5);
+          doc.text('Authorized Signature & Stamp', 40, y + 24);
+        }
+      }
+
+      const safeFile = String(po.po_number || 'purchase-order').replace(/[^a-zA-Z0-9._-]+/g, '-');
+      doc.save(`${safeFile}.pdf`);
+    } catch (err) {
+      alert('Failed to generate PO PDF: ' + (err?.message || err));
     }
-    y += 8;
-    doc.line(40, y, 555, y);
-    y += 20;
-    doc.setFontSize(13);
-    doc.setFont('helvetica', 'bold');
-    doc.text(`TOTAL: KES ${total.toLocaleString()}`, 555, y, { align: 'right' });
-    doc.save(`${po.po_number || 'purchase-order'}.pdf`);
   };
 
   const sendPoViaWhatsApp = (po) => {
@@ -887,6 +1233,7 @@ export function OrdaInventoryErpView({
     if (!po?.id || !restaurantId) return;
     if (!window.confirm(`Delete Purchase Order ${po.po_number || ''}? This cannot be undone.`)) return;
     setSaving(true);
+    setTenantContext(restaurantId);
     try {
       await supabase.from('purchase_order_items').delete().eq('purchase_order_id', po.id);
       const { error } = await supabase
@@ -912,6 +1259,7 @@ export function OrdaInventoryErpView({
       return;
     }
     setSaving(true);
+    setTenantContext(restaurantId);
     try {
       const existingPo = editingPoId ? purchaseOrders.find((p) => p.id === editingPoId) : null;
       const poNumber = existingPo?.po_number || `PO-${Date.now().toString().slice(-6)}`;
@@ -2196,38 +2544,58 @@ export function OrdaInventoryErpView({
               >
                 Suppliers ({localSuppliers.length})
               </button>
+              <button
+                type="button"
+                onClick={() => setPoSubTab('design')}
+                className={`px-3.5 py-1.5 rounded-lg inline-flex items-center gap-1 ${poSubTab === 'design' ? 'bg-amber-400 text-black' : 'text-slate-600'}`}
+              >
+                <Palette size={13} /> PO Design
+              </button>
             </div>
             {poSubTab === 'orders' ? (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={loadAll}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-bold cursor-pointer hover:bg-slate-50"
+                >
+                  <RefreshCw size={13} /> Refresh
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingPoId(null);
+                    setPoForm({
+                      supplier_name: '',
+                      store_id: selectedStoreId || '',
+                      expected_date: new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10),
+                      lines: [],
+                      delivery_included: false,
+                      delivery_fee: '',
+                      delivery_charged_to_bill: true,
+                      rider_name: '',
+                      delivery_payment_method: 'M-Pesa',
+                    });
+                    setPoDrawer(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-400 text-black text-xs font-black cursor-pointer"
+                >
+                  <Plus size={14} /> Create Purchase Order
+                </button>
+              </div>
+            ) : poSubTab === 'suppliers' ? (
               <button
                 type="button"
                 onClick={() => {
-                  setEditingPoId(null);
-                  setPoForm({
-                    supplier_name: '',
-                    store_id: selectedStoreId || '',
-                    expected_date: new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10),
-                    lines: [],
-                    delivery_included: false,
-                    delivery_fee: '',
-                    delivery_charged_to_bill: true,
-                    rider_name: '',
-                    delivery_payment_method: 'M-Pesa',
-                  });
-                  setPoDrawer(true);
+                  setEditingSupplierId(null);
+                  setSupplierForm({ name: '', category: 'Food & Produce', phone: '', email: '' });
+                  setShowAddSupplier((v) => !v);
                 }}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-400 text-black text-xs font-black cursor-pointer"
               >
-                <Plus size={14} /> Create Purchase Order
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setShowAddSupplier((v) => !v)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-400 text-black text-xs font-black"
-              >
                 <Plus size={14} /> Add Supplier
               </button>
-            )}
+            ) : null}
           </div>
 
           {poSubTab === 'orders' ? (
@@ -2256,6 +2624,27 @@ export function OrdaInventoryErpView({
                       {st}
                     </button>
                   ))}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      downloadCsv(
+                        'purchase-orders.csv',
+                        ['Date', 'PO #', 'Supplier', 'Items', 'Total Cost (KES)', 'Status', 'Created By'],
+                        purchaseOrders.map((po) => [
+                          po.created_at ? String(po.created_at).slice(0, 10) : '',
+                          po.po_number || '',
+                          po.supplier_name || '',
+                          getPoLines(po).map((l) => `${l.ordered_qty} ${l.unit} ${l.item_name}`).join('; '),
+                          getPoTotal(po),
+                          po.status || '',
+                          po.created_by || '',
+                        ])
+                      )
+                    }
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  >
+                    <Download size={13} /> Export All CSV
+                  </button>
                 </div>
               </div>
               <div className="bg-white border border-slate-200 rounded-2xl overflow-x-auto shadow-sm">
@@ -2363,43 +2752,58 @@ export function OrdaInventoryErpView({
                 </table>
               </div>
             </div>
-          ) : (
+          ) : poSubTab === 'suppliers' ? (
             <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 text-xs">
               {showAddSupplier && (
-                <form onSubmit={handleAddSupplier} className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 grid grid-cols-1 sm:grid-cols-4 gap-2">
-                  <input
-                    type="text"
-                    required
-                    placeholder="Supplier Name *"
-                    value={supplierForm.name}
-                    onChange={(e) => setSupplierForm((p) => ({ ...p, name: e.target.value }))}
-                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl font-bold"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Category (e.g. Meats, Produce)"
-                    value={supplierForm.category}
-                    onChange={(e) => setSupplierForm((p) => ({ ...p, category: e.target.value }))}
-                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Phone"
-                    value={supplierForm.phone}
-                    onChange={(e) => setSupplierForm((p) => ({ ...p, phone: e.target.value }))}
-                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
-                  />
-                  <div className="flex gap-1.5">
-                    <input
-                      type="email"
-                      placeholder="Email"
-                      value={supplierForm.email}
-                      onChange={(e) => setSupplierForm((p) => ({ ...p, email: e.target.value }))}
-                      className="flex-1 px-3 py-2 bg-white border border-slate-200 rounded-xl"
-                    />
-                    <button type="submit" disabled={saving} className="px-3 py-2 rounded-xl bg-amber-400 text-black font-black cursor-pointer">
-                      Save
+                <form onSubmit={handleSaveSupplier} className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <p className="font-black text-slate-800">{editingSupplierId ? 'Edit Supplier' : 'Add New Supplier'}</p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowAddSupplier(false);
+                        setEditingSupplierId(null);
+                      }}
+                      className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                    >
+                      <X size={14} />
                     </button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                    <input
+                      type="text"
+                      required
+                      placeholder="Supplier Name *"
+                      value={supplierForm.name}
+                      onChange={(e) => setSupplierForm((p) => ({ ...p, name: e.target.value }))}
+                      className="px-3 py-2 bg-white border border-slate-200 rounded-xl font-bold"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Category (e.g. Meats, Produce)"
+                      value={supplierForm.category}
+                      onChange={(e) => setSupplierForm((p) => ({ ...p, category: e.target.value }))}
+                      className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Phone (e.g. 0712345678)"
+                      value={supplierForm.phone}
+                      onChange={(e) => setSupplierForm((p) => ({ ...p, phone: e.target.value }))}
+                      className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                    />
+                    <div className="flex gap-1.5">
+                      <input
+                        type="email"
+                        placeholder="Email"
+                        value={supplierForm.email}
+                        onChange={(e) => setSupplierForm((p) => ({ ...p, email: e.target.value }))}
+                        className="flex-1 px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                      />
+                      <button type="submit" disabled={saving} className="px-3 py-2 rounded-xl bg-amber-400 text-black font-black cursor-pointer">
+                        {editingSupplierId ? 'Update' : 'Save'}
+                      </button>
+                    </div>
                   </div>
                 </form>
               )}
@@ -2414,22 +2818,271 @@ export function OrdaInventoryErpView({
                       localSuppliers.map((s) => [s.name, s.category || '', s.phone || '', s.email || ''])
                     )
                   }
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 font-bold"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 font-bold cursor-pointer"
                 >
                   <Download size={13} /> Export CSV
                 </button>
               </div>
               {localSuppliers.map((s) => (
-                <div key={s.id} className="p-3 rounded-xl border border-slate-100 flex justify-between">
+                <div key={s.id} className="p-3 rounded-xl border border-slate-100 flex items-center justify-between gap-3">
                   <div>
                     <p className="font-bold text-slate-900">{s.name}</p>
-                    <p className="text-slate-400">{s.category || 'Vendor'} · {s.phone || s.email || ''}</p>
+                    <p className="text-slate-400">{s.category || 'Vendor'}{s.phone ? ` · ${s.phone}` : ''}{s.email ? ` · ${s.email}` : ''}</p>
+                  </div>
+                  <div className="inline-flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => openEditSupplier(s)}
+                      className="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Edit3 size={12} /> Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteSupplier(s)}
+                      className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 cursor-pointer"
+                      title="Delete Supplier"
+                    >
+                      <Trash2 size={13} />
+                    </button>
                   </div>
                 </div>
               ))}
               {localSuppliers.length === 0 && (
                 <p className="text-center text-slate-400 py-4">No suppliers yet. Click &quot;+ Add Supplier&quot; above.</p>
               )}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+              <form onSubmit={handleSavePoTemplate} className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3 shadow-sm">
+                <div>
+                  <h3 className="text-sm font-black text-slate-900">Design Purchase Order Template</h3>
+                  <p className="text-slate-500 mt-0.5">Customize your business name, logo, address, and layout for downloaded PO PDFs.</p>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-bold mb-1">Business Name</label>
+                    <input
+                      type="text"
+                      value={poTemplate.business_name}
+                      onChange={(e) => setPoTemplate((p) => ({ ...p, business_name: e.target.value }))}
+                      placeholder={restaurantName || 'Business Name'}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold mb-1">Document Title</label>
+                    <input
+                      type="text"
+                      value={poTemplate.doc_title}
+                      onChange={(e) => setPoTemplate((p) => ({ ...p, doc_title: e.target.value }))}
+                      placeholder="PURCHASE ORDER"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Business Logo</label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {poTemplate.logo_url && (
+                      <img src={poTemplate.logo_url} alt="PO Logo" className="w-12 h-12 rounded-xl object-contain border border-slate-200 bg-slate-50 p-1" />
+                    )}
+                    <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold cursor-pointer">
+                      <Upload size={13} /> Upload Logo
+                      <input type="file" accept="image/*" onChange={handlePoLogoUpload} className="hidden" />
+                    </label>
+                    {settings?.logo_url && (
+                      <button
+                        type="button"
+                        onClick={() => setPoTemplate((p) => ({ ...p, logo_url: settings.logo_url }))}
+                        className="px-3 py-2 rounded-xl border border-slate-200 font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                      >
+                        Use Store Logo
+                      </button>
+                    )}
+                    {poTemplate.logo_url && (
+                      <button
+                        type="button"
+                        onClick={() => setPoTemplate((p) => ({ ...p, logo_url: '' }))}
+                        className="px-3 py-2 rounded-xl text-rose-600 hover:bg-rose-50 font-bold cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    type="text"
+                    value={poTemplate.logo_url}
+                    onChange={(e) => setPoTemplate((p) => ({ ...p, logo_url: e.target.value }))}
+                    placeholder="Or paste logo image URL (https://...)"
+                    className="mt-2 w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Business Address</label>
+                  <input
+                    type="text"
+                    value={poTemplate.business_address}
+                    onChange={(e) => setPoTemplate((p) => ({ ...p, business_address: e.target.value }))}
+                    placeholder="e.g. Kilimani, Nairobi, Kenya"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2"
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <div>
+                    <label className="block font-bold mb-1">Phone</label>
+                    <input
+                      type="text"
+                      value={poTemplate.business_phone}
+                      onChange={(e) => setPoTemplate((p) => ({ ...p, business_phone: e.target.value }))}
+                      placeholder="+254..."
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold mb-1">Email</label>
+                    <input
+                      type="email"
+                      value={poTemplate.business_email}
+                      onChange={(e) => setPoTemplate((p) => ({ ...p, business_email: e.target.value }))}
+                      placeholder="orders@..."
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold mb-1">Tax / KRA PIN</label>
+                    <input
+                      type="text"
+                      value={poTemplate.tax_pin}
+                      onChange={(e) => setPoTemplate((p) => ({ ...p, tax_pin: e.target.value }))}
+                      placeholder="P051..."
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-bold mb-1">Header Layout</label>
+                    <select
+                      value={poTemplate.header_layout}
+                      onChange={(e) => setPoTemplate((p) => ({ ...p, header_layout: e.target.value }))}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold"
+                    >
+                      <option value="left">Logo &amp; Business Left · Title Right</option>
+                      <option value="split">Title Left · Business Right</option>
+                      <option value="center">Centered Header</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block font-bold mb-1">Accent Color</label>
+                    <div className="flex items-center gap-2">
+                      {['#f59e0b', '#0f172a', '#059669', '#2563eb', '#dc2626'].map((col) => (
+                        <button
+                          key={col}
+                          type="button"
+                          onClick={() => setPoTemplate((p) => ({ ...p, accent_color: col }))}
+                          className={`w-6 h-6 rounded-full border-2 cursor-pointer ${poTemplate.accent_color === col ? 'border-slate-900 scale-110' : 'border-transparent'}`}
+                          style={{ backgroundColor: col }}
+                        />
+                      ))}
+                      <input
+                        type="color"
+                        value={poTemplate.accent_color || '#f59e0b'}
+                        onChange={(e) => setPoTemplate((p) => ({ ...p, accent_color: e.target.value }))}
+                        className="w-8 h-7 rounded cursor-pointer border border-slate-200"
+                      />
+                    </div>
+                  </div>
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Footer / Terms Note</label>
+                  <textarea
+                    rows={2}
+                    value={poTemplate.footer_notes}
+                    onChange={(e) => setPoTemplate((p) => ({ ...p, footer_notes: e.target.value }))}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2"
+                  />
+                </div>
+                <label className="flex items-center gap-2 font-bold text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(poTemplate.show_signature_line)}
+                    onChange={(e) => setPoTemplate((p) => ({ ...p, show_signature_line: e.target.checked }))}
+                  />
+                  Include Authorized Signature &amp; Stamp line on PDF
+                </label>
+                <button type="submit" disabled={saving} className="w-full py-2.5 rounded-xl bg-amber-400 text-black font-black cursor-pointer">
+                  {saving ? 'Saving...' : 'Save Purchase Order Design'}
+                </button>
+              </form>
+
+              <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
+                <div className="flex items-center justify-between">
+                  <p className="font-black text-slate-800">Live PO PDF Preview</p>
+                  <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">A4 Layout</span>
+                </div>
+                <div className="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-inner">
+                  <div className="h-2" style={{ backgroundColor: poTemplate.accent_color || '#f59e0b' }} />
+                  <div className="p-5 space-y-4">
+                    <div className={`flex ${poTemplate.header_layout === 'center' ? 'flex-col items-center text-center gap-2' : 'items-start justify-between gap-3'}`}>
+                      <div className={`flex items-center gap-3 ${poTemplate.header_layout === 'center' ? 'flex-col' : ''}`}>
+                        {poTemplate.logo_url && (
+                          <img src={poTemplate.logo_url} alt="Logo preview" className="w-12 h-12 object-contain rounded-lg border border-slate-100" />
+                        )}
+                        <div>
+                          <p className="text-sm font-black text-slate-900">{poTemplate.business_name || restaurantName || 'Business Name'}</p>
+                          {poTemplate.business_address && <p className="text-[11px] text-slate-500">{poTemplate.business_address}</p>}
+                          <p className="text-[10px] text-slate-400">
+                            {[poTemplate.business_phone, poTemplate.business_email, poTemplate.tax_pin ? `PIN: ${poTemplate.tax_pin}` : ''].filter(Boolean).join(' · ')}
+                          </p>
+                        </div>
+                      </div>
+                      <div className={poTemplate.header_layout === 'center' ? '' : 'text-right'}>
+                        <p className="text-sm font-black" style={{ color: poTemplate.accent_color || '#f59e0b' }}>
+                          {poTemplate.doc_title || 'PURCHASE ORDER'}
+                        </p>
+                        <p className="text-[11px] font-mono font-bold text-slate-700">PO-123456</p>
+                      </div>
+                    </div>
+                    <div className="border-t pt-3" style={{ borderColor: poTemplate.accent_color || '#f59e0b' }}>
+                      <div className="flex justify-between text-[11px] text-slate-600 mb-2">
+                        <span><strong>Supplier:</strong> Sample Supplier</span>
+                        <span><strong>Date:</strong> {new Date().toISOString().slice(0, 10)}</span>
+                      </div>
+                      <table className="w-full text-[11px]">
+                        <thead className="bg-slate-50 text-slate-500">
+                          <tr>
+                            <th className="py-1.5 px-2 text-left">Item</th>
+                            <th className="py-1.5 px-2 text-right">Qty</th>
+                            <th className="py-1.5 px-2 text-right">Total</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          <tr>
+                            <td className="py-1.5 px-2">Sample Ingredient (kg)</td>
+                            <td className="py-1.5 px-2 text-right">10</td>
+                            <td className="py-1.5 px-2 text-right font-mono">KES 5,000</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                      <div className="mt-3 pt-2 border-t flex justify-end font-black text-slate-900">
+                        TOTAL: KES 5,000
+                      </div>
+                    </div>
+                    {(poTemplate.footer_notes || poTemplate.show_signature_line) && (
+                      <div className="pt-2 space-y-3 text-[10px] text-slate-500">
+                        {poTemplate.footer_notes && <p>{poTemplate.footer_notes}</p>}
+                        {poTemplate.show_signature_line && (
+                          <div className="pt-3">
+                            <div className="w-36 border-b border-slate-400" />
+                            <p className="mt-1 text-[9px]">Authorized Signature &amp; Stamp</p>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
             </div>
           )}
         </div>

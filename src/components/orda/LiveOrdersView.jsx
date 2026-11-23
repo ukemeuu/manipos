@@ -936,6 +936,8 @@ export function LiveOrdersView({
     }
   };
 
+  const [hydratedItemsByOrderId, setHydratedItemsByOrderId] = useState({});
+
   const renderLines = (order) => {
     const parseArr = (val) => {
       if (Array.isArray(val)) return val;
@@ -949,6 +951,8 @@ export function LiveOrdersView({
     };
     const posItems = parseArr(order?.pos_order_items);
     if (posItems.length > 0) return deduplicateCorruptedOrderItems(posItems, order?.total_amount, order?.discount);
+    const hydrated = order?.id ? parseArr(hydratedItemsByOrderId[order.id]) : [];
+    if (hydrated.length > 0) return deduplicateCorruptedOrderItems(hydrated, order?.total_amount, order?.discount);
     const nestedItems = parseArr(order?.items);
     if (nestedItems.length > 0) return deduplicateCorruptedOrderItems(nestedItems, order?.total_amount, order?.discount);
     const lineItems = parseArr(order?.line_items);
@@ -1013,6 +1017,35 @@ export function LiveOrdersView({
     });
     return () => { active = false; };
   }, [selectedOrder?.id]);
+
+  // Batch-hydrate visible paged orders that arrived without embedded pos_order_items
+  useEffect(() => {
+    if (!restaurantId || pagedOrders.length === 0) return;
+    const missingIds = pagedOrders
+      .filter((o) => o?.id && Number(o.total_amount || 0) > 0 && renderLines(o).length === 0 && !hydratedItemsByOrderId[o.id])
+      .map((o) => o.id);
+    if (missingIds.length === 0) return;
+    let active = true;
+    setTenantContext(restaurantId);
+    supabase
+      .from('pos_order_items')
+      .select('*')
+      .in('order_id', missingIds)
+      .then(({ data, error }) => {
+        if (!active || error || !Array.isArray(data) || data.length === 0) return;
+        const grouped = {};
+        data.forEach((row) => {
+          if (!row?.order_id) return;
+          if (!grouped[row.order_id]) grouped[row.order_id] = [];
+          grouped[row.order_id].push(row);
+        });
+        if (Object.keys(grouped).length > 0) {
+          setHydratedItemsByOrderId((prev) => ({ ...prev, ...grouped }));
+        }
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [pagedOrders, restaurantId]);
 
   const printOrderWithItems = async (order, printFn) => {
     const hydrated = await ensureOrderItemsLoaded(order);
@@ -1299,9 +1332,17 @@ export function LiveOrdersView({
                           Unitemized Order
                         </span>
                       ) : (
-                        <span className="font-bold text-slate-800 block mt-0.5">
-                          {itemCount} {itemCount === 1 ? 'Item' : 'Items'}
-                        </span>
+                        <div className="mt-0.5">
+                          <span className="font-bold text-slate-800 block">
+                            {itemCount} {itemCount === 1 ? 'Item' : 'Items'}
+                          </span>
+                          {lines.length > 0 && (
+                            <span className="text-[11px] text-slate-500 block truncate max-w-[220px]">
+                              {lines.slice(0, 3).map((l) => `${Number(l.quantity) || 1}x ${l.item_name || l.name || 'Item'}`).join(', ')}
+                              {lines.length > 3 ? ` +${lines.length - 3} more` : ''}
+                            </span>
+                          )}
+                        </div>
                       )}
                     </div>
                     <div>
