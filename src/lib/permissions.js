@@ -17,6 +17,7 @@ export const PERMISSIONS = [
   { key: 'manage_expenses', label: 'Expense Tracker & Upload Supplier Receipts', group: 'Inventory, POs & Expenses' },
   { key: 'upload_receipts', label: 'Expense & Payment Receipt Upload', group: 'Inventory, POs & Expenses' },
   { key: 'view_analytics', label: 'View sales dashboard & analytics', group: 'Insights' },
+  { key: 'view_all_today_sales', label: 'View active sales across all accounts (Today only)', group: 'Insights' },
   { key: 'view_previous_days', label: 'View sales dashboard & orders from previous days', group: 'Insights' },
   { key: 'export_reports', label: 'Export sales CSV & PDF reports', group: 'Insights' },
   { key: 'view_orders', label: 'View order history', group: 'Sales' },

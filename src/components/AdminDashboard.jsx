@@ -149,9 +149,14 @@ export function AdminDashboard({
     () => isAdmin || can('view_previous_days', effectiveStaffUser),
     [isAdmin, effectiveStaffUser]
   );
+  const canViewAllTodaySales = useMemo(
+    () => isAdmin || can('view_all_today_sales', effectiveStaffUser),
+    [isAdmin, effectiveStaffUser]
+  );
 
   // Staff members only see the current business day and only the orders they
-  // punched in. Admins (or users granted "view_previous_days") see everything.
+  // punched in. Admins (or users granted "view_previous_days") see previous days;
+  // users granted "view_all_today_sales" see active sales across all accounts for today only.
   const filterStaffOrders = useCallback(
     (list) => {
       if (!Array.isArray(list)) return [];
@@ -163,7 +168,7 @@ export function AdminDashboard({
           const ts = new Date(o.created_at || 0).getTime();
           if (Number.isNaN(ts) || ts < dayStartMs) return false;
         }
-        if (!isAdmin) {
+        if (!isAdmin && !canViewAllTodaySales) {
           // Microsite / self-service orders are store-wide incoming orders.
           // They are not "punched in" by a specific cashier, so every staff
           // member needs them on the board to fulfil them — not just admins.
@@ -176,7 +181,7 @@ export function AdminDashboard({
         return true;
       });
     },
-    [canViewPreviousDays, effectiveStaffUser, isAdmin]
+    [canViewPreviousDays, canViewAllTodaySales, effectiveStaffUser, isAdmin]
   );
 
   const initialEntry = useMemo(() => {
@@ -2461,6 +2466,7 @@ export function AdminDashboard({
               staffId={effectiveStaffUser?.id || null}
               staffRole={effectiveStaffUser?.role || 'staff'}
               canViewPreviousDays={canViewPreviousDays}
+              canViewAllTodaySales={canViewAllTodaySales}
             />
           ) : (activeTab === 'orders' || (!isAdmin && !['menu', 'feedback', 'reports', 'inventory', 'fpa-expenses', 'my-dashboard'].includes(activeTab))) ? (
             <LiveOrdersView

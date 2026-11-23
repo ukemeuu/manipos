@@ -14,8 +14,11 @@ export function StaffOrdersDashboardView({
   staffId = null,
   staffRole = 'cashier',
   canViewPreviousDays = false,
+  canViewAllTodaySales = false,
 }) {
   const [dateScope, setDateScope] = useState('today'); // 'today' | '7d' | 'all'
+  const [accountScope, setAccountScope] = useState(canViewAllTodaySales ? 'all' : 'mine');
+  const effectiveAccountScope = canViewAllTodaySales ? accountScope : 'mine';
   const effectiveDateScope = canViewPreviousDays ? dateScope : 'today';
 
   const myOrders = useMemo(() => {
@@ -25,17 +28,19 @@ export function StaffOrdersDashboardView({
 
     return (Array.isArray(orders) ? orders : []).filter((o) => {
       if (!o) return false;
-      const matchesStaffId = staffId && o.staff_id && String(o.staff_id) === String(staffId);
-      const orderCashier = String(o.cashier_name || o.staff_name || '').trim().toLowerCase();
-      const matchesName = normalizedStaff && orderCashier && orderCashier === normalizedStaff;
-      if (!matchesStaffId && !matchesName) return false;
+      if (effectiveAccountScope === 'mine') {
+        const matchesStaffId = staffId && o.staff_id && String(o.staff_id) === String(staffId);
+        const orderCashier = String(o.cashier_name || o.staff_name || '').trim().toLowerCase();
+        const matchesName = normalizedStaff && orderCashier && orderCashier === normalizedStaff;
+        if (!matchesStaffId && !matchesName) return false;
+      }
 
       const t = new Date(o.created_at || 0).getTime();
       if (effectiveDateScope === 'today') return t >= todayStartMs;
       if (effectiveDateScope === '7d') return t >= sevenDaysAgoMs;
       return true;
     });
-  }, [orders, staffId, staffName, effectiveDateScope]);
+  }, [orders, staffId, staffName, effectiveDateScope, effectiveAccountScope]);
 
   const summary = useMemo(() => {
     let validCount = 0;
@@ -104,7 +109,30 @@ export function StaffOrdersDashboardView({
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl text-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          {canViewAllTodaySales && (
+            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs">
+              <button
+                type="button"
+                onClick={() => setAccountScope('all')}
+                className={`px-3 py-1.5 rounded-lg font-bold transition cursor-pointer ${
+                  effectiveAccountScope === 'all' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600'
+                }`}
+              >
+                All Accounts
+              </button>
+              <button
+                type="button"
+                onClick={() => setAccountScope('mine')}
+                className={`px-3 py-1.5 rounded-lg font-bold transition cursor-pointer ${
+                  effectiveAccountScope === 'mine' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600'
+                }`}
+              >
+                My Orders
+              </button>
+            </div>
+          )}
+          <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl text-xs">
           <button
             type="button"
             onClick={() => setDateScope('today')}
@@ -136,6 +164,7 @@ export function StaffOrdersDashboardView({
               </button>
             </>
           )}
+          </div>
         </div>
       </div>
 

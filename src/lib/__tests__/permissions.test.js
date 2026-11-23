@@ -31,4 +31,11 @@ describe('permissions & RBAC defaults', () => {
     expect(can('manage_settings', staff)).toBe(false);
     expect(currentPermissions(staff)).toEqual(['view_orders', 'void_orders']);
   });
+
+  it('supports granting view_all_today_sales per-user without granting view_previous_days', () => {
+    expect(roleDefaults('cashier')).not.toContain('view_all_today_sales');
+    const supervisor = { role: 'cashier', permissions: ['view_orders', 'view_all_today_sales'] };
+    expect(can('view_all_today_sales', supervisor)).toBe(true);
+    expect(can('view_previous_days', supervisor)).toBe(false);
+  });
 });
