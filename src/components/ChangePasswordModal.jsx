@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { Lock, Check, AlertCircle, Loader2 } from 'lucide-react';
+import { Lock, Check, AlertCircle, Loader2, X } from 'lucide-react';
 
 /**
- * Forced password change shown the first time a migrated staff member signs in
- * with their temporary password. Clears the `must_change_password` flag.
+ * Password change modal used both for forced first-login password reset
+ * (when `isOptional` is false) and optional in-account password updates.
  */
-export function ChangePasswordModal({ onDone }) {
+export function ChangePasswordModal({ onDone, onCancel = null, isOptional = false, userEmail = '' }) {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
@@ -48,15 +48,27 @@ export function ChangePasswordModal({ onDone }) {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
-      <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-8 shadow-2xl">
+    <div className={isOptional ? 'fixed inset-0 z-[9998] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4' : 'min-h-screen bg-slate-950 flex items-center justify-center p-4'}>
+      <div className="relative w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-8 shadow-2xl">
+        {onCancel && (
+          <button
+            type="button"
+            onClick={onCancel}
+            aria-label="Close password modal"
+            className="absolute top-5 right-5 text-slate-400 hover:text-white cursor-pointer"
+          >
+            <X size={18} />
+          </button>
+        )}
         <div className="text-center mb-6">
           <div className="w-16 h-16 bg-amber-500/10 border border-amber-500/20 text-amber-400 rounded-2xl flex items-center justify-center mx-auto text-2xl mb-3">
             <Lock size={28} />
           </div>
-          <h2 className="text-2xl font-black text-white">Set a new password</h2>
+          <h2 className="text-2xl font-black text-white">{isOptional ? 'Change your password' : 'Set a new password'}</h2>
           <p className="text-slate-400 text-xs mt-1">
-            Your account was migrated to secure ManiPOS sign-in. Choose a new password to continue.
+            {isOptional
+              ? (userEmail ? `Update the login password for ${userEmail}.` : 'Choose a new password for your ManiPOS account.')
+              : 'Your account was migrated to secure ManiPOS sign-in. Choose a new password to continue.'}
           </p>
         </div>
 

@@ -79,6 +79,7 @@ import { PERMISSION_GROUPS, currentPermissions, roleDefaults, can } from '../lib
 import { LiveOrdersView, computeOrderBucketCounts } from './orda/LiveOrdersView';
 import { CloseStoreModal } from './orda/LocationsManagerView';
 import { CatalogCategoriesCard } from './orda/CatalogCategoriesCard';
+import { ChangePasswordModal } from './ChangePasswordModal';
 const OrdaCatalogView = lazy(() => import('./orda/OrdaCatalogView').then(m => ({ default: m.OrdaCatalogView })));
 const WebPosView = lazy(() => import('./orda/WebPosView').then(m => ({ default: m.WebPosView })));
 const LocationsManagerView = lazy(() => import('./orda/LocationsManagerView').then(m => ({ default: m.LocationsManagerView })));
@@ -234,6 +235,19 @@ export function AdminDashboard({
   const [shiftModalMode, setShiftModalMode] = useState(null); // 'open' | 'close' | null
   const [shiftAmountInput, setShiftAmountInput] = useState('');
   const [shiftBusy, setShiftBusy] = useState(false);
+  const [showChangePasswordModal, setShowChangePasswordModal] = useState(false);
+  const [authUserEmail, setAuthUserEmail] = useState('');
+  useEffect(() => {
+    let active = true;
+    supabase.auth.getUser().then(({ data }) => {
+      if (active && data?.user?.email) {
+        setAuthUserEmail(data.user.email);
+      }
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
+  const canChangeOwnPassword = Boolean(authUserEmail || effectiveStaffUser?.email);
+
   const [pinLocked, setPinLocked] = useState(false);
   const [lockPinInput, setLockPinInput] = useState('');
   const [lockError, setLockError] = useState('');
@@ -1672,6 +1686,18 @@ export function AdminDashboard({
             </button>
           )}
 
+          {canChangeOwnPassword && (
+            <button
+              type="button"
+              onClick={() => setShowChangePasswordModal(true)}
+              title="Change Account Password"
+              className="w-12 py-2 rounded-xl flex flex-col items-center justify-center gap-1 text-slate-300 hover:bg-slate-800 hover:text-amber-400 transition cursor-pointer"
+            >
+              <KeyRound size={17} />
+              <span className="text-[9px] font-bold leading-none">Password</span>
+            </button>
+          )}
+
           {onSignOut && (
             <button
               type="button"
@@ -2327,6 +2353,18 @@ export function AdminDashboard({
               <Printer size={13} />
               <span className="hidden sm:inline">{qzConnected ? 'Printers Ready' : 'Printers'}</span>
             </button>
+
+            {canChangeOwnPassword && (
+              <button
+                type="button"
+                onClick={() => setShowChangePasswordModal(true)}
+                className="px-2.5 sm:px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                title="Change your account password"
+              >
+                <KeyRound size={13} />
+                <span className="hidden sm:inline">Password</span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -5018,6 +5056,18 @@ export function AdminDashboard({
       )}
 
       {/* Quick Staff PIN Lock Overlay */}
+      {showChangePasswordModal && (
+        <ChangePasswordModal
+          isOptional
+          userEmail={authUserEmail || effectiveStaffUser?.email || ''}
+          onCancel={() => setShowChangePasswordModal(false)}
+          onDone={() => {
+            setShowChangePasswordModal(false);
+            alert('Your password has been updated.');
+          }}
+        />
+      )}
+
       {pinLocked && (
         <div className="fixed inset-0 bg-slate-950/95 backdrop-blur-md z-50 flex items-center justify-center p-4">
           <form
@@ -5269,7 +5319,19 @@ export function AdminDashboard({
                   {settings.store_closed ? 'Reopen Store' : 'Close Store'}
                 </button>
               )}
-              {onSignOut && (
+              {canChangeOwnPassword && (
+            <button
+              type="button"
+              onClick={() => setShowChangePasswordModal(true)}
+              title="Change Account Password"
+              className="w-12 py-2 rounded-xl flex flex-col items-center justify-center gap-1 text-slate-300 hover:bg-slate-800 hover:text-amber-400 transition cursor-pointer"
+            >
+              <KeyRound size={17} />
+              <span className="text-[9px] font-bold leading-none">Password</span>
+            </button>
+          )}
+
+          {onSignOut && (
                 <button
                   type="button"
                   onClick={() => {
