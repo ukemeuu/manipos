@@ -42,10 +42,10 @@ const PojOperationsView = lazy(() => import('./components/orda/PojOperationsView
 const TraderInvoicesApp = lazy(() => import('./components/invoices/TraderInvoicesApp').then(m => ({ default: m.TraderInvoicesApp })));
 const PublicTraderInvoiceView = lazy(() => import('./components/invoices/PublicTraderInvoiceView').then(m => ({ default: m.PublicTraderInvoiceView })));
 
-const RouteFallback = () => (
+const RouteFallback = ({ label = 'Opening workspace…' }) => (
   <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center gap-3 text-slate-400">
     <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-amber-400" />
-    <span className="text-xs font-bold uppercase tracking-widest">Loading workspace…</span>
+    <span className="text-xs font-bold uppercase tracking-widest">{label}</span>
   </div>
 );
 
@@ -1262,8 +1262,10 @@ function App() {
       ? (activeStaff?.restaurantId || activeStaff?.restaurant_id || tenant?.id || getTenantContext() || null)
       : null;
 
+  const isMicrositeLoading = Boolean(tenantInfo.isGuestMicrosite || currentRoute === 'microsite');
+
   return (
-    <Suspense fallback={<RouteFallback />}>
+    <Suspense fallback={<RouteFallback label={isMicrositeLoading ? 'Opening microsite…' : 'Opening workspace…'} />}>
       {alarmRestaurantId && (
         <IncomingOrderAlarmOverlay
           restaurantId={alarmRestaurantId}
