@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   FileText, Plus, Users, Settings, Download, MessageCircle,
   CheckCircle2, Mail, Copy, Trash2, LogOut, Loader2, Upload,
-  Building2, Sparkles, Search, Clock, AlertCircle, KeyRound,
+  Building2, Sparkles, Search, Clock, AlertCircle, KeyRound, Share2,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { ChangePasswordModal } from '../ChangePasswordModal';
@@ -37,6 +37,8 @@ export function TraderInvoicesApp() {
 
   const [tab, setTab] = useState('invoices'); // 'invoices' | 'new' | 'settings'
   const [showChangePasswordModal, setShowChangePasswordModal] = useState(false);
+  const [referModalOpen, setReferModalOpen] = useState(false);
+  const [referCopied, setReferCopied] = useState(false);
   const [invoices, setInvoices] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [vendors, setVendors] = useState([]);
@@ -526,6 +528,14 @@ export function TraderInvoicesApp() {
                 <Sparkles size={13} /> Upgrade
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => { setReferCopied(false); setReferModalOpen(true); }}
+              className="px-2.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 hover:bg-emerald-100 text-xs font-bold flex items-center gap-1 cursor-pointer"
+              title="Refer a Friend"
+            >
+              <Share2 size={13} /> <span className="hidden sm:inline">Refer a Friend</span>
+            </button>
             <button
               type="button"
               onClick={() => setShowChangePasswordModal(true)}
@@ -1205,6 +1215,54 @@ export function TraderInvoicesApp() {
           }}
         />
       )}
+
+      {referModalOpen && (() => {
+        const refSlug = String(session?.user?.id || 'supplier').slice(0, 8);
+        const referralLink = `https://manipos.com/#/invoices?ref=${encodeURIComponent(refSlug)}`;
+        const waMessage = `Hey! I use ManiPOS Invoices to send professional invoices & payment receipts to my customers in seconds. Create your free supplier account here: ${referralLink}`;
+        return (
+          <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
+            <div className="bg-white border border-slate-200 rounded-2xl p-6 max-w-md w-full space-y-4 text-xs shadow-xl">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h3 className="text-base font-black text-slate-900">Refer a Fellow Supplier</h3>
+                  <p className="text-slate-500 mt-0.5">
+                    Share your link so other suppliers and traders can send invoices &amp; receipts on ManiPOS.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setReferModalOpen(false)}
+                  className="text-slate-400 hover:text-slate-700 font-bold cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+                <span className="font-mono text-[11px] text-slate-700 truncate">{referralLink}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(referralLink);
+                    setReferCopied(true);
+                    setTimeout(() => setReferCopied(false), 2500);
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg bg-slate-900 text-white font-bold shrink-0 inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Copy size={12} /> {referCopied ? 'Copied!' : 'Copy'}
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(waMessage)}`, '_blank', 'noopener,noreferrer')}
+                className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <MessageCircle size={14} /> Share on WhatsApp
+              </button>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* MARK PAID MODAL */}
       {payTarget && (

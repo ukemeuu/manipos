@@ -114,6 +114,21 @@ export function TraderAuthScreen({ onSignedIn }) {
         ? window.location.origin
         : 'https://manipos.com';
     const emailRedirectTo = `${redirectOrigin}/?page=invoices`;
+    let referralCode = '';
+    try {
+      const searchParams = new URLSearchParams(window.location.search || '');
+      const hashQuery = (window.location.hash || '').split('?')[1] || '';
+      const hashParams = new URLSearchParams(hashQuery);
+      const fromUrl = searchParams.get('ref') || hashParams.get('ref') || '';
+      if (fromUrl) {
+        localStorage.setItem('manipos_trader_ref', fromUrl);
+        referralCode = fromUrl;
+      } else {
+        referralCode = localStorage.getItem('manipos_trader_ref') || '';
+      }
+    } catch {
+      referralCode = '';
+    }
 
     try {
       if (mode === 'magic') {
@@ -130,7 +145,13 @@ export function TraderAuthScreen({ onSignedIn }) {
         setNotice('Check your email for a 1-click ManiPOS sign-in link.');
       } else if (mode === 'signup') {
         const { data: fnData, error: fnErr } = await supabase.functions.invoke('send-trader-auth-email', {
-          body: { email: email.trim(), password, mode: 'signup', redirectTo: emailRedirectTo },
+          body: {
+            email: email.trim(),
+            password,
+            mode: 'signup',
+            redirectTo: emailRedirectTo,
+            ...(referralCode ? { referral_code: referralCode } : {}),
+          },
         });
         if (!fnErr && !fnData?.error) {
           setNotice('Verification email sent from ManiPOS! Check your inbox and click Verify Email.');
@@ -139,7 +160,10 @@ export function TraderAuthScreen({ onSignedIn }) {
           const { data, error: err } = await supabase.auth.signUp({
             email: email.trim(),
             password,
-            options: { emailRedirectTo },
+            options: {
+              emailRedirectTo,
+              ...(referralCode ? { data: { referred_by: referralCode } } : {}),
+            },
           });
           if (err) throw err;
           if (data?.user && data?.session) {

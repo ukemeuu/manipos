@@ -18,11 +18,12 @@ Deno.serve(async (req) => {
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  const makeWebhookUrl = Deno.env.get("MAKE_TRADER_AUTH_WEBHOOK_URL") || "";
   const resendApiKey = Deno.env.get("RESEND_API_KEY") || "";
   const emailFrom = Deno.env.get("RESEND_FROM_EMAIL") || "ManiPOS <reports@manipos.com>";
 
-  if (!supabaseUrl || !serviceRoleKey || !resendApiKey) {
-    return jsonResponse({ error: "Email service not configured" }, 500);
+  if (!supabaseUrl || !serviceRoleKey || (!makeWebhookUrl && !resendApiKey)) {
+    return jsonResponse({ error: "Email / Make webhook service not configured" }, 500);
   }
 
   const body = await req.json().catch(() => ({}));
@@ -30,6 +31,7 @@ Deno.serve(async (req) => {
   const password = String(body?.password || "");
   const mode = body?.mode === "magic" ? "magic" : "signup";
   const redirectTo = String(body?.redirectTo || "https://manipos.com/?page=invoices");
+  const referralCode = String(body?.referral_code || "").trim();
 
   if (!email) return jsonResponse({ error: "Email is required" }, 400);
 
@@ -38,7 +40,15 @@ Deno.serve(async (req) => {
   try {
     const linkParams =
       mode === "signup"
-        ? { type: "signup" as const, email, password, options: { redirectTo } }
+        ? {
+            type: "signup" as const,
+            email,
+            password,
+            options: {
+              redirectTo,
+              ...(referralCode ? { data: { referred_by: referralCode } } : {}),
+            },
+          }
         : { type: "magiclink" as const, email, options: { redirectTo } };
 
     const { data, error } = await admin.auth.admin.generateLink(linkParams);
@@ -53,6 +63,29 @@ Deno.serve(async (req) => {
       mode === "signup"
         ? "Verify your ManiPOS Invoices account"
         : "Your ManiPOS Invoices sign-in link";
+
+    if (makeWebhookUrl) {
+      const makeRes = await fetch(makeWebhookUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          event: "trader_auth_link",
+          mode,
+          email,
+          action_link: actionLink,
+          redirect_to: redirectTo,
+          referral_code: referralCode || null,
+          subject,
+          brand: "ManiPOS Invoices",
+          timestamp: new Date().toISOString(),
+        }),
+      });
+      if (!makeRes.ok) {
+        const txt = await makeRes.text().catch(() => "");
+        return jsonResponse({ error: txt || "Make.com webhook failed" }, 502);
+      }
+      return jsonResponse({ ok: true, via: "make" });
+    }
 
     const html = `
       <div style="font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto; color: #0f172a; padding: 16px;">
