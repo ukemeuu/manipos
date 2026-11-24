@@ -2,9 +2,10 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   FileText, Plus, Users, Settings, Download, MessageCircle,
   CheckCircle2, Mail, Copy, Trash2, LogOut, Loader2, Upload,
-  Building2, Sparkles, Search, Clock, AlertCircle,
+  Building2, Sparkles, Search, Clock, AlertCircle, KeyRound,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
+import { ChangePasswordModal } from '../ChangePasswordModal';
 import {
   TRADER_PLANS,
   TRADER_PAYMENT_METHODS,
@@ -35,6 +36,7 @@ export function TraderInvoicesApp() {
   const [profileLoading, setProfileLoading] = useState(false);
 
   const [tab, setTab] = useState('invoices'); // 'invoices' | 'new' | 'settings'
+  const [showChangePasswordModal, setShowChangePasswordModal] = useState(false);
   const [invoices, setInvoices] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [vendors, setVendors] = useState([]);
@@ -524,6 +526,14 @@ export function TraderInvoicesApp() {
                 <Sparkles size={13} /> Upgrade
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => setShowChangePasswordModal(true)}
+              className="px-2.5 py-1.5 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold flex items-center gap-1 cursor-pointer"
+              title="Change Account Password"
+            >
+              <KeyRound size={13} /> <span className="hidden sm:inline">Password</span>
+            </button>
             <button
               type="button"
               onClick={() => supabase.auth.signOut()}
@@ -1184,6 +1194,18 @@ export function TraderInvoicesApp() {
         )}
       </main>
 
+      {showChangePasswordModal && (
+        <ChangePasswordModal
+          isOptional
+          userEmail={session?.user?.email || ''}
+          onCancel={() => setShowChangePasswordModal(false)}
+          onDone={() => {
+            setShowChangePasswordModal(false);
+            showToast('Password updated successfully.');
+          }}
+        />
+      )}
+
       {/* MARK PAID MODAL */}
       {payTarget && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
@@ -1260,7 +1282,7 @@ export function TraderInvoicesApp() {
             {isNativeIos ? (
               <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-1">
                 <p className="font-bold flex items-center gap-1.5"><AlertCircle size={14} /> Manage Plan on Web</p>
-                <p>Visit <strong>manipos.com/#/invoices</strong> in your browser to manage or upgrade your plan.</p>
+                <p>Visit <strong>manipos.com</strong> in your browser to manage or upgrade your plan.</p>
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">

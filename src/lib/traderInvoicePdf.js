@@ -242,7 +242,7 @@ export async function generateTraderInvoicePdf(invoice, profile, { download = tr
 
   doc.setFontSize(8);
   doc.setTextColor(148, 163, 184);
-  doc.text('Generated with ManiPOS Invoices · manipos.com/#/invoices', pageWidth / 2, 810, { align: 'center' });
+  doc.text('Generated with ManiPOS Invoices · manipos.com', pageWidth / 2, 810, { align: 'center' });
 
   if (download) {
     doc.save(`${invoice?.invoice_number || 'invoice'}.pdf`);
