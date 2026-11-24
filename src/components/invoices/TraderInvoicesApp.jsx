@@ -149,6 +149,45 @@ export function TraderInvoicesApp() {
   const quota = useMemo(() => computeMonthlyQuotaStatus(invoices, profile), [invoices, profile]);
   const currency = profile?.currency || 'KES';
 
+  const allMerchants = useMemo(() => {
+    const map = new Map();
+    for (const c of customers) {
+      const key = String(c.name || '').trim().toLowerCase();
+      if (!key) continue;
+      map.set(key, {
+        id: `c:${c.id}`,
+        name: c.name,
+        phone: c.phone || '',
+        email: c.email || '',
+        address: c.address || '',
+        poc_name: '',
+      });
+    }
+    for (const v of vendors) {
+      const key = String(v.vendor_name || '').trim().toLowerCase();
+      if (!key) continue;
+      const existing = map.get(key);
+      if (existing) {
+        map.set(key, {
+          ...existing,
+          phone: existing.phone || v.vendor_phone || '',
+          address: existing.address || v.address || '',
+          poc_name: existing.poc_name || v.poc_name || '',
+        });
+      } else {
+        map.set(key, {
+          id: `v:${v.id}`,
+          name: v.vendor_name,
+          phone: v.vendor_phone || '',
+          email: '',
+          address: v.address || '',
+          poc_name: v.poc_name || '',
+        });
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
+  }, [customers, vendors]);
+
   const summaryStats = useMemo(() => {
     const now = new Date();
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
@@ -222,7 +261,7 @@ export function TraderInvoicesApp() {
     }
     const cleanItems = lineItems.filter((it) => it.name.trim() && Number(it.quantity) > 0);
     if (!buyerName.trim() || cleanItems.length === 0) {
-      showToast('Enter buyer name and at least one item.');
+      showToast('Enter merchant name and at least one item.');
       return;
     }
     setCreating(true);
@@ -330,7 +369,7 @@ export function TraderInvoicesApp() {
 
   const handleSendEmail = async (inv, mode) => {
     if (!inv.buyer_email) {
-      showToast('Add buyer email first to send email.');
+      showToast('Add merchant email first to send email.');
       return;
     }
     setBusyId(inv.id);
@@ -365,21 +404,6 @@ export function TraderInvoicesApp() {
     setTab('new');
   };
 
-  const handleSaveVendor = async (e) => {
-    e.preventDefault();
-    if (!vendorForm.vendor_name.trim()) return;
-    const { data, error } = await supabase
-      .from('trader_vendors')
-      .insert([{ ...vendorForm, vendor_name: vendorForm.vendor_name.trim(), trader_id: session.user.id }])
-      .select('*')
-      .single();
-    if (!error && data) {
-      setVendors((prev) => [...prev, data]);
-      setVendorForm({ vendor_name: '', poc_name: '', vendor_phone: '', address: '' });
-      showToast('Vendor added.');
-    }
-  };
-
   const handleSaveCustomer = async (e) => {
     e.preventDefault();
     if (!customerForm.name.trim()) return;
@@ -391,7 +415,7 @@ export function TraderInvoicesApp() {
     if (!error && data) {
       setCustomers((prev) => [...prev, data]);
       setCustomerForm({ name: '', phone: '', email: '', address: '' });
-      showToast('Buyer saved.');
+      showToast('Merchant saved.');
     }
   };
 
@@ -516,7 +540,7 @@ export function TraderInvoicesApp() {
           {[
             { id: 'invoices', label: 'Invoices & Receipts', icon: FileText },
             { id: 'new', label: '+ New Invoice / Receipt', icon: Plus },
-            { id: 'settings', label: 'Buyers, Vendors & Settings', icon: Users },
+            { id: 'settings', label: 'Merchants & Settings', icon: Users },
           ].map((t) => {
             const Icon = t.icon;
             const active = tab === t.id;
@@ -582,7 +606,7 @@ export function TraderInvoicesApp() {
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search buyer or #..."
+                  placeholder="Search merchant or #..."
                   className="pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs"
                 />
               </div>
@@ -720,7 +744,7 @@ export function TraderInvoicesApp() {
                       onClick={() => handleSendEmail(createdDoc, 'invoice')}
                       className="px-4 py-2.5 rounded-xl bg-slate-900 text-white font-black text-xs flex items-center gap-1.5 cursor-pointer"
                     >
-                      <Mail size={14} /> Email to Buyer
+                      <Mail size={14} /> Email to Merchant
                     </button>
                   )}
                 </div>
@@ -752,25 +776,25 @@ export function TraderInvoicesApp() {
                   <span className="text-slate-500 font-semibold">{quota.limitLabel}</span>
                 </div>
 
-                {customers.length > 0 && (
+                {allMerchants.length > 0 && (
                   <div>
-                    <label className="font-bold text-slate-600 block mb-1">Pick Saved Buyer (Optional)</label>
+                    <label className="font-bold text-slate-600 block mb-1">Pick Saved Merchant (Optional)</label>
                     <select
                       value={selectedCustomerId}
                       onChange={(e) => {
-                        const c = customers.find((x) => x.id === e.target.value);
+                        const m = allMerchants.find((x) => x.id === e.target.value);
                         setSelectedCustomerId(e.target.value);
-                        if (c) {
-                          setBuyerName(c.name || '');
-                          setBuyerPhone(c.phone || '');
-                          setBuyerEmail(c.email || '');
+                        if (m) {
+                          setBuyerName(m.name || '');
+                          setBuyerPhone(m.phone || '');
+                          setBuyerEmail(m.email || '');
                         }
                       }}
                       className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold"
                     >
-                      <option value="">-- Enter New Buyer --</option>
-                      {customers.map((c) => (
-                        <option key={c.id} value={c.id}>{c.name} {c.phone ? `(${c.phone})` : ''}</option>
+                      <option value="">-- Enter New Merchant --</option>
+                      {allMerchants.map((m) => (
+                        <option key={m.id} value={m.id}>{m.name} {m.phone ? `(${m.phone})` : ''}</option>
                       ))}
                     </select>
                   </div>
@@ -778,7 +802,7 @@ export function TraderInvoicesApp() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="font-bold text-slate-700 block mb-1">Buyer / Restaurant Name *</label>
+                    <label className="font-bold text-slate-700 block mb-1">Merchant / Business Name *</label>
                     <input
                       type="text"
                       required
@@ -789,7 +813,7 @@ export function TraderInvoicesApp() {
                     />
                   </div>
                   <div>
-                    <label className="font-bold text-slate-600 block mb-1">Buyer Phone (WhatsApp)</label>
+                    <label className="font-bold text-slate-600 block mb-1">Merchant Phone (WhatsApp)</label>
                     <input
                       type="text"
                       value={buyerPhone}
@@ -799,7 +823,7 @@ export function TraderInvoicesApp() {
                     />
                   </div>
                   <div>
-                    <label className="font-bold text-slate-600 block mb-1">Buyer Email (For Auto Follow-up)</label>
+                    <label className="font-bold text-slate-600 block mb-1">Merchant Email (For Auto Follow-up)</label>
                     <input
                       type="email"
                       value={buyerEmail}
@@ -1014,68 +1038,19 @@ export function TraderInvoicesApp() {
           </div>
         )}
 
-        {/* TAB 3: BUYERS, VENDORS & SETTINGS */}
+        {/* TAB 3: MERCHANTS & SETTINGS */}
         {tab === 'settings' && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 text-xs">
-            {/* Vendors */}
+            {/* Saved Merchants */}
             <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
               <h3 className="text-sm font-black flex items-center gap-2">
-                <Building2 size={16} className="text-amber-500" /> Add Vendor
-              </h3>
-              <form onSubmit={handleSaveVendor} className="grid grid-cols-2 gap-2">
-                <input
-                  type="text"
-                  required
-                  placeholder="Vendor Name *"
-                  value={vendorForm.vendor_name}
-                  onChange={(e) => setVendorForm((p) => ({ ...p, vendor_name: e.target.value }))}
-                  className="col-span-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
-                />
-                <input
-                  type="text"
-                  placeholder="POC (Contact Person)"
-                  value={vendorForm.poc_name}
-                  onChange={(e) => setVendorForm((p) => ({ ...p, poc_name: e.target.value }))}
-                  className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
-                />
-                <input
-                  type="text"
-                  placeholder="Vendor Phone No"
-                  value={vendorForm.vendor_phone}
-                  onChange={(e) => setVendorForm((p) => ({ ...p, vendor_phone: e.target.value }))}
-                  className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
-                />
-                <input
-                  type="text"
-                  placeholder="Address"
-                  value={vendorForm.address}
-                  onChange={(e) => setVendorForm((p) => ({ ...p, address: e.target.value }))}
-                  className="col-span-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
-                />
-                <button type="submit" className="col-span-2 py-2.5 rounded-xl bg-amber-400 text-slate-950 font-black cursor-pointer">
-                  + Add Vendor
-                </button>
-              </form>
-              <div className="space-y-2 max-h-48 overflow-y-auto">
-                {vendors.map((v) => (
-                  <div key={v.id} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                    <p className="font-black text-slate-900">{v.vendor_name}</p>
-                    <p className="text-slate-500">{[v.poc_name, v.vendor_phone, v.address].filter(Boolean).join(' · ')}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Saved Buyers */}
-            <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
-              <h3 className="text-sm font-black flex items-center gap-2">
-                <Users size={16} className="text-amber-500" /> Saved Buyers (Restaurants)
+                <Users size={16} className="text-amber-500" /> Saved Merchants ({allMerchants.length})
               </h3>
               <form onSubmit={handleSaveCustomer} className="grid grid-cols-2 gap-2">
                 <input
                   type="text"
                   required
-                  placeholder="Buyer Name *"
+                  placeholder="Merchant / Business Name *"
                   value={customerForm.name}
                   onChange={(e) => setCustomerForm((p) => ({ ...p, name: e.target.value }))}
                   className="col-span-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
@@ -1094,17 +1069,27 @@ export function TraderInvoicesApp() {
                   onChange={(e) => setCustomerForm((p) => ({ ...p, email: e.target.value }))}
                   className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
                 />
-                <button type="submit" className="col-span-2 py-2.5 rounded-xl bg-slate-900 text-white font-black cursor-pointer">
-                  + Save Buyer
+                <input
+                  type="text"
+                  placeholder="Location / Address (optional)"
+                  value={customerForm.address}
+                  onChange={(e) => setCustomerForm((p) => ({ ...p, address: e.target.value }))}
+                  className="col-span-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
+                />
+                <button type="submit" className="col-span-2 py-2.5 rounded-xl bg-amber-400 text-slate-950 font-black cursor-pointer">
+                  + Add Merchant
                 </button>
               </form>
-              <div className="space-y-2 max-h-48 overflow-y-auto">
-                {customers.map((c) => (
-                  <div key={c.id} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                    <p className="font-black text-slate-900">{c.name}</p>
-                    <p className="text-slate-500">{[c.phone, c.email].filter(Boolean).join(' · ')}</p>
+              <div className="space-y-2 max-h-64 overflow-y-auto">
+                {allMerchants.map((m) => (
+                  <div key={m.id} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                    <p className="font-black text-slate-900">{m.name}</p>
+                    <p className="text-slate-500">{[m.poc_name, m.phone, m.email, m.address].filter(Boolean).join(' · ') || 'No contact details'}</p>
                   </div>
                 ))}
+                {allMerchants.length === 0 && (
+                  <p className="text-center text-slate-400 py-4">No merchants added yet. Add as many merchants as you supply above.</p>
+                )}
               </div>
             </div>
 
