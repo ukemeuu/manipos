@@ -5,6 +5,61 @@ function normToken(val) {
 }
 
 /**
+ * Compute the display price & savings for a single menu item under an active
+ * auto-apply microsite discount (full menu or selected items, decimal % or fixed KES).
+ */
+export function computeItemDiscountedPrice(item, promo) {
+  const basePrice = Number(item?.price ?? item?.unitPrice ?? 0);
+  if (!promo || promo.is_active === false || basePrice <= 0) {
+    return { price: basePrice, originalPrice: basePrice, hasDiscount: false, badge: '' };
+  }
+  const now = Date.now();
+  if (promo.starts_at && new Date(promo.starts_at).getTime() > now) {
+    return { price: basePrice, originalPrice: basePrice, hasDiscount: false, badge: '' };
+  }
+  if ((promo.has_expiry || promo.expires_at) && promo.expires_at && new Date(promo.expires_at).getTime() < now) {
+    return { price: basePrice, originalPrice: basePrice, hasDiscount: false, badge: '' };
+  }
+
+  const rule = promo.promo_rule_type || (promo.type === 'fixed' ? 'cart_fixed' : 'cart_percent');
+  const rawValue = Number(promo.value ?? promo.discount_percent ?? promo.discount_amount ?? promo.discount_value ?? 0);
+  if (rawValue <= 0) {
+    return { price: basePrice, originalPrice: basePrice, hasDiscount: false, badge: '' };
+  }
+
+  const isProductRule = rule === 'product_percent' || rule === 'product_fixed';
+  if (isProductRule) {
+    const selectedIds = new Set((Array.isArray(promo.menu_item_ids) ? promo.menu_item_ids : []).map(String));
+    const itemId = String(item?.menu_item_id ?? item?.menuItemId ?? item?.id ?? '');
+    if (!itemId || !selectedIds.has(itemId)) {
+      return { price: basePrice, originalPrice: basePrice, hasDiscount: false, badge: '' };
+    }
+  } else if (rule !== 'cart_percent' && rule !== 'grand_total_percent') {
+    // cart_fixed / delivery_percent apply at cart/delivery level rather than per-item sticker price
+    return { price: basePrice, originalPrice: basePrice, hasDiscount: false, badge: '' };
+  }
+
+  if (rule === 'product_fixed') {
+    const discounted = Math.max(0, Math.round(basePrice - rawValue));
+    return {
+      price: discounted,
+      originalPrice: basePrice,
+      hasDiscount: discounted < basePrice,
+      badge: `Save KES ${Math.round(rawValue).toLocaleString()}`,
+    };
+  }
+
+  const pct = Math.max(0, Math.min(100, rawValue));
+  const discounted = Math.max(0, Math.round(basePrice * (1 - pct / 100)));
+  return {
+    price: discounted,
+    originalPrice: basePrice,
+    hasDiscount: discounted < basePrice,
+    badge: `${pct}% OFF`,
+  };
+}
+
+/**
  * Compute discount & delivery savings from an Orda 5-rule promotion record.
  * Supports:
  * - cart_percent (`Percentage Discount On Cart (Subtotal)`)
@@ -90,11 +145,11 @@ export function evaluatePromotionDiscount({
     // Discount only the selected products (per-product discount).
     const selectedIds = new Set((Array.isArray(promo.menu_item_ids) ? promo.menu_item_ids : []).map(String));
     const matching = (Array.isArray(items) ? items : []).filter((it) => {
-      const id = String(it?.id ?? it?.menu_item_id ?? '');
+      const id = String(it?.menu_item_id ?? it?.menuItemId ?? it?.id ?? '');
       return id && selectedIds.has(id);
     });
     const matchingSubtotal = matching.reduce(
-      (sum, it) => sum + Number(it?.price ?? it?.unitPrice ?? 0) * Number(it?.quantity || 1),
+      (sum, it) => sum + Number(it?.totalPrice ?? it?.price ?? it?.unitPrice ?? 0) * Number(it?.quantity || 1),
       0
     );
     let perLineRate = 0;
@@ -111,16 +166,16 @@ export function evaluatePromotionDiscount({
       // Distribute a fixed amount proportionally across the matching lines.
       let remaining = discountAmount;
       lineDiscounts = matching.map((it, idx) => {
-        const line = Number(it?.price ?? it?.unitPrice ?? 0) * Number(it?.quantity || 1);
+        const line = Number(it?.totalPrice ?? it?.price ?? it?.unitPrice ?? 0) * Number(it?.quantity || 1);
         const isLast = idx === matching.length - 1;
         const amount = isLast ? remaining : Math.min(remaining, Math.round((line / matchingSubtotal) * discountAmount));
         remaining = Math.max(0, remaining - amount);
-        return { id: String(it?.id ?? it?.menu_item_id ?? ''), amount };
+        return { id: String(it?.menu_item_id ?? it?.menuItemId ?? it?.id ?? ''), amount };
       });
     } else {
       lineDiscounts = matching.map((it) => {
-        const line = Number(it?.price ?? it?.unitPrice ?? 0) * Number(it?.quantity || 1);
-        return { id: String(it?.id ?? it?.menu_item_id ?? ''), amount: Math.round(line * perLineRate) };
+        const line = Number(it?.totalPrice ?? it?.price ?? it?.unitPrice ?? 0) * Number(it?.quantity || 1);
+        return { id: String(it?.menu_item_id ?? it?.menuItemId ?? it?.id ?? ''), amount: Math.round(line * perLineRate) };
       });
     }
   } else if (rule === 'cart_fixed') {

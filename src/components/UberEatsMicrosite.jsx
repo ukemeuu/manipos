@@ -14,6 +14,7 @@ import {
     fetchDeliveryZones,
     matchDeliveryZoneOrBracket,
     evaluatePromotionDiscount,
+    computeItemDiscountedPrice,
     awardLoyaltyPointsForOrder,
 } from '../lib/promoEngine';
 import { computeEffectiveMinSelected } from '../lib/webPosCatalog';
@@ -1187,6 +1188,7 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack }
     const [activeCharges, setActiveCharges] = useState([]);
     const [deliveryZones, setDeliveryZones] = useState([]);
     const [matchedPolygonZone, setMatchedPolygonZone] = useState(null);
+    const [autoMicrositePromo, setAutoMicrositePromo] = useState(null);
     useEffect(() => {
         let cancelled = false;
         if (!tenant?.id) return;
@@ -1196,6 +1198,26 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack }
         fetchDeliveryZones(tenant.id).then((z) => {
             if (!cancelled) setDeliveryZones(Array.isArray(z) ? z : []);
         });
+        supabase
+            .from('pos_discounts')
+            .select('*')
+            .eq('restaurant_id', tenant.id)
+            .eq('is_active', true)
+            .eq('use_custom_code', false)
+            .order('created_at', { ascending: false })
+            .limit(5)
+            .then(({ data, error }) => {
+                if (cancelled || error || !Array.isArray(data) || data.length === 0) return;
+                const active = data[0];
+                setAutoMicrositePromo(active);
+                setAppliedDiscount((prev) => prev || ({
+                    ...active,
+                    type: active.type || 'percentage',
+                    value: Number(active.value ?? active.discount_percent ?? active.discount_amount ?? 0),
+                    min_order_amount: Number(active.min_order_amount) || 0,
+                }));
+            })
+            .catch(() => {});
         return () => { cancelled = true; };
     }, [tenant?.id]);
 
@@ -2412,14 +2434,28 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack }
                                             </div>
 
                                             <div className="mt-3 flex items-center gap-2 flex-wrap">
-                                                <span className="font-extrabold text-sm sm:text-base text-black">
-                                                    KES {item.price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                                </span>
-                                                {item.originalPrice > item.price && (
-                                                    <span className="text-xs line-through text-[#8c8c8c]">
-                                                        KES {item.originalPrice.toLocaleString()}
-                                                    </span>
-                                                )}
+                                                {(() => {
+                                                    const itemDisc = computeItemDiscountedPrice(item, autoMicrositePromo);
+                                                    const displayPrice = itemDisc.hasDiscount ? itemDisc.price : item.price;
+                                                    const displayOriginal = itemDisc.hasDiscount ? itemDisc.originalPrice : item.originalPrice;
+                                                    return (
+                                                        <>
+                                                            <span className="font-extrabold text-sm sm:text-base text-black">
+                                                                KES {displayPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                                            </span>
+                                                            {displayOriginal > displayPrice && (
+                                                                <span className="text-xs line-through text-[#8c8c8c]">
+                                                                    KES {displayOriginal.toLocaleString()}
+                                                                </span>
+                                                            )}
+                                                            {itemDisc.hasDiscount && itemDisc.badge && (
+                                                                <span className="text-[10px] font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                                                                    {itemDisc.badge}
+                                                                </span>
+                                                            )}
+                                                        </>
+                                                    );
+                                                })()}
                                                 {item.rating && (
                                                     <span className="text-[11px] font-medium text-[#047857] bg-[#ecfdf5] px-2 py-0.5 rounded-full flex items-center gap-1">
                                                         👍 {item.rating}
@@ -2991,7 +3027,13 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack }
                                             {appliedDiscount && (
                                                 <div className="text-[11px] font-bold text-[#047857] flex items-center gap-1">
                                                     <Check size={13} />
-                                                    <span>Applied! {appliedDiscount.value}% off with {appliedDiscount.code}</span>
+                                                    <span>
+                                                        Applied!{' '}
+                                                        {(appliedDiscount.promo_rule_type === 'cart_fixed' || appliedDiscount.promo_rule_type === 'product_fixed' || appliedDiscount.type === 'fixed')
+                                                            ? `KES ${Number(appliedDiscount.value || 0).toLocaleString()} off`
+                                                            : `${appliedDiscount.value}% off`}
+                                                        {appliedDiscount.name ? ` (${appliedDiscount.name})` : appliedDiscount.code ? ` with ${appliedDiscount.code}` : ''}
+                                                    </span>
                                                 </div>
                                             )}
                                             {promoError && (

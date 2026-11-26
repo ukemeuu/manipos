@@ -73,4 +73,35 @@ describe('evaluatePromotionDiscount', () => {
     expect(res.deliveryDiscount).toBe(100);
     expect(res.discountAmount).toBe(0);
   });
+
+  it('supports decimal percentages on full menu and single menu items, plus fixed amount per item', () => {
+    const fullMenuDecimal = evaluatePromotionDiscount({
+      promo: { is_active: true, promo_rule_type: 'cart_percent', value: 12.5 },
+      subtotal: 1000,
+    });
+    expect(fullMenuDecimal.valid).toBe(true);
+    expect(fullMenuDecimal.discountAmount).toBe(125);
+
+    const singleItemDecimal = evaluatePromotionDiscount({
+      promo: { is_active: true, promo_rule_type: 'product_percent', value: 7.5, menu_item_ids: ['item-1'] },
+      subtotal: 2000,
+      items: [
+        { id: 'item-1', totalPrice: 1000, quantity: 1 },
+        { id: 'item-2', totalPrice: 1000, quantity: 1 },
+      ],
+    });
+    expect(singleItemDecimal.valid).toBe(true);
+    expect(singleItemDecimal.discountAmount).toBe(75);
+
+    const singleItemFixed = evaluatePromotionDiscount({
+      promo: { is_active: true, promo_rule_type: 'product_fixed', value: 150, menu_item_ids: ['item-1'] },
+      subtotal: 2000,
+      items: [
+        { id: 'item-1', totalPrice: 1000, quantity: 1 },
+        { id: 'item-2', totalPrice: 1000, quantity: 1 },
+      ],
+    });
+    expect(singleItemFixed.valid).toBe(true);
+    expect(singleItemFixed.discountAmount).toBe(150);
+  });
 });

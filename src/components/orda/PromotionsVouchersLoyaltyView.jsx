@@ -6,12 +6,12 @@ import { supabase } from '../../lib/supabase';
 import { SlideOverDrawer } from './SlideOverDrawer';
 
 const PROMO_RULES = [
-  { id: 'cart_percent', label: 'Percentage Discount On Cart (Subtotal)' },
-  { id: 'cart_fixed', label: 'Fixed Discount On Cart' },
+  { id: 'cart_percent', label: 'Full Menu / Cart — Percentage Discount (%)' },
+  { id: 'cart_fixed', label: 'Full Menu / Cart — Fixed Amount Discount (KES)' },
+  { id: 'product_percent', label: 'Single / Selected Menu Items — Percentage Discount (%)' },
+  { id: 'product_fixed', label: 'Single / Selected Menu Items — Fixed Amount Discount (KES)' },
   { id: 'delivery_percent', label: 'Percentage Discount On Delivery' },
   { id: 'grand_total_percent', label: 'Percentage Discount On Cart Total (Grand Total)' },
-  { id: 'product_percent', label: 'Percentage Discount On Specific Products' },
-  { id: 'product_fixed', label: 'Fixed Discount On Specific Products' },
   { id: 'loyalty', label: 'Loyalty Program' },
 ];
 
@@ -207,7 +207,7 @@ export function PromotionsVouchersLoyaltyView({
     try {
       const rule = promoForm.promo_rule_type;
       const numericVal = Number(promoForm.value || 0);
-      const isFixed = rule === 'cart_fixed';
+      const isFixed = rule === 'cart_fixed' || rule === 'product_fixed';
       const generatedCode = promoForm.use_custom_code
         ? (promoForm.code.trim().toUpperCase() || randomCode('PROMO'))
         : randomCode('AUTO');
@@ -704,12 +704,14 @@ export function PromotionsVouchersLoyaltyView({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block font-bold text-slate-600 mb-1">
-                {promoForm.promo_rule_type === 'cart_fixed' ? 'Discount Amount (KES) *' : 'Discount Percentage (%) *'}
+                {(promoForm.promo_rule_type === 'cart_fixed' || promoForm.promo_rule_type === 'product_fixed')
+                  ? 'Discount Amount (KES) *'
+                  : 'Discount Percentage (% — decimals allowed, e.g. 12.5) *'}
               </label>
               <input
                 type="number"
                 required
-                min="1"
+                min="0.01"
                 step="any"
                 value={promoForm.value}
                 onChange={(e) => setPromoForm((p) => ({ ...p, value: e.target.value }))}
@@ -846,7 +848,7 @@ export function PromotionsVouchersLoyaltyView({
                 checked={promoForm.use_custom_code}
                 onChange={(e) => setPromoForm((p) => ({ ...p, use_custom_code: e.target.checked }))}
               />
-              Use Custom Coupon Code
+              Require Promo Code (uncheck to auto-apply on Microsite)
             </label>
             {promoForm.use_custom_code && (
               <input

@@ -7,6 +7,7 @@ import { loadTenant } from '../lib/tenantConfig';
 import { GOOGLE_MAPS_API_KEY } from '../lib/googleMaps';
 import { attachLineCosting, insertOrderItems, resolveChannelCommission } from '../lib/productCosting';
 import { makeOrderIdempotencyKey, insertOrderWithIdempotency, ensureOrderItemsPersisted } from '../lib/orderIdempotency';
+import { evaluatePromotionDiscount } from '../lib/promoEngine';
 
 export const BRAND_CONFIGS = {
     'POT OF JOLLOF': {
@@ -557,6 +558,15 @@ export function MenuMicrosite({ onBack, onStaffLogin, onAdminLogin, defaultBrand
             const { data, error } = await query.order("created_at", { ascending: false });
             if (!error && data) {
                 setAvailableDiscounts(data);
+                const autoPromo = data.find((d) => d.use_custom_code === false && d.is_active !== false);
+                if (autoPromo) {
+                    setAppliedDiscount((prev) => prev || ({
+                        ...autoPromo,
+                        type: autoPromo.type || 'percentage',
+                        value: Number(autoPromo.value ?? autoPromo.discount_percent ?? autoPromo.discount_amount ?? 0),
+                        min_order_amount: Number(autoPromo.min_order_amount) || 0,
+                    }));
+                }
             }
         } catch (e) {
             console.warn("Discounts load notice:", e);
@@ -1445,28 +1455,26 @@ export function MenuMicrosite({ onBack, onStaffLogin, onAdminLogin, defaultBrand
     const discountAmount = React.useMemo(() => {
         if (!appliedDiscount) return 0;
 
-        const targetItems = appliedDiscount.code.match(/\[ITEMS:(.*)\]/)?.[1]?.split(",").map(s => s.trim().toLowerCase()) || [];
-        
-        let applicableSpend = cartTotal;
-        if (targetItems.length > 0) {
-            applicableSpend = cart
-                .filter(ci => targetItems.some(target => ci.name?.toLowerCase().includes(target) || target.includes(ci.name?.toLowerCase())))
-                .reduce((sum, ci) => sum + (parseFloat(ci.price || 0) * (ci.quantity || 1)), 0);
-        }
-
-        if (appliedDiscount.type === "percentage") {
-            return Math.round((applicableSpend * appliedDiscount.value) / 100);
-        } else if (appliedDiscount.type === "fixed") {
-            return Math.min(applicableSpend, appliedDiscount.value);
-        } else if (appliedDiscount.type === "bogof") {
+        if (appliedDiscount.type === "bogof") {
             if (cart.length === 0) return 0;
             const cheapest = cart.slice().sort((a, b) => a.price - b.price)[0];
             return cheapest ? cheapest.price : 0;
-        } else if (appliedDiscount.type === "free_delivery") {
+        }
+        if (appliedDiscount.type === "free_delivery") {
             return 0; // Handled directly in deliveryFeeAmount
         }
-        return 0;
-    }, [cartTotal, appliedDiscount, cart]);
+
+        const evalRes = evaluatePromotionDiscount({
+            promo: appliedDiscount,
+            subtotal: cartTotal,
+            deliveryFee: calculatedDeliveryFee,
+            grandTotalBeforePromo: cartTotal + calculatedDeliveryFee,
+            diningOption: diningOption === "Delivery" ? "Delivery" : diningOption === "Dine-in" ? "Dine In" : "Pickup",
+            paymentMethod: "Paid to App",
+            items: cart,
+        });
+        return evalRes.valid ? evalRes.discountAmount : 0;
+    }, [cartTotal, appliedDiscount, cart, diningOption, calculatedDeliveryFee]);
 
     const deliveryFeeAmount = React.useMemo(() => {
         if (diningOption !== "Delivery") return 0;
