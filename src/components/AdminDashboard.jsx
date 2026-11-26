@@ -1686,18 +1686,6 @@ export function AdminDashboard({
             </button>
           )}
 
-          {canChangeOwnPassword && (
-            <button
-              type="button"
-              onClick={() => setShowChangePasswordModal(true)}
-              title="Change Account Password"
-              className="w-12 py-2 rounded-xl flex flex-col items-center justify-center gap-1 text-slate-300 hover:bg-slate-800 hover:text-amber-400 transition cursor-pointer"
-            >
-              <KeyRound size={17} />
-              <span className="text-[9px] font-bold leading-none">Password</span>
-            </button>
-          )}
-
           {onSignOut && (
             <button
               type="button"
@@ -2036,6 +2024,15 @@ export function AdminDashboard({
                   </button>
                 </>
               )}
+              {canChangeOwnPassword && (
+                <button
+                  type="button"
+                  onClick={() => setShowChangePasswordModal(true)}
+                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                >
+                  <KeyRound size={15} /> Change Password
+                </button>
+              )}
               {tenantSlug && (
                 <a
                   href={`/?tenant=${encodeURIComponent(tenantSlug)}`}
@@ -2230,6 +2227,15 @@ export function AdminDashboard({
               >
                 <MapPin size={15} /> Manage Locations
               </button>
+              {canChangeOwnPassword && (
+                <button
+                  type="button"
+                  onClick={() => setShowChangePasswordModal(true)}
+                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                >
+                  <KeyRound size={15} /> Change Password
+                </button>
+              )}
               {tenantSlug && (
                 <a
                   href={`/?tenant=${encodeURIComponent(tenantSlug)}`}
@@ -5319,19 +5325,7 @@ export function AdminDashboard({
                   {settings.store_closed ? 'Reopen Store' : 'Close Store'}
                 </button>
               )}
-              {canChangeOwnPassword && (
-            <button
-              type="button"
-              onClick={() => setShowChangePasswordModal(true)}
-              title="Change Account Password"
-              className="w-12 py-2 rounded-xl flex flex-col items-center justify-center gap-1 text-slate-300 hover:bg-slate-800 hover:text-amber-400 transition cursor-pointer"
-            >
-              <KeyRound size={17} />
-              <span className="text-[9px] font-bold leading-none">Password</span>
-            </button>
-          )}
-
-          {onSignOut && (
+              {onSignOut && (
                 <button
                   type="button"
                   onClick={() => {
