@@ -204,7 +204,7 @@ export function QRCodeGeneratorView({ brand = {} }) {
         setShowPrintModal(true);
         setTimeout(() => {
             window.print();
-        }, 300);
+        }, 450);
     };
 
     const formatTimestamp = (ts) => {
@@ -223,25 +223,32 @@ export function QRCodeGeneratorView({ brand = {} }) {
             {/* Scoped print style overrides */}
             <style dangerouslySetInnerHTML={{__html: `
                 @media print {
+                    @page {
+                        size: A4 portrait;
+                        margin: 10mm;
+                    }
                     body * {
                         visibility: hidden !important;
                     }
                     #print-flyer-preview, #print-flyer-preview * {
                         visibility: visible !important;
+                        -webkit-print-color-adjust: exact !important;
+                        print-color-adjust: exact !important;
                     }
                     #print-flyer-preview {
-                        position: absolute !important;
-                        left: 0 !important;
-                        top: 0 !important;
-                        width: 100vw !important;
-                        height: 100vh !important;
+                        position: fixed !important;
+                        inset: 0 !important;
+                        width: 100% !important;
+                        height: 100% !important;
                         display: flex !important;
                         flex-direction: column !important;
                         align-items: center !important;
-                        justify-content: center !important;
+                        justify-content: space-between !important;
                         background: white !important;
                         margin: 0 !important;
-                        padding: 0 !important;
+                        padding: 32px !important;
+                        box-sizing: border-box !important;
+                        z-index: 99999 !important;
                     }
                 }
             `}} />
@@ -497,9 +504,9 @@ export function QRCodeGeneratorView({ brand = {} }) {
 
             {/* Hidden/Overlay Printable Flyer Template */}
             {showPrintModal && printTarget && (
-                <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 print:hidden">
-                    <div className="bg-white rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl animate-in zoom-in-95 duration-200">
-                        <div className="p-5 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
+                <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 print:bg-transparent print:p-0">
+                    <div className="bg-white rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl animate-in zoom-in-95 duration-200 print:shadow-none print:rounded-none print:max-w-none print:overflow-visible">
+                        <div className="p-5 border-b border-gray-100 flex justify-between items-center bg-gray-50/50 print:hidden">
                             <h3 className="font-bold text-gray-800 text-sm">Print Layout Preview</h3>
                             <button 
                                 onClick={() => { setShowPrintModal(false); setPrintTarget(null); }}
@@ -510,7 +517,7 @@ export function QRCodeGeneratorView({ brand = {} }) {
                         </div>
                         
                         {/* Scrollable mockup container */}
-                        <div className="p-8 max-h-[60vh] overflow-y-auto bg-gray-100 flex justify-center custom-scrollbar shadow-inner">
+                        <div className="p-8 max-h-[60vh] overflow-y-auto bg-gray-100 flex justify-center custom-scrollbar shadow-inner print:p-0 print:max-h-none print:overflow-visible print:bg-white print:shadow-none">
                             {/* Standard A4 Flyer template mockup */}
                             <div 
                                 id="print-flyer-preview" 
@@ -551,7 +558,7 @@ export function QRCodeGeneratorView({ brand = {} }) {
                             </div>
                         </div>
 
-                        <div className="p-5 border-t border-gray-100 flex justify-end gap-2 bg-gray-50/50">
+                        <div className="p-5 border-t border-gray-100 flex justify-end gap-2 bg-gray-50/50 print:hidden">
                             <button
                                 onClick={() => { setShowPrintModal(false); setPrintTarget(null); }}
                                 className="px-4 py-2 border border-gray-200 hover:bg-gray-100 text-gray-650 rounded-xl text-xs font-bold transition-colors"
