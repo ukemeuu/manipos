@@ -280,9 +280,10 @@ export function TraderInvoicesApp() {
           : preferredPayMethod === 'Send Money'
           ? (sendMoneyNumInput.trim() ? `${sendMoneyProvInput}: ${sendMoneyNumInput.trim()}` : null)
           : null;
+      const resolvedCustomerId = selectedCustomerId?.startsWith('c:') ? selectedCustomerId.slice(2) : null;
       const payload = {
         trader_id: session.user.id,
-        customer_id: selectedCustomerId || null,
+        customer_id: resolvedCustomerId,
         invoice_number: invNumber,
         doc_type: docType,
         buyer_name: buyerName.trim(),
