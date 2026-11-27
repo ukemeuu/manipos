@@ -1371,6 +1371,7 @@ export function AdminDashboard({
       // Additive Wave 1 Storefront SEO / Analytics / Post-Order CTA update (safe if columns not yet migrated)
       const currentRestId = getActiveRestaurantId();
       if (currentRestId) {
+        loadReceiptBrandForTenant(currentRestId, profileName || restaurantName).catch(() => { });
         const wave1Patch = {
           seo_title: settings.seo_title || null,
           seo_description: settings.seo_description || null,

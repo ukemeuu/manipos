@@ -128,13 +128,17 @@ export async function autoPrintGuestReceipts(receipts = [], prefs = null) {
 export async function loadReceiptBrandForTenant(restaurantId, fallbackName = 'ManiPOS') {
   if (!restaurantId) return getReceiptBrand();
   try {
-    const [{ data: rest }, { data: setting }] = await Promise.all([
+    const [{ data: rest }, { data: setting }, { data: waChannel }] = await Promise.all([
       supabase.from('restaurants').select('id, name, slug, tagline, logo_url').eq('id', restaurantId).maybeSingle(),
       supabase.from('restaurant_settings').select('*').eq('restaurant_id', restaurantId).limit(1).maybeSingle(),
+      supabase.from('pos_channels').select('paybill_number, account_number').eq('restaurant_id', restaurantId).eq('name', 'whatsapp').limit(1).maybeSingle(),
     ]);
+    const resolvedName = rest?.name || fallbackName;
+    const isPoj = String(rest?.slug || '').toLowerCase() === 'potofjollof'
+      || String(resolvedName || '').toLowerCase().includes('pot of jollof');
     const merged = {
       id: restaurantId,
-      name: rest?.name || fallbackName,
+      name: resolvedName,
       slug: rest?.slug || '',
       tagline: rest?.tagline || '',
       logo: setting?.logo_url || rest?.logo_url || '',
@@ -143,8 +147,8 @@ export async function loadReceiptBrandForTenant(restaurantId, fallbackName = 'Ma
       kraPin: setting?.kra_pin || '',
       website: setting?.website || '',
       tillNumber: setting?.till_number || '',
-      paybill: setting?.mpesa_paybill || '',
-      account: setting?.mpesa_account || '',
+      paybill: setting?.mpesa_paybill || waChannel?.paybill_number || (isPoj ? '542542' : ''),
+      account: setting?.mpesa_account || waChannel?.account_number || (isPoj ? '992422' : ''),
     };
     setReceiptBrand(merged);
     return merged;
@@ -274,8 +278,10 @@ function receiptBrandHeader(brandOverride = null) {
 
 function receiptPaybillBlock(brandOverride = null) {
   const brand = brandOverride || receiptBrand || {};
-  const paybill = String(brand.paybill || '').trim();
-  const account = String(brand.account || '').trim();
+  const isPoj = String(brand.slug || '').toLowerCase() === 'potofjollof'
+    || String(brand.name || '').toLowerCase().includes('pot of jollof');
+  const paybill = String(brand.paybill || (isPoj ? '542542' : '')).trim();
+  const account = String(brand.account || (isPoj ? '992422' : '')).trim();
   const till = String(brand.tillNumber || '').trim();
   if (!paybill && !account && !till) return '';
 
