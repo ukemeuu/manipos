@@ -36,9 +36,11 @@
           (Boolean(params.get('tenant')) && page !== 'pos' && page !== 'login' && page !== 'retail-terminal');
         if (isCustomerRoute) {
           var startUrl = (isOrderSubdomain || isTenantSubdomain) ? '/' : '/?page=restaurants';
+          var appTitle = isTenantSubdomain ? 'Order Online' : 'ManiEats';
+          var appFullName = isTenantSubdomain ? 'Order Online Direct' : 'ManiEats — Order Food Direct';
           var manifest = {
-            name: 'ManiEats — Order Food Direct',
-            short_name: 'ManiEats',
+            name: appFullName,
+            short_name: appTitle,
             description: 'Browse local kitchens and order food direct with M-Pesa.',
             start_url: startUrl,
             scope: '/',
@@ -59,8 +61,8 @@
           var appleIcon = document.querySelector('link[rel="apple-touch-icon"]');
           if (appleIcon) appleIcon.setAttribute('href', '/manieats-icon-512.png');
           var appleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
-          if (appleTitle) appleTitle.setAttribute('content', 'ManiEats');
-          document.title = 'ManiEats · Order Food Direct';
+          if (appleTitle) appleTitle.setAttribute('content', appTitle);
+          document.title = isTenantSubdomain ? 'Order Online · ManiEats' : 'ManiEats · Order Food Direct';
         }
       } catch (e) {}
     })();

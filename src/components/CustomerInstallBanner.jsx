@@ -41,6 +41,14 @@ export function useCustomerPwaInstall() {
   }, []);
 
   const triggerInstall = async () => {
+    if (typeof window !== 'undefined') {
+      const host = window.location.hostname || '';
+      const isLocal = host === 'localhost' || host === '127.0.0.1' || /^(127|10|192\.168)\./.test(host);
+      if (!isLocal && host !== 'order.manipos.com') {
+        window.location.href = 'https://order.manipos.com/?install=1';
+        return;
+      }
+    }
     if (deferredPrompt) {
       deferredPrompt.prompt();
       try {
@@ -133,7 +141,20 @@ export function CustomerInstallButton({
   label = 'Get App',
   appName = 'ManiEats',
 }) {
-  const { isInstalled, isIos, showIosGuide, setShowIosGuide, triggerInstall } = useCustomerPwaInstall();
+  const { isInstalled, canInstallDirectly, isIos, showIosGuide, setShowIosGuide, triggerInstall } = useCustomerPwaInstall();
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || isInstalled) return;
+    const params = new URLSearchParams(window.location.search || '');
+    if (params.get('install') === '1') {
+      if (canInstallDirectly) {
+        triggerInstall();
+      } else {
+        setShowIosGuide(true);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canInstallDirectly, isInstalled]);
 
   if (isInstalled) return null;
 
