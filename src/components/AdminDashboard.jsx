@@ -3055,32 +3055,34 @@ export function AdminDashboard({
                         <p className="text-slate-400 text-sm mt-1">Configure staff authorization credentials and role permissions.</p>
                       </div>
                       <div className="flex flex-wrap gap-2">
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            try {
-                              const { data, error } = await supabase.functions.invoke('poj-orders-sync', {
-                                body: {
-                                  action: 'sync_staff_and_hr',
-                                  restaurant_id: activeRestaurantId,
-                                  tenant_slug: tenantSlug || 'potofjollof',
-                                },
-                              });
-                              if (error || !data?.ok) throw new Error(data?.error || error?.message || 'Sync failed');
-                              if (Array.isArray(data.staff)) setStaffList(data.staff);
-                              const warnNote = Array.isArray(data.warnings) && data.warnings.length > 0
-                                ? `\nWarnings: ${data.warnings.slice(0, 3).join('; ')}`
-                                : '';
-                              alert(`Synced ${data.staffImported || 0} staff accounts and ${data.requestsImported || 0} HR requests from POJ.${warnNote}`);
-                              fetchDashboardData();
-                            } catch (err) {
-                              alert('POJ staff sync note: ' + (err.message || err));
-                            }
-                          }}
-                          className="flex items-center gap-1.5 bg-slate-800 border border-slate-700 text-slate-200 font-bold px-3.5 py-2.5 rounded-xl text-xs hover:bg-slate-700 transition-all cursor-pointer"
-                        >
-                          Sync POJ Staff &amp; HR
-                        </button>
+                        {tenantSlug === 'potofjollof' && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                const { data, error } = await supabase.functions.invoke('poj-orders-sync', {
+                                  body: {
+                                    action: 'sync_staff_and_hr',
+                                    restaurant_id: activeRestaurantId,
+                                    tenant_slug: tenantSlug,
+                                  },
+                                });
+                                if (error || !data?.ok) throw new Error(data?.error || error?.message || 'Sync failed');
+                                if (Array.isArray(data.staff)) setStaffList(data.staff);
+                                const warnNote = Array.isArray(data.warnings) && data.warnings.length > 0
+                                  ? `\nWarnings: ${data.warnings.slice(0, 3).join('; ')}`
+                                  : '';
+                                alert(`Synced ${data.staffImported || 0} staff accounts and ${data.requestsImported || 0} HR requests from POJ.${warnNote}`);
+                                fetchDashboardData();
+                              } catch (err) {
+                                alert('POJ staff sync note: ' + (err.message || err));
+                              }
+                            }}
+                            className="flex items-center gap-1.5 bg-slate-800 border border-slate-700 text-slate-200 font-bold px-3.5 py-2.5 rounded-xl text-xs hover:bg-slate-700 transition-all cursor-pointer"
+                          >
+                            Sync POJ Staff &amp; HR
+                          </button>
+                        )}
                         <button
                           onClick={() => openStaffModal({ name: '', email: '', role: 'cashier', password: '' })}
                           className="flex items-center gap-1 bg-amber-400 text-slate-950 font-bold px-4 py-2.5 rounded-xl text-sm shadow-lg shadow-emerald-500/10 hover:brightness-110 transition-all"

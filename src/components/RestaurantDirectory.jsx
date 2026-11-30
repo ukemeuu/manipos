@@ -6,6 +6,7 @@ import {
 import { supabase } from '../lib/supabase';
 import { TENANT_REGISTRY, getRegistryTenant } from '../data/tenantRegistry';
 import { getMicrositeUrl } from '../lib/tenantConfig';
+import { CustomerInstallButton } from './CustomerInstallBanner';
 
 function tenantCard(row, settings) {
   const registry = getRegistryTenant(row.slug) || {};
@@ -90,15 +91,13 @@ export function RestaurantDirectory({ onBack, onOpenTenant, onListRestaurant }) 
         <div className="max-w-7xl mx-auto px-5 sm:px-6 h-16 flex items-center justify-between gap-3">
           <button onClick={onBack} className="flex items-center gap-3 cursor-pointer">
             <div className="w-8 h-8 bg-amber-400 rounded-lg flex items-center justify-center font-black text-black text-lg">M</div>
-            <span className="text-xl font-black tracking-tight">Mani<span className="text-amber-400">POS</span></span>
+            <span className="text-xl font-black tracking-tight">Mani<span className="text-amber-400">Eats</span></span>
           </button>
           <div className="flex items-center gap-2">
-            <button onClick={onListRestaurant} className="hidden sm:flex bg-white/10 hover:bg-white/20 text-white font-extrabold text-xs px-4 py-2.5 rounded-xl transition-all items-center gap-1.5 border border-white/10 cursor-pointer">
-              <Store size={14} /> List your restaurant
+            <CustomerInstallButton label="Install Food App" appName="ManiEats" />
+            <button onClick={onListRestaurant} className="hidden sm:flex bg-white/10 hover:bg-white/20 text-white font-extrabold text-xs px-4 py-2 rounded-full transition-all items-center gap-1.5 border border-white/10 cursor-pointer">
+              <Store size={14} /> List your kitchen
             </button>
-            <a href="?page=pos" className="bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs px-4 py-2.5 rounded-xl transition-all cursor-pointer">
-              Staff sign in
-            </a>
           </div>
         </div>
       </header>
@@ -146,6 +145,25 @@ export function RestaurantDirectory({ onBack, onOpenTenant, onListRestaurant }) 
               </select>
             </div>
           </div>
+
+          {cuisines.length > 1 && (
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+              {cuisines.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setCuisine(c)}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                    cuisine === c
+                      ? 'bg-amber-400 text-slate-950'
+                      : 'bg-white/[0.06] text-white/70 hover:bg-white/[0.12] border border-white/10'
+                  }`}
+                >
+                  {c === 'all' ? 'All Kitchens' : c}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 

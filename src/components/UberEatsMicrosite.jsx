@@ -19,6 +19,7 @@ import {
 } from '../lib/promoEngine';
 import { computeEffectiveMinSelected } from '../lib/webPosCatalog';
 import { GOOGLE_MAPS_API_KEY } from '../lib/googleMaps';
+import { CustomerInstallButton } from './CustomerInstallBanner';
 import { attachLineCosting, insertOrderItems, resolveChannelCommission } from '../lib/productCosting';
 import { makeOrderIdempotencyKey, insertOrderWithIdempotency, ensureOrderItemsPersisted } from '../lib/orderIdempotency';
 
@@ -706,7 +707,7 @@ const MicrositeOrderSuccessModal = ({ orderSuccess, setOrderSuccess, whatsappSet
     );
 };
 
-export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack }) {
+export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, onBrowseRestaurants }) {
     const tenantSlug = tenant?.slug || 'online';
     const guestKey = `manipos_guest_${tenantSlug}`;
     const cartKey = `manipos_cart_${tenantSlug}`;
@@ -2215,6 +2216,29 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack }
                                 </button>
                             )}
                         </div>
+
+                        {/* All Kitchens (ManiEats Directory) */}
+                        <button
+                            type="button"
+                            onClick={() => {
+                                if (onBrowseRestaurants) {
+                                    onBrowseRestaurants();
+                                } else {
+                                    window.location.href = 'https://manipos.com/?page=restaurants';
+                                }
+                            }}
+                            className="hidden sm:flex items-center gap-1.5 bg-[#f3f3f3] hover:bg-[#e8e8e8] text-black px-3 py-2 rounded-full font-bold text-xs transition-colors shrink-0 cursor-pointer"
+                            title="Browse all kitchens on ManiEats"
+                        >
+                            <span>All Kitchens</span>
+                        </button>
+
+                        {/* Customer Food App Install Button */}
+                        <CustomerInstallButton
+                            label="Get App"
+                            appName="ManiEats"
+                            className="flex items-center gap-1.5 bg-amber-400 hover:bg-amber-300 text-black px-3 py-2 rounded-full font-black text-xs transition-colors shrink-0 cursor-pointer"
+                        />
 
                         {/* Customer Log In / Account Button */}
                         <button

@@ -29,6 +29,7 @@ export function getTenantInfo() {
   let isGuestMicrosite = false;
   let isFeedbackDomain = false;
   let isLinkHubDomain = false;
+  let isOrderDirectoryDomain = false;
   let isMarketingDomain = false;
   let isRetailMarketingDomain = false;
   let isRetailPosDomain = false;
@@ -79,6 +80,8 @@ export function getTenantInfo() {
         isFeedbackDomain = true;
       } else if (parts[0] === 'links') {
         isLinkHubDomain = true;
+      } else if (parts[0] === 'order') {
+        isOrderDirectoryDomain = true;
       } else if (parts[0] !== 'www') {
         tenantSlug = parts[0];
         isGuestMicrosite = true;
@@ -92,6 +95,8 @@ export function getTenantInfo() {
       isFeedbackDomain = true;
     } else if (parts[0] === 'links') {
       isLinkHubDomain = true;
+    } else if (parts[0] === 'order') {
+      isOrderDirectoryDomain = true;
     }
   }
 
@@ -175,6 +180,7 @@ export function getTenantInfo() {
     isGuestMicrosite,
     isFeedbackDomain,
     isLinkHubDomain,
+    isOrderDirectoryDomain,
     isMarketingDomain,
     isRetailMarketingDomain,
     isRetailPosDomain,

@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { recordQrScan } from '../lib/qrScanService';
 import { loadTenant } from '../lib/tenantConfig';
 import { GOOGLE_MAPS_API_KEY } from '../lib/googleMaps';
+import { CustomerInstallButton } from './CustomerInstallBanner';
 import { attachLineCosting, insertOrderItems, resolveChannelCommission } from '../lib/productCosting';
 import { makeOrderIdempotencyKey, insertOrderWithIdempotency, ensureOrderItemsPersisted } from '../lib/orderIdempotency';
 import { evaluatePromotionDiscount } from '../lib/promoEngine';
@@ -457,7 +458,7 @@ const MicrositeOrderSuccessModal = ({ orderSuccess, setOrderSuccess, whatsappSet
     );
 };
 
-export function MenuMicrosite({ onBack, onStaffLogin, onAdminLogin, defaultBrand, tenantSlug = 'potofjollof' }) {
+export function MenuMicrosite({ onBack, onBrowseRestaurants, onStaffLogin, onAdminLogin, defaultBrand, tenantSlug = 'potofjollof' }) {
     const [menu, setMenu] = useState([]);
     const [categories, setCategories] = useState(['All']);
     const [tenantProfile, setTenantProfile] = useState(null);
@@ -1839,21 +1840,43 @@ export function MenuMicrosite({ onBack, onStaffLogin, onAdminLogin, defaultBrand
                 <div className="absolute inset-0 bg-gradient-to-t from-[#0d0e12] via-transparent to-black/30"></div>
 
                 {/* Visual Header Navigation Buttons */}
-                <button
-                    type="button"
-                    onClick={handleExitMenu}
-                    className="absolute left-4 top-4 md:left-6 md:top-6 z-20 flex items-center gap-1.5 px-3 py-1 bg-black/40 hover:bg-black/70 border border-white/20 rounded-xl text-[9px] font-black uppercase tracking-wider text-gray-200 hover:text-white transition-all shadow-md cursor-pointer backdrop-blur-md"
-                >
-                    <ArrowLeft size={11} /> Exit Menu
-                </button>
+                <div className="absolute left-4 top-4 md:left-6 md:top-6 z-20 flex items-center gap-2">
+                    <button
+                        type="button"
+                        onClick={handleExitMenu}
+                        className="flex items-center gap-1.5 px-3 py-1 bg-black/40 hover:bg-black/70 border border-white/20 rounded-xl text-[9px] font-black uppercase tracking-wider text-gray-200 hover:text-white transition-all shadow-md cursor-pointer backdrop-blur-md"
+                    >
+                        <ArrowLeft size={11} /> Exit Menu
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            if (onBrowseRestaurants) {
+                                onBrowseRestaurants();
+                            } else {
+                                window.location.href = 'https://manipos.com/?page=restaurants';
+                            }
+                        }}
+                        className="hidden sm:flex items-center gap-1 px-3 py-1 bg-black/40 hover:bg-black/70 border border-white/20 rounded-xl text-[9px] font-black uppercase tracking-wider text-amber-300 hover:text-white transition-all shadow-md cursor-pointer backdrop-blur-md"
+                    >
+                        All Kitchens
+                    </button>
+                </div>
 
-                <button
-                    type="button"
-                    onClick={() => setAccountOpen(true)}
-                    className="absolute right-4 top-4 md:right-6 md:top-6 z-20 flex items-center gap-1.5 px-3 py-1 bg-black/40 hover:bg-black/70 border border-white/20 rounded-xl text-[9px] font-black uppercase tracking-wider text-gray-200 hover:text-white transition-all shadow-md cursor-pointer backdrop-blur-md"
-                >
-                    👤 {guestUser ? guestUser.first_name : "Log In"}
-                </button>
+                <div className="absolute right-4 top-4 md:right-6 md:top-6 z-20 flex items-center gap-2">
+                    <CustomerInstallButton
+                        label="Get App"
+                        appName="ManiEats"
+                        className="flex items-center gap-1 px-3 py-1 bg-amber-400 hover:bg-amber-300 text-slate-950 rounded-xl text-[9px] font-black uppercase tracking-wider transition-all shadow-md cursor-pointer"
+                    />
+                    <button
+                        type="button"
+                        onClick={() => setAccountOpen(true)}
+                        className="flex items-center gap-1.5 px-3 py-1 bg-black/40 hover:bg-black/70 border border-white/20 rounded-xl text-[9px] font-black uppercase tracking-wider text-gray-200 hover:text-white transition-all shadow-md cursor-pointer backdrop-blur-md"
+                    >
+                        👤 {guestUser ? guestUser.first_name : "Log In"}
+                    </button>
+                </div>
 
                 <div className="relative z-10 max-w-6xl mx-auto w-full flex flex-col items-center justify-center text-center gap-2">
                     {activeBrand !== 'All' && (

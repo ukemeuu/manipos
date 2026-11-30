@@ -65,6 +65,7 @@ const PAGE_ROUTES = {
   microsite: 'microsite',
   restaurants: 'restaurants',
   directory: 'restaurants',
+  order: 'restaurants',
   kds: 'kds',
   kitchen: 'kds',
   floor: 'floor',
@@ -109,6 +110,7 @@ function resolveRoute() {
   if (info.isFeedbackDomain || path === '/feedback' || hash === '#/feedback') return 'feedback';
   if (path === '/links' || hash === '#/links') return 'links';
   if (info.isLinkHubDomain) return 'links';
+  if (info.isOrderDirectoryDomain || path === '/order' || path === '/restaurants' || hash === '#/order' || hash === '#/restaurants') return 'restaurants';
   if (info.isRetailPosDomain || path === '/retail-terminal' || hash === '#/retail-terminal') return 'retail-terminal';
   if (info.isRetailMarketingDomain || mode === 'retail' || path === '/retail' || hash === '#/retail') return 'retail-home';
   if (info.isPosDomain || path === '/terminal' || hash === '#/terminal' || hash === '#/pos') return 'terminal';
@@ -822,12 +824,26 @@ function App() {
     return <RestaurantLinkHub />;
   }
 
-  // ROUTE 0.6: Public restaurant marketplace
+  // ROUTE 0.6: Public restaurant marketplace (ManiEats)
   if (currentRoute === 'restaurants') {
     return (
       <RestaurantDirectory
         onBack={navigateToHome}
-        onOpenTenant={(restaurant) => openMicrosite(restaurant.slug)}
+        onOpenTenant={(restaurant) => {
+          const slug = encodeURIComponent(restaurant.slug);
+          // Stay on the same origin when browsing inside ManiEats (manipos.com / order.manipos.com / installed PWA)
+          if (
+            tenantInfo.hostname === 'manipos.com' ||
+            tenantInfo.hostname === 'www.manipos.com' ||
+            tenantInfo.isOrderDirectoryDomain ||
+            tenantInfo.hostname === 'localhost' ||
+            tenantInfo.hostname === '127.0.0.1'
+          ) {
+            window.location.href = `/?page=menu&tenant=${slug}`;
+          } else {
+            openMicrosite(restaurant.slug);
+          }
+        }}
         onListRestaurant={() => {
           goTo('home', '/');
           setTimeout(() => window.dispatchEvent(new CustomEvent('manipos:open-onboarding')), 150);
@@ -875,15 +891,35 @@ function App() {
         </div>
       );
     }
+    const browseAllKitchens = () => {
+      if (
+        tenantInfo.hostname === 'manipos.com' ||
+        tenantInfo.hostname === 'www.manipos.com' ||
+        tenantInfo.isOrderDirectoryDomain ||
+        tenantInfo.hostname === 'localhost' ||
+        tenantInfo.hostname === '127.0.0.1'
+      ) {
+        goTo('restaurants', '/?page=restaurants');
+      } else {
+        window.location.href = 'https://manipos.com/?page=restaurants';
+      }
+    };
     const queryParams = new URLSearchParams(window.location.search);
     const wantsLegacy = queryParams.get('view') === 'legacy' || queryParams.get('mode') === 'classic';
     if (wantsLegacy && (tenantInfo.tenantSlug === 'potofjollof' || tenant?.slug === 'potofjollof')) {
-      return <MenuMicrosite onBack={navigateToHome} tenantSlug={tenantInfo.tenantSlug || 'potofjollof'} />;
+      return (
+        <MenuMicrosite
+          onBack={navigateToHome}
+          onBrowseRestaurants={browseAllKitchens}
+          tenantSlug={tenantInfo.tenantSlug || 'potofjollof'}
+        />
+      );
     }
     return (
       <UberEatsMicrosite
         tenant={tenant}
-        onBack={navigateToHome} 
+        onBack={navigateToHome}
+        onBrowseRestaurants={browseAllKitchens}
         onStaffLogin={() => navigateToLogin(tenantInfo.tenantSlug)}
         onAdminLogin={() => navigateToLogin(tenantInfo.tenantSlug)}
       />

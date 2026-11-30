@@ -17,6 +17,52 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="ManiPOS" />
   <link rel="manifest" href="/manifest.webmanifest" />
+  <script>
+    (function () {
+      try {
+        var host = window.location.hostname || '';
+        var path = window.location.pathname || '/';
+        var params = new URLSearchParams(window.location.search || '');
+        var page = (params.get('page') || '').toLowerCase();
+        var parts = host.split('.');
+        var isLocal = host === 'localhost' || host === '127.0.0.1' || /^(127|10|192\.168)\./.test(host);
+        var isTenantSubdomain = !isLocal && host.indexOf('manipos.com') !== -1 && parts.length >= 3 &&
+          ['www', 'pos', 'app', 'retail', 'feedback', 'links', 'order'].indexOf(parts[0]) === -1 &&
+          ['pos', 'retail', 'feedback', 'links'].indexOf(parts[1]) === -1;
+        var isOrderSubdomain = !isLocal && host.indexOf('manipos.com') !== -1 && parts[0] === 'order';
+        var isCustomerRoute = isTenantSubdomain || isOrderSubdomain ||
+          page === 'restaurants' || page === 'directory' || page === 'menu' ||
+          path.indexOf('/order') === 0 || path.indexOf('/restaurants') === 0 || path.indexOf('/r/') === 0 ||
+          (Boolean(params.get('tenant')) && page !== 'pos' && page !== 'login' && page !== 'retail-terminal');
+        if (isCustomerRoute) {
+          var startUrl = (isOrderSubdomain || isTenantSubdomain) ? '/' : '/?page=restaurants';
+          var manifest = {
+            name: 'ManiEats — Order Food Direct',
+            short_name: 'ManiEats',
+            description: 'Browse local kitchens and order food direct with M-Pesa.',
+            start_url: startUrl,
+            scope: '/',
+            display: 'standalone',
+            orientation: 'portrait-primary',
+            background_color: '#0d0d0d',
+            theme_color: '#0d0d0d',
+            categories: ['food', 'shopping'],
+            icons: [
+              { src: window.location.origin + '/favicon.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+              { src: window.location.origin + '/favicon.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+            ]
+          };
+          var link = document.querySelector('link[rel="manifest"]');
+          if (link) {
+            link.setAttribute('href', 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifest)));
+          }
+          var appleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+          if (appleTitle) appleTitle.setAttribute('content', 'ManiEats');
+          document.title = 'ManiEats · Order Food Direct';
+        }
+      } catch (e) {}
+    })();
+  </script>
 
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="ManiPOS" />
