@@ -48,14 +48,16 @@
             theme_color: '#0d0d0d',
             categories: ['food', 'shopping'],
             icons: [
-              { src: window.location.origin + '/favicon.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
-              { src: window.location.origin + '/favicon.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+              { src: window.location.origin + '/manieats-icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+              { src: window.location.origin + '/manieats-icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
             ]
           };
           var link = document.querySelector('link[rel="manifest"]');
           if (link) {
             link.setAttribute('href', 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifest)));
           }
+          var appleIcon = document.querySelector('link[rel="apple-touch-icon"]');
+          if (appleIcon) appleIcon.setAttribute('href', '/manieats-icon-512.png');
           var appleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
           if (appleTitle) appleTitle.setAttribute('content', 'ManiEats');
           document.title = 'ManiEats · Order Food Direct';
