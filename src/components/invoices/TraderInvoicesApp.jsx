@@ -10,13 +10,14 @@ import {
   TRADER_PLANS,
   TRADER_PAYMENT_METHODS,
   SEND_MONEY_PROVIDERS,
-  buildTraderWhatsAppShareUrl,
+  buildTraderWhatsAppShareText,
   computeMonthlyQuotaStatus,
   computeTraderInvoiceTotals,
   nextTraderDocumentNumber,
   resolveInvoiceDisplayStatus,
 } from '../../lib/traderInvoices';
 import { generateTraderInvoicePdf } from '../../lib/traderInvoicePdf';
+import { canNativeSharePdfFile, sharePdfViaWhatsApp } from '../../lib/whatsappPdfShare';
 import {
   TraderAuthScreen,
   TraderOnboardingSetup,
@@ -57,6 +58,7 @@ export function TraderInvoicesApp() {
   const [payMethod, setPayMethod] = useState('M-Pesa Till No');
   const [payRef, setPayRef] = useState('');
   const [sendReceiptEmail, setSendReceiptEmail] = useState(true);
+  const [receiptShareTarget, setReceiptShareTarget] = useState(null);
 
   // New Invoice form
   const [docType, setDocType] = useState('invoice');
@@ -365,6 +367,9 @@ export function TraderInvoicesApp() {
       setPayTarget(null);
       setPayRef('');
       showToast(newStatus === 'paid' ? 'Marked as PAID.' : 'Partial payment recorded.');
+      if (newStatus === 'paid') {
+        setReceiptShareTarget(data);
+      }
     } catch (err) {
       showToast(err.message || 'Could not update payment');
     } finally {
@@ -387,6 +392,35 @@ export function TraderInvoicesApp() {
       if (mode === 'reminder') loadTraderWorkspace(session.user.id);
     } catch (err) {
       showToast('Email failed: ' + (err.message || err));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleShareWhatsAppWithPdf = async (inv) => {
+    if (!inv) return;
+    const pendingPopup = !canNativeSharePdfFile() && typeof window !== 'undefined'
+      ? window.open('about:blank', '_blank')
+      : null;
+
+    setBusyId(inv.id);
+    try {
+      const doc = await generateTraderInvoicePdf(inv, profile, { download: false });
+      const docLabel = inv.doc_type === 'receipt' || inv.status === 'paid' ? 'Receipt' : 'Invoice';
+      const fileName = `${String(inv.invoice_number || docLabel.toLowerCase()).replace(/[^a-zA-Z0-9._-]+/g, '-')}.pdf`;
+      const message = buildTraderWhatsAppShareText(inv, profile, window.location.origin);
+      await sharePdfViaWhatsApp({
+        doc,
+        fileName,
+        phone: inv.buyer_phone || '',
+        message,
+        title: `${docLabel} ${inv.invoice_number || ''}`,
+        pendingPopup,
+        onFallbackNotice: (note) => showToast(note),
+      });
+    } catch (err) {
+      if (pendingPopup && !pendingPopup.closed) pendingPopup.close();
+      showToast('Could not prepare PDF for WhatsApp: ' + (err?.message || err));
     } finally {
       setBusyId(null);
     }
@@ -683,14 +717,15 @@ export function TraderInvoicesApp() {
                         >
                           <Download size={13} /> PDF
                         </button>
-                        <a
-                          href={buildTraderWhatsAppShareUrl(inv, profile, window.location.origin)}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold flex items-center gap-1"
+                        <button
+                          type="button"
+                          disabled={busyId === inv.id}
+                          onClick={() => handleShareWhatsAppWithPdf(inv)}
+                          className="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold flex items-center gap-1 cursor-pointer"
+                          title="Send PDF via WhatsApp"
                         >
-                          <MessageCircle size={13} /> WhatsApp
-                        </a>
+                          <MessageCircle size={13} /> WhatsApp + PDF
+                        </button>
                         {st !== 'paid' && (
                           <>
                             <button
@@ -751,14 +786,14 @@ export function TraderInvoicesApp() {
                   >
                     <Download size={14} /> Download PDF
                   </button>
-                  <a
-                    href={buildTraderWhatsAppShareUrl(createdDoc, profile, window.location.origin)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="px-4 py-2.5 rounded-xl bg-emerald-600 text-white font-black text-xs flex items-center gap-1.5"
+                  <button
+                    type="button"
+                    disabled={busyId === createdDoc.id}
+                    onClick={() => handleShareWhatsAppWithPdf(createdDoc)}
+                    className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs flex items-center gap-1.5 cursor-pointer"
                   >
-                    <MessageCircle size={14} /> Send via WhatsApp
-                  </a>
+                    <MessageCircle size={14} /> Send to WhatsApp (with PDF)
+                  </button>
                   {createdDoc.buyer_email && (
                     <button
                       type="button"
@@ -1327,6 +1362,48 @@ export function TraderInvoicesApp() {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* RECEIPT READY SHARE MODAL (AFTER MARKING PAID) */}
+      {receiptShareTarget && (
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-2xl p-6 max-w-md w-full text-center space-y-4 shadow-xl">
+            <CheckCircle2 className="mx-auto text-emerald-600" size={40} />
+            <div className="space-y-1">
+              <h3 className="text-base font-black text-slate-900">
+                Payment Receipt #{receiptShareTarget.invoice_number} Ready!
+              </h3>
+              <p className="text-xs text-slate-600">
+                Buyer: <strong>{receiptShareTarget.buyer_name}</strong> · Paid:{' '}
+                <strong className="font-mono">{currency} {Number(receiptShareTarget.total_amount || 0).toLocaleString()}</strong>
+              </p>
+            </div>
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                disabled={busyId === receiptShareTarget.id}
+                onClick={() => handleShareWhatsAppWithPdf(receiptShareTarget)}
+                className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <MessageCircle size={16} /> Send Receipt to WhatsApp (with PDF)
+              </button>
+              <button
+                type="button"
+                onClick={() => generateTraderInvoicePdf(receiptShareTarget, profile)}
+                className="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Download size={14} /> Download Receipt PDF
+              </button>
+              <button
+                type="button"
+                onClick={() => setReceiptShareTarget(null)}
+                className="text-xs font-bold text-slate-500 hover:text-slate-700 pt-1 cursor-pointer"
+              >
+                Done
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

@@ -138,12 +138,12 @@ export function nextTraderDocumentNumber(existingInvoices = [], docType = 'invoi
   return `${prefix}-${String(maxNum + 1).padStart(4, '0')}`;
 }
 
-export function buildTraderWhatsAppShareUrl(invoice, profile, origin = 'https://manipos.com') {
+export function buildTraderWhatsAppShareText(invoice, profile, origin = 'https://manipos.com') {
   const currency = profile?.currency || 'KES';
   const total = Number(invoice?.total_amount || 0);
   const paid = Number(invoice?.amount_paid || 0);
   const balance = Math.max(0, total - paid);
-  const docLabel = invoice?.doc_type === 'receipt' ? 'Receipt' : 'Invoice';
+  const docLabel = invoice?.doc_type === 'receipt' || invoice?.status === 'paid' ? 'Receipt' : 'Invoice';
   const publicUrl = `${origin.replace(/\/$/, '')}/#/inv/${invoice?.public_token || ''}`;
 
   const lines = [
@@ -162,8 +162,11 @@ export function buildTraderWhatsAppShareUrl(invoice, profile, origin = 'https://
     lines.push(`Send Money (${profile.send_money_provider || 'M-Pesa'}): ${profile.send_money_number}`);
   }
   lines.push(`View / Download PDF: ${publicUrl}`);
+  return lines.join('\n');
+}
 
+export function buildTraderWhatsAppShareUrl(invoice, profile, origin = 'https://manipos.com') {
   const phoneDigits = String(invoice?.buyer_phone || '').replace(/[^0-9]/g, '');
-  const text = encodeURIComponent(lines.join('\n'));
+  const text = encodeURIComponent(buildTraderWhatsAppShareText(invoice, profile, origin));
   return phoneDigits ? `https://wa.me/${phoneDigits}?text=${text}` : `https://wa.me/?text=${text}`;
 }
