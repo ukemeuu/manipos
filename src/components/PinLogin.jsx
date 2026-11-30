@@ -5,6 +5,7 @@ import {
     authenticateStaffQuickPin,
 } from '../services/data/staffService';
 import { supabase } from '../lib/supabase';
+import { clearActivePortalCookie } from '../lib/crossTabSession';
 
 export function PinLogin({ tenantSlug: initialTenantSlug, onLoginSuccess }) {
     const [loginTab, setLoginTab] = useState(initialTenantSlug ? 'pin' : 'password'); // 'pin' | 'password'
@@ -483,7 +484,14 @@ export function PinLogin({ tenantSlug: initialTenantSlug, onLoginSuccess }) {
             {initialTenantSlug && (
                 <div className="pt-2 border-t border-slate-800/80 text-center">
                     <a
-                        href="https://pos.manipos.com/"
+                        href="https://pos.manipos.com/?logout=1"
+                        onClick={() => {
+                            try {
+                                clearActivePortalCookie();
+                                sessionStorage.setItem('manipos_neutral_login', '1');
+                                localStorage.removeItem('pin_staff_user');
+                            } catch (_) {}
+                        }}
                         className="text-[11px] font-bold text-slate-400 hover:text-orange-400 transition-colors"
                     >
                         Signing into a different restaurant? Switch store &rarr;

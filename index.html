@@ -56,7 +56,11 @@
           };
           var link = document.querySelector('link[rel="manifest"]');
           if (link) {
-            link.setAttribute('href', 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifest)));
+            if (isOrderSubdomain) {
+              link.setAttribute('href', '/order-manifest.webmanifest');
+            } else {
+              link.setAttribute('href', 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifest)));
+            }
           }
           var appleIcon = document.querySelector('link[rel="apple-touch-icon"]');
           if (appleIcon) appleIcon.setAttribute('href', '/manieats-icon-512.png');
