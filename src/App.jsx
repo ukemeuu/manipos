@@ -893,15 +893,13 @@ function App() {
     }
     const browseAllKitchens = () => {
       if (
-        tenantInfo.hostname === 'manipos.com' ||
-        tenantInfo.hostname === 'www.manipos.com' ||
         tenantInfo.isOrderDirectoryDomain ||
         tenantInfo.hostname === 'localhost' ||
         tenantInfo.hostname === '127.0.0.1'
       ) {
         goTo('restaurants', '/?page=restaurants');
       } else {
-        window.location.href = 'https://manipos.com/?page=restaurants';
+        window.location.href = 'https://order.manipos.com/';
       }
     };
     const queryParams = new URLSearchParams(window.location.search);

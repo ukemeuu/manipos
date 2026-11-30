@@ -2224,7 +2224,7 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                                 if (onBrowseRestaurants) {
                                     onBrowseRestaurants();
                                 } else {
-                                    window.location.href = 'https://manipos.com/?page=restaurants';
+                                    window.location.href = 'https://order.manipos.com/';
                                 }
                             }}
                             className="hidden sm:flex items-center gap-1.5 bg-[#f3f3f3] hover:bg-[#e8e8e8] text-black px-3 py-2 rounded-full font-bold text-xs transition-colors shrink-0 cursor-pointer"

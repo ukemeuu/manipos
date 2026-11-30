@@ -1854,7 +1854,7 @@ export function MenuMicrosite({ onBack, onBrowseRestaurants, onStaffLogin, onAdm
                             if (onBrowseRestaurants) {
                                 onBrowseRestaurants();
                             } else {
-                                window.location.href = 'https://manipos.com/?page=restaurants';
+                                window.location.href = 'https://order.manipos.com/';
                             }
                         }}
                         className="hidden sm:flex items-center gap-1 px-3 py-1 bg-black/40 hover:bg-black/70 border border-white/20 rounded-xl text-[9px] font-black uppercase tracking-wider text-amber-300 hover:text-white transition-all shadow-md cursor-pointer backdrop-blur-md"

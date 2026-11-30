@@ -242,7 +242,25 @@ export function RestaurantDirectory({ onBack, onOpenTenant, onListRestaurant }) 
           </>
         )}
 
-        <section className="mt-16 rounded-3xl border border-white/10 bg-gradient-to-br from-amber-400/15 via-white/[0.03] to-transparent p-8 sm:p-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+        <section className="mt-16 grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-5 space-y-1.5">
+            <span className="text-[10px] font-black uppercase tracking-widest text-amber-400">01 · Browse</span>
+            <h3 className="font-black text-base">Pick your favorite kitchen</h3>
+            <p className="text-xs text-white/50 leading-relaxed">Explore menus from verified local restaurants with live open/closed status and delivery ETAs.</p>
+          </div>
+          <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-5 space-y-1.5">
+            <span className="text-[10px] font-black uppercase tracking-widest text-amber-400">02 · Pay Direct</span>
+            <h3 className="font-black text-base">Instant M-Pesa checkout</h3>
+            <p className="text-xs text-white/50 leading-relaxed">Your order goes straight to the restaurant’s kitchen display with zero middleman markups.</p>
+          </div>
+          <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-5 space-y-1.5">
+            <span className="text-[10px] font-black uppercase tracking-widest text-amber-400">03 · Install Once</span>
+            <h3 className="font-black text-base">Order anytime in 1 tap</h3>
+            <p className="text-xs text-white/50 leading-relaxed">Save ManiEats to your home screen to reorder from any kitchen in seconds.</p>
+          </div>
+        </section>
+
+        <section className="mt-12 rounded-3xl border border-white/10 bg-gradient-to-br from-amber-400/15 via-white/[0.03] to-transparent p-8 sm:p-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
           <div className="space-y-2 max-w-xl">
             <div className="inline-flex items-center gap-2 text-[10px] font-black text-amber-400 bg-amber-400/10 border border-amber-400/20 px-3 py-1 rounded-full uppercase tracking-wider">
               <Store size={12} /> For restaurant owners
@@ -255,6 +273,10 @@ export function RestaurantDirectory({ onBack, onOpenTenant, onListRestaurant }) 
           </button>
         </section>
       </main>
+
+      <footer className="border-t border-white/[0.06] py-6 px-5 sm:px-6 text-center text-xs text-white/35 font-semibold">
+        ManiEats · Direct Food Ordering · Powered by ManiPOS
+      </footer>
     </div>
   );
 }
