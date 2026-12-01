@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { recordQrScan } from '../lib/qrScanService';
 import { loadTenant } from '../lib/tenantConfig';
 import { GOOGLE_MAPS_API_KEY } from '../lib/googleMaps';
+import { evaluateStoreOpenStatus } from '../lib/storeHours';
 import { CustomerInstallButton } from './CustomerInstallBanner';
 import { attachLineCosting, insertOrderItems, resolveChannelCommission } from '../lib/productCosting';
 import { makeOrderIdempotencyKey, insertOrderWithIdempotency, ensureOrderItemsPersisted } from '../lib/orderIdempotency';
@@ -1519,8 +1520,19 @@ export function MenuMicrosite({ onBack, onBrowseRestaurants, onStaffLogin, onAdm
         setCart(prev => prev.filter(item => item.id !== itemId));
     };
 
+    const storeStatus = evaluateStoreOpenStatus({
+        storeClosed: Boolean(tenantProfile?.storeClosed),
+        nextOpeningAt: tenantProfile?.nextOpeningAt || null,
+        openingHours: tenantProfile?.hours || [],
+        timezone: tenantProfile?.timezone || 'Africa/Nairobi',
+    });
+
     const handleSubmitOrder = async (e) => {
         e.preventDefault();
+        if (!storeStatus.isOpen) {
+            alert(`Store is currently closed and not accepting orders.${storeStatus.nextOpenLabel ? ` (${storeStatus.nextOpenLabel})` : ''}`);
+            return;
+        }
         if (cart.length === 0 || submitInFlightRef.current) return;
 
         let activeDeliveryAddress = (deliveryAddress || "").trim();
@@ -1830,6 +1842,17 @@ export function MenuMicrosite({ onBack, onBrowseRestaurants, onStaffLogin, onAdm
                             )}
                         </span>
                     </div>
+                </div>
+            )}
+
+            {!storeStatus.isOpen && (
+                <div className="bg-rose-600 text-white px-4 py-2.5 text-center text-xs sm:text-sm font-bold flex flex-wrap items-center justify-center gap-2 z-30 shrink-0">
+                    <span>Store Closed — Not accepting online orders right now.</span>
+                    {storeStatus.nextOpenLabel && (
+                        <span className="bg-black/25 px-2.5 py-0.5 rounded-full text-[11px]">
+                            {storeStatus.nextOpenLabel}
+                        </span>
+                    )}
                 </div>
             )}
 

@@ -6,13 +6,23 @@ import {
 import { supabase } from '../lib/supabase';
 import { TENANT_REGISTRY, getRegistryTenant } from '../data/tenantRegistry';
 import { getMicrositeUrl } from '../lib/tenantConfig';
+import { evaluateStoreOpenStatus } from '../lib/storeHours';
 import { CustomerInstallButton } from './CustomerInstallBanner';
 
 function tenantCard(row, settings) {
   const registry = getRegistryTenant(row.slug) || {};
+  const storeStatus = evaluateStoreOpenStatus({
+    storeClosed: settings?.store_closed === true,
+    nextOpeningAt: settings?.next_opening_at || null,
+    openingHours: settings?.opening_hours || settings?.microsite_config?.opening_hours || registry.hours || [],
+    timezone: settings?.timezone || registry.timezone || 'Africa/Nairobi',
+  });
   return {
     ...registry,
     ...row,
+    isOpen: storeStatus.isOpen,
+    statusLabel: storeStatus.label,
+    nextOpenLabel: storeStatus.nextOpenLabel,
     name: row.name || registry.name,
     slug: row.slug,
     cuisine: row.cuisine || registry.cuisine || 'Restaurant',
@@ -187,8 +197,8 @@ export function RestaurantDirectory({ onBack, onOpenTenant, onListRestaurant }) 
                     <div className="relative h-44 overflow-hidden">
                       <img src={restaurant.cover} alt={`${restaurant.name} cover`} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
                       <div className="absolute inset-0 bg-gradient-to-t from-[#0d0d0d] via-black/20 to-transparent" />
-                      <div className="absolute top-3 left-3 flex items-center gap-1.5 bg-black/60 backdrop-blur-md border border-white/10 rounded-full px-2.5 py-1 text-[10px] font-black text-emerald-300 uppercase tracking-wider">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" /> Open now
+                      <div className={`absolute top-3 left-3 flex items-center gap-1.5 bg-black/70 backdrop-blur-md border border-white/10 rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wider ${restaurant.isOpen ? 'text-emerald-300' : 'text-rose-300'}`}>
+                        <span className={`w-1.5 h-1.5 rounded-full ${restaurant.isOpen ? 'bg-emerald-400' : 'bg-rose-400'}`} /> {restaurant.isOpen ? 'Open now' : 'Store Closed'}
                       </div>
                       <div className="absolute bottom-3 left-3 flex items-center gap-2">
                         <div className="w-12 h-12 rounded-2xl bg-white/95 border border-white/20 p-1.5 shadow-lg overflow-hidden">

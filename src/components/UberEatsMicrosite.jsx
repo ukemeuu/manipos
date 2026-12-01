@@ -19,6 +19,7 @@ import {
 } from '../lib/promoEngine';
 import { computeEffectiveMinSelected } from '../lib/webPosCatalog';
 import { GOOGLE_MAPS_API_KEY } from '../lib/googleMaps';
+import { evaluateStoreOpenStatus } from '../lib/storeHours';
 import { CustomerInstallButton } from './CustomerInstallBanner';
 import { attachLineCosting, insertOrderItems, resolveChannelCommission } from '../lib/productCosting';
 import { makeOrderIdempotencyKey, insertOrderWithIdempotency, ensureOrderItemsPersisted } from '../lib/orderIdempotency';
@@ -1819,7 +1820,21 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
     };
 
     // Submit Order to POS with M-Pesa Payment Flow & optional WhatsApp dispatch
+    const selectedBranchObj = Array.isArray(tenant?.branches)
+        ? tenant.branches.find((b) => b.id === selectedBranchId)
+        : null;
+    const storeStatus = evaluateStoreOpenStatus({
+        storeClosed: Boolean(tenant?.storeClosed),
+        nextOpeningAt: tenant?.nextOpeningAt || null,
+        openingHours: selectedBranchObj?.opening_hours || tenant?.hours || [],
+        timezone: tenant?.timezone || 'Africa/Nairobi',
+    });
+
     const handleSubmitOrder = async (isWhatsApp = false) => {
+        if (!storeStatus.isOpen) {
+            alert(`Store is currently closed and not accepting orders.${storeStatus.nextOpenLabel ? ` (${storeStatus.nextOpenLabel})` : ''}`);
+            return;
+        }
         if (cart.length === 0 || submitInFlightRef.current) return;
 
         if (!customerName.trim() || !customerPhone.trim()) {
@@ -2143,12 +2158,12 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
     return (
         <div className="min-h-screen bg-[#f6f6f6] text-[#000000] font-sans antialiased selection:bg-black selection:text-white pb-28">
 
-            {tenant?.storeClosed && (
+            {!storeStatus.isOpen && (
                 <div className="bg-rose-600 text-white px-4 py-2.5 text-center text-xs sm:text-sm font-bold flex flex-wrap items-center justify-center gap-2">
-                    <span>Store is temporarily closed for online orders.</span>
-                    {tenant?.nextOpeningAt && (
+                    <span>Store Closed — Not accepting online orders right now.</span>
+                    {storeStatus.nextOpenLabel && (
                         <span className="bg-black/25 px-2.5 py-0.5 rounded-full text-[11px]">
-                            Reopens: {new Date(tenant.nextOpeningAt).toLocaleString()}
+                            {storeStatus.nextOpenLabel}
                         </span>
                     )}
                 </div>
@@ -3295,14 +3310,14 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                             {/* Drawer Footer Actions */}
                             {cart.length > 0 && (
                                 <div className="p-4 sm:p-5 border-t border-[#e2e2e2] bg-white space-y-2.5">
-                                    {tenant?.storeClosed && (
+                                    {!storeStatus.isOpen && (
                                         <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold text-center">
-                                            Store is currently closed and not accepting checkout.
+                                            Store Closed — Not accepting checkout right now.{storeStatus.nextOpenLabel ? ` (${storeStatus.nextOpenLabel})` : ''}
                                         </div>
                                     )}
                                     <button
                                         type="button"
-                                        disabled={isSubmitting || Boolean(tenant?.storeClosed)}
+                                        disabled={isSubmitting || !storeStatus.isOpen}
                                         onClick={() => handleSubmitOrder(false)}
                                         className="w-full bg-[#06C167] hover:bg-[#05a357] text-white py-3.5 px-4 rounded-2xl font-black text-sm flex items-center justify-center gap-2 shadow-lg transition-transform active:scale-98 disabled:opacity-50 cursor-pointer"
                                     >
@@ -3320,7 +3335,7 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
 
                                     <button
                                         type="button"
-                                        disabled={isSubmitting || Boolean(tenant?.storeClosed)}
+                                        disabled={isSubmitting || !storeStatus.isOpen}
                                         onClick={() => handleSubmitOrder(true)}
                                         className="w-full bg-[#25D366] hover:bg-[#20bd5a] text-white py-3 px-4 rounded-2xl font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-transform active:scale-98 disabled:opacity-50 cursor-pointer"
                                     >

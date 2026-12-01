@@ -1,19 +1,39 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Download, Smartphone, Share, PlusSquare, X } from 'lucide-react';
 
+function detectMobileOrTablet() {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  if (/android|iphone|ipad|ipod|blackberry|iemobile|opera mini|mobile|tablet/i.test(ua)) {
+    return true;
+  }
+  // iPadOS 13+ reports Macintosh in UA with multi-touch support
+  if (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1) {
+    return true;
+  }
+  return false;
+}
+
 /**
- * Customer-only PWA install button & iOS guide for the ManiEats food-ordering app.
- * Never prompts to install the staff POS terminal.
+ * Customer-only PWA install button & iOS/Android guide for the ManiEats food-ordering app.
+ * Shown only on phones and tablets (never on desktop).
  */
 export function useCustomerPwaInstall() {
   const [deferredPrompt, setDeferredPrompt] = useState(null);
   const [isInstalled, setIsInstalled] = useState(false);
   const [showIosGuide, setShowIosGuide] = useState(false);
+  const [isMobileOrTablet, setIsMobileOrTablet] = useState(detectMobileOrTablet);
 
-  const isIos = typeof navigator !== 'undefined' && /iphone|ipad|ipod/i.test(navigator.userAgent || '');
+  const isIos = typeof navigator !== 'undefined' && (
+    /iphone|ipad|ipod/i.test(navigator.userAgent || '') ||
+    (/macintosh/i.test(navigator.userAgent || '') && navigator.maxTouchPoints > 1)
+  );
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
+
+    setIsMobileOrTablet(detectMobileOrTablet());
 
     const standalone =
       window.matchMedia?.('(display-mode: standalone)')?.matches ||
@@ -62,16 +82,12 @@ export function useCustomerPwaInstall() {
       setDeferredPrompt(null);
       return;
     }
-    if (isIos) {
-      setShowIosGuide(true);
-      return;
-    }
-    // Fallback for browsers where beforeinstallprompt has not fired yet (e.g. already dismissed or desktop)
     setShowIosGuide(true);
   };
 
   return {
     isInstalled,
+    isMobileOrTablet,
     canInstallDirectly: Boolean(deferredPrompt),
     isIos,
     showIosGuide,
@@ -81,13 +97,19 @@ export function useCustomerPwaInstall() {
 }
 
 export function CustomerInstallModal({ open, onClose, isIos, appName = 'ManiEats' }) {
-  if (!open) return null;
-  return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
-      <div className="bg-white text-slate-900 rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl border border-slate-200">
+  if (!open || typeof document === 'undefined') return null;
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[9999] bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-4"
+      onClick={onClose}
+    >
+      <div
+        className="bg-white text-slate-900 rounded-3xl max-w-sm w-full p-5 sm:p-6 space-y-4 shadow-2xl border border-slate-200 max-h-[85vh] overflow-y-auto"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-2xl bg-amber-400 text-slate-950 flex items-center justify-center font-black">
+            <div className="w-10 h-10 rounded-2xl bg-amber-400 text-slate-950 flex items-center justify-center font-black shrink-0">
               <Smartphone size={20} />
             </div>
             <div>
@@ -98,7 +120,7 @@ export function CustomerInstallModal({ open, onClose, isIos, appName = 'ManiEats
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-full hover:bg-slate-100 text-slate-500 cursor-pointer"
+            className="p-1.5 rounded-full hover:bg-slate-100 text-slate-500 cursor-pointer shrink-0"
           >
             <X size={16} />
           </button>
@@ -119,7 +141,7 @@ export function CustomerInstallModal({ open, onClose, isIos, appName = 'ManiEats
           <div className="space-y-2 text-xs text-slate-700 bg-slate-50 rounded-2xl p-4 border border-slate-200">
             <p>
               Open your browser menu (<strong>⋮</strong>) and tap <strong>Install app</strong> or{' '}
-              <strong>Add to Home screen</strong> to save <strong>{appName}</strong> on your phone.
+              <strong>Add to Home screen</strong> to save <strong>{appName}</strong> on your device.
             </p>
           </div>
         )}
@@ -132,7 +154,8 @@ export function CustomerInstallModal({ open, onClose, isIos, appName = 'ManiEats
           Got it
         </button>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
@@ -141,10 +164,10 @@ export function CustomerInstallButton({
   label = 'Get App',
   appName = 'ManiEats',
 }) {
-  const { isInstalled, canInstallDirectly, isIos, showIosGuide, setShowIosGuide, triggerInstall } = useCustomerPwaInstall();
+  const { isInstalled, isMobileOrTablet, canInstallDirectly, isIos, showIosGuide, setShowIosGuide, triggerInstall } = useCustomerPwaInstall();
 
   useEffect(() => {
-    if (typeof window === 'undefined' || isInstalled) return;
+    if (typeof window === 'undefined' || isInstalled || !isMobileOrTablet) return;
     const params = new URLSearchParams(window.location.search || '');
     if (params.get('install') === '1') {
       if (canInstallDirectly) {
@@ -154,9 +177,9 @@ export function CustomerInstallButton({
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canInstallDirectly, isInstalled]);
+  }, [canInstallDirectly, isInstalled, isMobileOrTablet]);
 
-  if (isInstalled) return null;
+  if (isInstalled || !isMobileOrTablet) return null;
 
   return (
     <>

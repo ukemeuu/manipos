@@ -5,6 +5,7 @@ import {
   Image as ImageIcon, CheckCircle2,
 } from 'lucide-react';
 import { supabase, setTenantContext } from '../../lib/supabase';
+import { DEFAULT_OPENING_HOURS, normalizeOpeningHours } from '../../lib/storeHours';
 
 const inputCls =
   'w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-400/25 focus:border-amber-400';
@@ -53,6 +54,9 @@ export function OrdaMicrositeView({
   const [categoryOrder, setCategoryOrder] = useState([]);
   const [hiddenCategories, setHiddenCategories] = useState([]);
   const [defaultCategory, setDefaultCategory] = useState('Most Popular');
+  const [openingHours, setOpeningHours] = useState(
+    () => normalizeOpeningHours(settings.opening_hours || settings.microsite_config?.opening_hours) || DEFAULT_OPENING_HOURS
+  );
   const [itemOverrides, setItemOverrides] = useState({});
   const [search, setSearch] = useState('');
   const [saving, setSaving] = useState(false);
@@ -286,7 +290,7 @@ export function OrdaMicrositeView({
     setNotice('');
     try {
       setTenantContext(restaurantId);
-      const cfg = { categoryOrder, hiddenCategories, defaultCategory };
+      const cfg = { categoryOrder, hiddenCategories, defaultCategory, opening_hours: openingHours };
       const payload = {
         tagline: form.tagline || null,
         description: form.description || null,
@@ -302,6 +306,7 @@ export function OrdaMicrositeView({
         min_order: Number(form.min_order) || 0,
         free_delivery_over: form.free_delivery_over === '' ? null : Number(form.free_delivery_over),
         base_cogs_percent: Number(form.base_cogs_percent) || 0,
+        opening_hours: openingHours,
         microsite_config: cfg,
       };
 
@@ -309,6 +314,10 @@ export function OrdaMicrositeView({
         .from('restaurant_settings')
         .update(payload)
         .eq('restaurant_id', restaurantId);
+      if (error && /opening_hours/i.test(String(error.message || ''))) {
+        const { opening_hours: _ignoredHours, ...withoutHours } = payload;
+        ({ error } = await supabase.from('restaurant_settings').update(withoutHours).eq('restaurant_id', restaurantId));
+      }
       if (error && /microsite_config/i.test(String(error.message || ''))) {
         // Column not migrated yet — save everything else so the editor still works.
         const { microsite_config: _ignored, ...rest } = payload;
@@ -567,6 +576,67 @@ export function OrdaMicrositeView({
         <p className="text-[11px] text-slate-400 flex items-center gap-1.5">
           <Clock size={12} /> Free delivery threshold is optional. Base COGS % is the store-wide cost fallback for items without an exact cost price.
         </p>
+      </SectionCard>
+
+      <SectionCard
+        icon={Clock}
+        title="Opening Hours (Microsite Ordering)"
+        description="Customers cannot place microsite orders outside these hours — the storefront will show Store Closed automatically."
+      >
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() => {
+              const mon = openingHours[0];
+              if (!mon) return;
+              setOpeningHours((prev) => prev.map((r) => ({ ...r, open: mon.open, close: mon.close, closed: mon.closed })));
+            }}
+            className="text-xs font-bold text-amber-700 hover:text-amber-800 bg-amber-50 hover:bg-amber-100 px-3 py-1.5 rounded-lg cursor-pointer"
+          >
+            Apply Monday to all days
+          </button>
+        </div>
+        <div className="space-y-2">
+          {openingHours.map((row, idx) => (
+            <div key={row.day} className="grid grid-cols-1 sm:grid-cols-4 gap-2 items-center p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+              <span className="font-bold text-slate-800">{row.day}</span>
+              <label className="flex items-center gap-2 font-bold text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={!row.closed}
+                  onChange={(e) => {
+                    const next = [...openingHours];
+                    next[idx] = { ...row, closed: !e.target.checked };
+                    setOpeningHours(next);
+                  }}
+                />
+                {row.closed ? 'Closed' : 'Open'}
+              </label>
+              <input
+                type="time"
+                disabled={row.closed}
+                value={row.open}
+                onChange={(e) => {
+                  const next = [...openingHours];
+                  next[idx] = { ...row, open: e.target.value };
+                  setOpeningHours(next);
+                }}
+                className="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 disabled:opacity-40"
+              />
+              <input
+                type="time"
+                disabled={row.closed}
+                value={row.close}
+                onChange={(e) => {
+                  const next = [...openingHours];
+                  next[idx] = { ...row, close: e.target.value };
+                  setOpeningHours(next);
+                }}
+                className="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 disabled:opacity-40"
+              />
+            </div>
+          ))}
+        </div>
       </SectionCard>
 
       {/* ── Category display ── */}

@@ -101,7 +101,7 @@ function normaliseTenant(row, settings, registry, slug) {
       accent,
     },
     socials: settings?.socials || base.socials || {},
-    hours: settings?.opening_hours || base.hours || [],
+    hours: settings?.opening_hours || settings?.microsite_config?.opening_hours || base.hours || [],
     features: settings?.features || base.features || [],
     cuisines: settings?.cuisines || row?.cuisine || base.cuisine || '',
     storeClosed: settings?.store_closed === true,
