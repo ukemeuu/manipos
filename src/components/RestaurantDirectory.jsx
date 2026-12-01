@@ -22,7 +22,7 @@ function tenantCard(row, settings) {
     cover: settings?.cover_url || row.cover_url || registry.cover || '/manipos_african_hero.png',
     phone: settings?.phone || registry.phone,
     address: settings?.address || registry.address || '',
-    rating: registry.rating || 4.8,
+    rating: Number(settings?.rating ?? registry.rating ?? 5.0).toFixed(1),
     reviewCount: registry.reviewCount || 0,
     etaMinutes: settings?.eta_minutes || registry.etaMinutes || '30–45 min',
     deliveryFee: settings?.delivery_fee ?? registry.deliveryFee ?? 200,
@@ -182,8 +182,8 @@ export function RestaurantDirectory({ onBack, onOpenTenant, onListRestaurant }) 
 
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
               {filtered.map((restaurant) => (
-                <article key={restaurant.slug} className="group rounded-3xl overflow-hidden border border-white/[0.08] bg-white/[0.03] hover:border-amber-400/40 hover:bg-white/[0.05] transition-all">
-                  <button onClick={() => open(restaurant)} className="w-full text-left cursor-pointer">
+                <article key={restaurant.slug} className="group rounded-3xl overflow-hidden border border-white/[0.08] bg-white/[0.03] hover:border-amber-400/40 hover:bg-white/[0.05] transition-all flex flex-col">
+                  <button onClick={() => open(restaurant)} className="w-full text-left cursor-pointer flex-1 flex flex-col">
                     <div className="relative h-44 overflow-hidden">
                       <img src={restaurant.cover} alt={`${restaurant.name} cover`} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
                       <div className="absolute inset-0 bg-gradient-to-t from-[#0d0d0d] via-black/20 to-transparent" />
@@ -201,8 +201,8 @@ export function RestaurantDirectory({ onBack, onOpenTenant, onListRestaurant }) 
                       </div>
                     </div>
 
-                    <div className="p-4 space-y-3">
-                      <p className="text-xs text-white/50 font-medium leading-relaxed line-clamp-2">{restaurant.tagline || restaurant.description}</p>
+                    <div className="p-4 space-y-3 flex-1 flex flex-col justify-between">
+                      <p className="text-xs text-white/50 font-medium leading-relaxed line-clamp-2 min-h-[2.25rem]">{restaurant.tagline || restaurant.description || ''}</p>
                       <div className="flex items-center gap-3 text-[11px] font-bold text-white/50 flex-wrap">
                         <span className="flex items-center gap-1 text-amber-400"><Star size={12} className="fill-amber-400" /> {restaurant.rating} <span className="text-white/35">({restaurant.reviewCount})</span></span>
                         <span className="flex items-center gap-1"><Clock size={12} /> {restaurant.etaMinutes}</span>
@@ -214,7 +214,7 @@ export function RestaurantDirectory({ onBack, onOpenTenant, onListRestaurant }) 
                     </div>
                   </button>
 
-                  <div className="px-4 pb-4 flex items-center gap-2">
+                  <div className="px-4 pb-4 mt-auto flex items-center gap-2">
                     <button
                       onClick={() => open(restaurant)}
                       className="flex-1 py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer"

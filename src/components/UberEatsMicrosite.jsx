@@ -143,7 +143,7 @@ function normaliseTenantMenu(tenant) {
         store: {
             name: tenant.name,
             subtitle: tenant.tagline || [tenant.cuisine, tenant.city].filter(Boolean).join(' • ') || 'Fresh food, made to order',
-            rating: tenant.rating || 4.8,
+            rating: tenant.rating || 5.0,
             delivery_time: `Delivery in ${tenant.etaMinutes || '30–45 min'}`,
             delivery_fee: '',
             address: tenant.address || tenant.city || '',

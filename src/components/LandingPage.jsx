@@ -220,7 +220,7 @@ export function LandingPage({ onProceedToLogin, onSwitchToRetail, onBrowseRestau
       label: 'Profit & Costing',
       icon: <BarChart3 size={18} />,
       image: '/mockups/laptop-dashboard.png',
-      title: 'Executive Dashboard, Commissions & 25% COGS',
+      title: 'Executive Dashboard, Commissions & COGS Tracking',
       desc: 'Track real-time sales, per-brand channel commissions, payment fees, 16% VAT, and ideal food cost from any browser — with manager approval on returned orders.',
       points: ['Per-brand channel & payment commissions', 'Menu Builder bulk & item food cost (COGS)', 'Inventory ERP, recipes & supplier P&L', 'Admin/Manager approval for order returns']
     },
@@ -249,7 +249,7 @@ export function LandingPage({ onProceedToLogin, onSwitchToRetail, onBrowseRestau
       price: '12,500',
       period: '/month',
       tagline: 'For busy restaurants scaling service & margins.',
-      features: ['Up to 3 outlets & 5 brands', 'Everything in Starter', 'Kitchen Display System (KDS)', 'Table management & floor plan', 'Inventory, recipes & 25% COGS tracking', 'Channel commissions & profitability P&L', 'Guest CRM, loyalty & feedback dashboard', 'Staff roles, permissions & return approvals'],
+      features: ['Up to 3 outlets & 5 brands', 'Everything in Starter', 'Kitchen Display System (KDS)', 'Table management & floor plan', 'Inventory, recipes & COGS tracking', 'Channel commissions & profitability P&L', 'Guest CRM, loyalty & feedback dashboard', 'Staff roles, permissions & return approvals'],
       cta: 'Start 14-day trial',
       highlight: true,
     },
