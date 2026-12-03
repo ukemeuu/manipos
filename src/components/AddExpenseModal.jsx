@@ -145,6 +145,30 @@ export function AddExpenseModal({ onClose, onSuccess, capturedBy = null, initial
 
     const [loading, setLoading] = useState(false);
     const [directorName, setDirectorName] = useState(initialData?.director_name || '');
+    const [openPurchaseOrders, setOpenPurchaseOrders] = useState([]);
+    const [selectedPoId, setSelectedPoId] = useState(initialData?.po_id || '');
+    const [selectedPoNumber, setSelectedPoNumber] = useState(initialData?.po_number || '');
+
+    useEffect(() => {
+        let active = true;
+        const tid = getTenantContext();
+        if (!tid) return undefined;
+        supabase
+            .from('purchase_orders')
+            .select('id, po_number, supplier_name, total_cost, status, created_at')
+            .eq('restaurant_id', tid)
+            .order('created_at', { ascending: false })
+            .limit(100)
+            .then(({ data }) => {
+                if (!active) return;
+                const openPos = (data || []).filter(
+                    (po) => !['cancelled', 'closed', 'voided'].includes(String(po.status || '').toLowerCase())
+                );
+                setOpenPurchaseOrders(openPos);
+            })
+            .catch(() => {});
+        return () => { active = false; };
+    }, []);
     
     const [formData, setFormData] = useState(() => {
         if (initialData) return initialData;
@@ -374,6 +398,10 @@ export function AddExpenseModal({ onClose, onSuccess, capturedBy = null, initial
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        if (defaultMode !== 'personal' && !selectedPoId) {
+            alert('Please select an open Purchase Order (PO) before submitting an expense.');
+            return;
+        }
         setLoading(true);
 
         if (defaultMode === 'personal' && !directorName) {
@@ -460,14 +488,18 @@ export function AddExpenseModal({ onClose, onSuccess, capturedBy = null, initial
 
             // 2. Insert parent expense with VAT columns
             const isVatted = isAdmin && defaultMode !== 'personal' && vatIncluded === 'yes';
+            const rawDesc = entryMode === 'quick'
+                ? (defaultMode === 'personal' ? `Director Drawings: ${directorName}` : formData.description)
+                : `Multiple items (${validItemRows.length})`;
+            const poTaggedDesc = selectedPoNumber && !String(rawDesc || '').includes(selectedPoNumber)
+                ? `[PO #${selectedPoNumber}] ${rawDesc}`
+                : rawDesc;
             const { data: expenseData, error: insertError } = await supabase
                 .from('expenses')
                 .insert([{
                     date: formData.date,
                     purchase_date: formData.purchase_date,
-                    description: entryMode === 'quick' 
-                        ? (defaultMode === 'personal' ? `Director Drawings: ${directorName}` : formData.description) 
-                        : `Multiple items (${validItemRows.length})`,
+                    description: poTaggedDesc,
                     amount: finalGrandTotal,
                     quantity: entryMode === 'itemized' ? validItemRows.length : 1,
                     unit: 'items',
@@ -544,6 +576,45 @@ export function AddExpenseModal({ onClose, onSuccess, capturedBy = null, initial
                 </div>
 
                 <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-4 custom-scrollbar">
+                    {defaultMode !== 'personal' && (
+                        <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 space-y-1.5">
+                            <label className="block text-xs font-black uppercase tracking-wider text-amber-900">
+                                Open Purchase Order (Required) *
+                            </label>
+                            <select
+                                required
+                                value={selectedPoId}
+                                onChange={(e) => {
+                                    const po = openPurchaseOrders.find((p) => String(p.id) === e.target.value);
+                                    if (!po) {
+                                        setSelectedPoId('');
+                                        setSelectedPoNumber('');
+                                        return;
+                                    }
+                                    setSelectedPoId(po.id);
+                                    setSelectedPoNumber(po.po_number || '');
+                                    setFormData((prev) => ({
+                                        ...prev,
+                                        supplier: po.supplier_name || prev.supplier,
+                                        description: prev.description || `PO #${po.po_number} — ${po.supplier_name || 'Supplier'}`,
+                                    }));
+                                }}
+                                className="w-full p-2.5 bg-white border border-amber-300 rounded-lg text-sm font-bold text-gray-900"
+                            >
+                                <option value="">— Select an Open PO to Capture Expense —</option>
+                                {openPurchaseOrders.map((po) => (
+                                    <option key={po.id} value={po.id}>
+                                        {po.po_number} · {po.supplier_name || 'Supplier'} · KES {Number(po.total_cost || 0).toLocaleString()} ({String(po.status || 'ordered').toUpperCase()})
+                                    </option>
+                                ))}
+                            </select>
+                            {openPurchaseOrders.length === 0 && (
+                                <p className="text-xs font-semibold text-rose-600">
+                                    No open Purchase Orders found. Create a PO under Inventory → Purchase Orders first.
+                                </p>
+                            )}
+                        </div>
+                    )}
                     {/* Top fields */}
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <div>

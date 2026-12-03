@@ -54,6 +54,8 @@ export function PojOperationsView({
   const [fpaBudgets, setFpaBudgets] = useState([]);
 
   const [expForm, setExpForm] = useState({
+    po_id: '',
+    po_number: '',
     category: EXPENSE_CATEGORIES[0],
     description: '',
     amount: '',
@@ -62,6 +64,7 @@ export function PojOperationsView({
     expense_date: new Date().toISOString().slice(0, 10),
     receipt_url: '',
   });
+  const [openPurchaseOrders, setOpenPurchaseOrders] = useState([]);
   const [tempForm, setTempForm] = useState({ equipment_name: 'Walk-in Chiller', temp_celsius: '3.5', notes: '' });
   const [reqForm, setReqForm] = useState({ department: 'Kitchen', item_name: '', quantity: 1, unit: 'kg', notes: '' });
   const actorName = staffUser?.name || 'Staff';
@@ -85,13 +88,14 @@ export function PojOperationsView({
     }
     setLoading(true);
     try {
-      const [expRes, tempRes, reqRes, movRes, budRes, invRes] = await Promise.all([
+      const [expRes, tempRes, reqRes, movRes, budRes, invRes, poRes] = await Promise.all([
         supabase.from('expenses').select('*').eq('restaurant_id', restaurantId).order('expense_date', { ascending: false }),
         supabase.from('temperature_logs').select('*').eq('restaurant_id', restaurantId).order('created_at', { ascending: false }).limit(50),
         supabase.from('stock_requisitions').select('*').eq('restaurant_id', restaurantId).order('created_at', { ascending: false }).limit(50),
         supabase.from('stock_movements').select('*, inventory_items(name, unit)').eq('restaurant_id', restaurantId).in('movement_type', ['wastage', 'waste', 'spoilage']).order('created_at', { ascending: false }).limit(50),
         supabase.from('fpa_department_budgets').select('*').eq('restaurant_id', restaurantId).eq('month_key', budgetMonth),
         supabase.from('inventory_items').select('id, name, unit, cost_price, quantity').eq('restaurant_id', restaurantId).order('name'),
+        supabase.from('purchase_orders').select('id, po_number, supplier_name, total_cost, status, created_at').eq('restaurant_id', restaurantId).order('created_at', { ascending: false }).limit(100),
       ]);
       setExpenses(expRes.data || []);
       setTempLogs(tempRes.data || []);
@@ -99,6 +103,10 @@ export function PojOperationsView({
       setWasteMovements(movRes.data || []);
       setFpaBudgets(budRes.data || []);
       setInventoryItems(invRes.data || []);
+      const openPos = (poRes.data || []).filter(
+        (po) => !['cancelled', 'closed', 'voided'].includes(String(po.status || '').toLowerCase())
+      );
+      setOpenPurchaseOrders(openPos);
     } catch (_) {
     } finally {
       setLoading(false);
@@ -267,12 +275,18 @@ export function PojOperationsView({
     try {
       let cleanPayload = { restaurant_id: restaurantId, ...payload };
       let { error } = await supabase.from(table).insert([cleanPayload]);
-      if (error && 'receipt_url' in cleanPayload && String(error.message || '').toLowerCase().includes('receipt_url')) {
-        const url = cleanPayload.receipt_url;
+      const optionalCols = ['receipt_url', 'po_id', 'po_number'];
+      for (let attempt = 0; error && attempt < optionalCols.length; attempt += 1) {
+        const errMsg = String(error.message || '').toLowerCase();
+        const missing = optionalCols.find((col) => col in cleanPayload && errMsg.includes(col));
+        if (!missing) break;
         const next = { ...cleanPayload };
-        delete next.receipt_url;
-        if (url && next.description) next.description = `${next.description} [Receipt: ${url}]`;
-        ({ error } = await supabase.from(table).insert([next]));
+        if (missing === 'receipt_url' && next.receipt_url && next.description) {
+          next.description = `${next.description} [Receipt: ${next.receipt_url}]`;
+        }
+        delete next[missing];
+        cleanPayload = next;
+        ({ error } = await supabase.from(table).insert([cleanPayload]));
       }
       if (error) throw error;
       resetCb?.();
@@ -367,21 +381,67 @@ export function PojOperationsView({
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
+                  if (!expForm.po_id) {
+                    setNotice('Please select an open Purchase Order (PO) before submitting an expense.');
+                    return;
+                  }
+                  const poTag = expForm.po_number ? `[PO #${expForm.po_number}] ` : '';
+                  const finalDesc = expForm.description.includes(expForm.po_number)
+                    ? expForm.description
+                    : `${poTag}${expForm.description}`.trim();
                   insertAndReload(
                     'expenses',
                     {
                       ...expForm,
+                      description: finalDesc,
                       receipt_url: expForm.receipt_url || null,
                       amount: Number(expForm.amount || 0),
                       recorded_by: actorName,
                     },
-                    () => setExpForm({ category: EXPENSE_CATEGORIES[0], description: '', amount: '', payment_method: 'M-Pesa', vendor_name: '', expense_date: new Date().toISOString().slice(0, 10), receipt_url: '' }),
-                    'Expense recorded.'
+                    () => setExpForm({ po_id: '', po_number: '', category: EXPENSE_CATEGORIES[0], description: '', amount: '', payment_method: 'M-Pesa', vendor_name: '', expense_date: new Date().toISOString().slice(0, 10), receipt_url: '' }),
+                    `Expense recorded against PO #${expForm.po_number || ''}.`
                   );
                 }}
                 className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3"
               >
                 <h3 className="text-sm font-black text-slate-900 flex items-center gap-2"><Receipt size={15} className="text-amber-700" /> Record Operating Expense</h3>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                    Open Purchase Order (Required) *
+                  </label>
+                  <select
+                    required
+                    value={expForm.po_id}
+                    onChange={(e) => {
+                      const po = openPurchaseOrders.find((p) => String(p.id) === e.target.value);
+                      if (!po) {
+                        setExpForm((p) => ({ ...p, po_id: '', po_number: '' }));
+                        return;
+                      }
+                      setExpForm((p) => ({
+                        ...p,
+                        po_id: po.id,
+                        po_number: po.po_number || '',
+                        vendor_name: po.supplier_name || p.vendor_name,
+                        amount: po.total_cost ? String(po.total_cost) : p.amount,
+                        description: p.description || `PO #${po.po_number} — ${po.supplier_name || 'Supplier'}`,
+                      }));
+                    }}
+                    className="w-full border border-amber-300 bg-amber-50/40 rounded-xl px-3 py-2 text-xs font-bold text-slate-900"
+                  >
+                    <option value="">— Select an Open PO to Capture Expense —</option>
+                    {openPurchaseOrders.map((po) => (
+                      <option key={po.id} value={po.id}>
+                        {po.po_number} · {po.supplier_name || 'Supplier'} · KES {Number(po.total_cost || 0).toLocaleString()} ({String(po.status || 'ordered').toUpperCase()})
+                      </option>
+                    ))}
+                  </select>
+                  {openPurchaseOrders.length === 0 && (
+                    <p className="text-[11px] font-semibold text-rose-600">
+                      No open Purchase Orders found. Create a PO under Inventory → Purchase Orders first.
+                    </p>
+                  )}
+                </div>
                 <select value={expForm.category} onChange={(e) => setExpForm((p) => ({ ...p, category: e.target.value }))} className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold">
                   {EXPENSE_CATEGORIES.map((c) => <option key={c}>{c}</option>)}
                 </select>
@@ -416,7 +476,7 @@ export function PojOperationsView({
                     />
                   </label>
                 )}
-                <button type="submit" disabled={saving} className="w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-black text-xs font-black flex items-center justify-center gap-1 cursor-pointer">
+                <button type="submit" disabled={saving || !expForm.po_id} className="w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-50 disabled:cursor-not-allowed text-black text-xs font-black flex items-center justify-center gap-1 cursor-pointer">
                   <Plus size={14} /> Save Expense
                 </button>
               </form>
@@ -435,7 +495,14 @@ export function PojOperationsView({
                     ) : expenses.map((ex) => (
                       <div key={ex.id} className="p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-3">
                         <div>
-                          <p className="text-xs font-black text-slate-900">{ex.description} <span className="text-slate-400 font-semibold">· {ex.category}</span></p>
+                          <p className="text-xs font-black text-slate-900">
+                            {ex.po_number && (
+                              <span className="inline-block mr-1.5 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-mono text-[10px]">
+                                {ex.po_number}
+                              </span>
+                            )}
+                            {ex.description} <span className="text-slate-400 font-semibold">· {ex.category}</span>
+                          </p>
                           <p className="text-[11px] text-slate-500">{ex.expense_date} · {ex.payment_method} {ex.vendor_name ? `· ${ex.vendor_name}` : ''} · By {ex.recorded_by || 'Staff'}</p>
                         </div>
                         <div className="text-right shrink-0">
