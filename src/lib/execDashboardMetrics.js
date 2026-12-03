@@ -174,6 +174,7 @@ export function computeExecDashboardMetrics(scopedOrders = [], menuCostMap = new
   const dailyTrend = {};
   const byPayment = {};
   const byChannel = {};
+  const byBrand = {};
   const failureReasons = {};
 
   for (const o of validOrders) {
@@ -284,6 +285,16 @@ export function computeExecDashboardMetrics(scopedOrders = [], menuCostMap = new
     byChannel[chDisplayKey].amount += amt;
     byChannel[chDisplayKey].tax = Math.round((byChannel[chDisplayKey].tax + orderTax) * 100) / 100;
     if (paid) byChannel[chDisplayKey].paidAmount += amt;
+
+    const rawBrand = String(o.brand || '').trim() || 'Unassigned';
+    const brandKey = rawBrand.toLowerCase();
+    if (!byBrand[brandKey]) {
+      byBrand[brandKey] = { brand: rawBrand, count: 0, amount: 0, paidAmount: 0, tax: 0 };
+    }
+    byBrand[brandKey].count += 1;
+    byBrand[brandKey].amount += amt;
+    byBrand[brandKey].tax = Math.round((byBrand[brandKey].tax + orderTax) * 100) / 100;
+    if (paid) byBrand[brandKey].paidAmount += amt;
   }
 
   for (const o of [...cancelledReturned, ...failed]) {
@@ -360,6 +371,7 @@ export function computeExecDashboardMetrics(scopedOrders = [], menuCostMap = new
     trend: Object.values(dailyTrend).sort((a, b) => a.date.localeCompare(b.date)),
     byPayment: enrichShares(Object.values(byPayment)),
     byChannel: enrichShares(Object.values(byChannel)),
+    byBrand: enrichShares(Object.values(byBrand)),
     failureReasons: Object.entries(failureReasons)
       .sort((a, b) => b[1] - a[1])
       .map(([reason, count]) => ({ reason, count })),

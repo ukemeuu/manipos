@@ -378,6 +378,9 @@ export function OrdaReportsView({
         if (drilldownFilter.type === 'payment') {
           return normalizePaymentMethodLabel(o.payment_method).toLowerCase() === target;
         }
+        if (drilldownFilter.type === 'brand') {
+          return (String(o.brand || '').trim() || 'Unassigned').toLowerCase() === target;
+        }
         return formatChannelDisplayName(normalizeChannelLabel(o)).toLowerCase() === target;
       })
       .sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
@@ -892,6 +895,41 @@ export function OrdaReportsView({
                       </div>
                       <p className="text-[10px] font-semibold text-slate-500">
                         Tax (16%): <span className="font-bold text-slate-700">KES {(c.tax || 0).toLocaleString()}</span>
+                      </p>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5" data-testid="exec-brand-breakdown">
+              <div className="flex items-center justify-between">
+                <h4 className="text-xs font-black uppercase text-slate-500">Sales by Brand Breakdown</h4>
+                <span className="text-[11px] font-bold text-amber-700">{(execMetrics.byBrand || []).length} {(execMetrics.byBrand || []).length === 1 ? 'brand' : 'brands'}</span>
+              </div>
+              {!execMetrics.byBrand || execMetrics.byBrand.length === 0 ? (
+                <p className="text-xs text-slate-400">No brand sales in selected range.</p>
+              ) : (
+                <div className="space-y-1.5 text-xs">
+                  {execMetrics.byBrand.map((b) => (
+                    <button
+                      key={b.brand}
+                      type="button"
+                      onClick={() => setDrilldownFilter({ type: 'brand', label: b.brand })}
+                      className="w-full text-left space-y-1 p-2 -mx-2 rounded-xl hover:bg-amber-50/70 transition-colors border-b border-slate-100 last:border-b-0 cursor-pointer group"
+                      title={`Click to view ${b.brand} orders`}
+                    >
+                      <div className="flex justify-between items-baseline">
+                        <span className="font-bold text-slate-800 group-hover:text-amber-800">
+                          {b.brand} <span className="text-slate-400 font-semibold">({b.count} · {b.sharePct}%)</span>
+                        </span>
+                        <span className="font-black text-slate-900">KES {b.amount.toLocaleString()}</span>
+                      </div>
+                      <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                        <div className="h-full bg-amber-500" style={{ width: `${b.sharePct}%` }} />
+                      </div>
+                      <p className="text-[10px] font-semibold text-slate-500">
+                        Paid: <span className="font-bold text-slate-700">KES {(b.paidAmount || 0).toLocaleString()}</span>
                       </p>
                     </button>
                   ))}
