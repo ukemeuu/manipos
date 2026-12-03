@@ -420,7 +420,7 @@ export function CustomersCrmView({
 
   return (
     <div className="space-y-5">
-      {/* Header & Top Orda Tabs */}
+      {/* Header & Top ManiPos Tabs */}
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
         <div>
           <div className="flex items-center gap-2">

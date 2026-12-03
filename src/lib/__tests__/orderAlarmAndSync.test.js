@@ -11,7 +11,7 @@ import {
   classifyOrderBucket,
   canReturnOrder,
   summarizeOrdersCumulativeTotals,
-} from '../../components/orda/LiveOrdersView';
+} from '../../components/manipos/LiveOrdersView';
 import {
   buildCashierSlipsHTML,
   buildKitchenSlipsHTML,

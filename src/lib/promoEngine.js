@@ -60,7 +60,7 @@ export function computeItemDiscountedPrice(item, promo) {
 }
 
 /**
- * Compute discount & delivery savings from an Orda 5-rule promotion record.
+ * Compute discount & delivery savings from an ManiPos 5-rule promotion record.
  * Supports:
  * - cart_percent (`Percentage Discount On Cart (Subtotal)`)
  * - cart_fixed (`Fixed Discount On Cart`)
@@ -208,7 +208,7 @@ export function evaluatePromotionDiscount({
 }
 
 /**
- * Ray-casting point-in-polygon check for Orda Geo-Delivery Polygon Zones.
+ * Ray-casting point-in-polygon check for ManiPos Geo-Delivery Polygon Zones.
  * Expects `polygon` array of `{ lat, lng }` or `[lng, lat]` pairs.
  */
 export function isPointInPolygon(lat, lng, polygon = []) {

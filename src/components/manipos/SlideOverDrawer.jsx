@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { X } from 'lucide-react';
 
 /**
- * Reusable right-hand slide-over drawer matching Orda Africa's create/inspect UX
+ * Reusable right-hand slide-over drawer matching ManiPos's create/inspect UX
  * so operators retain table and list context while editing or reviewing details.
  */
 export function SlideOverDrawer({ open, onClose, title, subtitle, widthClass = 'max-w-xl', footer, children }) {

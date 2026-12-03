@@ -12,7 +12,7 @@ const inputCls =
   'w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-400/25 focus:border-amber-400';
 const labelCls = 'block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1';
 
-export function OrdaCatalogView({
+export function ManiPosCatalogView({
   restaurantId,
   branches = [],
   brands = [],
@@ -801,7 +801,7 @@ export function OrdaCatalogView({
         />
       )}
 
-      {/* Slide-Over: New / Edit Item Drawer (Orda exact fields) */}
+      {/* Slide-Over: New / Edit Item Drawer (ManiPos exact fields) */}
       <SlideOverDrawer
         open={Boolean(itemDrawer)}
         onClose={() => setItemDrawer(null)}
@@ -867,7 +867,7 @@ export function OrdaCatalogView({
               </div>
             </div>
 
-            {/* Orda Item Flags */}
+            {/* ManiPos Item Flags */}
             <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 grid grid-cols-2 gap-3 text-xs font-semibold text-slate-700">
               {[
                 { key: 'is_available', label: 'Available for ordering' },

@@ -1507,7 +1507,7 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                 .maybeSingle();
 
             if (error || !data) {
-                // Also check pos_discounts scoped to this tenant (supports all 5 Orda rules)
+                // Also check pos_discounts scoped to this tenant (supports all 5 ManiPos rules)
                 const { data: discData } = await supabase
                     .from('pos_discounts')
                     .select('*')

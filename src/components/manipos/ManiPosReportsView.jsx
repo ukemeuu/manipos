@@ -78,7 +78,7 @@ const orderItemsOf = getOrderItemsList;
 const isCompletedOrder = isCompletedOrderStatus;
 const isSalesValidOrder = (o) => !isExcludedFromSales(o);
 
-export function OrdaReportsView({
+export function ManiPosReportsView({
   reportKey = 'overview', // 'overview' | 'transactions' | 'sales' | 'tax' | 'eod' | 'discounts' | 'pos'
   onSelectReport,
   onDateRangeChange,

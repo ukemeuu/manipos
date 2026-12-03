@@ -1,7 +1,7 @@
 /**
- * Centralized Interface B (Orda shell) routing & RBAC helper.
+ * Centralized Interface B (ManiPos shell) routing & RBAC helper.
  * Legacy Interface A (PosTerminal.jsx) is abolished for restaurant operations:
- * all admins and floor/cashier staff operate inside the Orda shell with role-scoped modules.
+ * all admins and floor/cashier staff operate inside the ManiPos shell with role-scoped modules.
  */
 
 export function isAdminAccount(staffUser) {
@@ -80,7 +80,7 @@ export function buildAppUrl(page, extra = {}, currentHref = null) {
   }
 }
 
-export function resolveModuleForOrdaTab(tabParam = '') {
+export function resolveModuleForManiPosTab(tabParam = '') {
   const tab = String(tabParam || '').toLowerCase().trim();
   if (!tab || tab === 'orders' || tab === 'pos') return 'orders';
   if (DASHBOARD_TABS.has(tab)) return 'dashboard';
@@ -113,13 +113,13 @@ export function canAccessMenuModule({ staffUser, permissions = [] } = {}) {
   return MENU_ENABLED_STAFF_ROLES.has(role);
 }
 
-export function resolveOrdaEntryState({ staffUser, requestedRoute = '', tabParam = '', permissions = [] }) {
+export function resolveManiPosEntryState({ staffUser, requestedRoute = '', tabParam = '', permissions = [] }) {
   const isAdmin = isAdminAccount(staffUser);
   const route = String(requestedRoute || '').toLowerCase().trim();
   const tab = String(tabParam || '').toLowerCase().trim();
 
   // Floor & cashier roles (or explicit ?page=pos / ?page=terminal) enter
-  // straight into the Orda Web POS order-taking register, while permitting
+  // straight into the ManiPos Web POS order-taking register, while permitting
   // deep-link access to the operational Menu builder when ?tab=menu is open.
   if (!isAdmin) {
     if (tab === 'menu' && canAccessMenuModule({ staffUser, permissions })) {
@@ -143,7 +143,7 @@ export function resolveOrdaEntryState({ staffUser, requestedRoute = '', tabParam
   }
 
   if (tab && tab !== 'orders' && tab !== 'pos') {
-    const activeModule = resolveModuleForOrdaTab(tab);
+    const activeModule = resolveModuleForManiPosTab(tab);
     return { isAdmin: true, activeModule, activeTab: tab, initialWebPos: false };
   }
 
@@ -154,7 +154,7 @@ export function resolveOrdaEntryState({ staffUser, requestedRoute = '', tabParam
   return { isAdmin: true, activeModule: 'orders', activeTab: 'orders', initialWebPos: false };
 }
 
-export function getVisibleOrdaRailIds({ staffUser, permissions = [] }) {
+export function getVisibleManiPosRailIds({ staffUser, permissions = [] }) {
   const isAdmin = isAdminAccount(staffUser);
   if (isAdmin) {
     return ['orders', 'dashboard', 'customers', 'menu', 'feedback', 'storefront', 'settings', 'wallet', 'inventory', 'expenses', 'hr', 'account'];

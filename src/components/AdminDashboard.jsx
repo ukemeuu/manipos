@@ -76,32 +76,32 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import { getLocalAuditLogs } from '../lib/auditLogger';
 import { PERMISSION_GROUPS, currentPermissions, roleDefaults, can } from '../lib/permissions';
-import { LiveOrdersView, computeOrderBucketCounts } from './orda/LiveOrdersView';
-import { CloseStoreModal } from './orda/LocationsManagerView';
-import { CatalogCategoriesCard } from './orda/CatalogCategoriesCard';
+import { LiveOrdersView, computeOrderBucketCounts } from './manipos/LiveOrdersView';
+import { CloseStoreModal } from './manipos/LocationsManagerView';
+import { CatalogCategoriesCard } from './manipos/CatalogCategoriesCard';
 import { ChangePasswordModal } from './ChangePasswordModal';
-const OrdaCatalogView = lazy(() => import('./orda/OrdaCatalogView').then(m => ({ default: m.OrdaCatalogView })));
-const WebPosView = lazy(() => import('./orda/WebPosView').then(m => ({ default: m.WebPosView })));
-const LocationsManagerView = lazy(() => import('./orda/LocationsManagerView').then(m => ({ default: m.LocationsManagerView })));
-const OrdaReportsView = lazy(() => import('./orda/OrdaReportsView').then(m => ({ default: m.OrdaReportsView })));
-const StaffOrdersDashboardView = lazy(() => import('./orda/StaffOrdersDashboardView').then(m => ({ default: m.StaffOrdersDashboardView })));
-const OrderAndPaymentSettingsView = lazy(() => import('./orda/OrderAndPaymentSettingsView').then(m => ({ default: m.OrderAndPaymentSettingsView })));
-const CustomersCrmView = lazy(() => import('./orda/CustomersCrmView').then(m => ({ default: m.CustomersCrmView })));
-const PromotionsVouchersLoyaltyView = lazy(() => import('./orda/PromotionsVouchersLoyaltyView').then(m => ({ default: m.PromotionsVouchersLoyaltyView })));
-const DeliveryAreasView = lazy(() => import('./orda/DeliveryAreasView').then(m => ({ default: m.DeliveryAreasView })));
-const OrdaInventoryErpView = lazy(() => import('./orda/OrdaInventoryErpView').then(m => ({ default: m.OrdaInventoryErpView })));
-const WalletBillingView = lazy(() => import('./orda/WalletBillingView').then(m => ({ default: m.WalletBillingView })));
-const IntegrationsAndOmnichannelView = lazy(() => import('./orda/IntegrationsAndOmnichannelView').then(m => ({ default: m.IntegrationsAndOmnichannelView })));
-const TeamRolesAndAccountView = lazy(() => import('./orda/TeamRolesAndAccountView').then(m => ({ default: m.TeamRolesAndAccountView })));
-const TableManagementView = lazy(() => import('./orda/TableManagementView').then(m => ({ default: m.TableManagementView })));
-const HrAndStaffPortalView = lazy(() => import('./orda/HrAndStaffPortalView').then(m => ({ default: m.HrAndStaffPortalView })));
-const PojOperationsView = lazy(() => import('./orda/PojOperationsView').then(m => ({ default: m.PojOperationsView })));
-const OrdaMicrositeView = lazy(() => import('./orda/OrdaMicrositeView').then(m => ({ default: m.OrdaMicrositeView })));
+const ManiPosCatalogView = lazy(() => import('./manipos/ManiPosCatalogView').then(m => ({ default: m.ManiPosCatalogView })));
+const WebPosView = lazy(() => import('./manipos/WebPosView').then(m => ({ default: m.WebPosView })));
+const LocationsManagerView = lazy(() => import('./manipos/LocationsManagerView').then(m => ({ default: m.LocationsManagerView })));
+const ManiPosReportsView = lazy(() => import('./manipos/ManiPosReportsView').then(m => ({ default: m.ManiPosReportsView })));
+const StaffOrdersDashboardView = lazy(() => import('./manipos/StaffOrdersDashboardView').then(m => ({ default: m.StaffOrdersDashboardView })));
+const OrderAndPaymentSettingsView = lazy(() => import('./manipos/OrderAndPaymentSettingsView').then(m => ({ default: m.OrderAndPaymentSettingsView })));
+const CustomersCrmView = lazy(() => import('./manipos/CustomersCrmView').then(m => ({ default: m.CustomersCrmView })));
+const PromotionsVouchersLoyaltyView = lazy(() => import('./manipos/PromotionsVouchersLoyaltyView').then(m => ({ default: m.PromotionsVouchersLoyaltyView })));
+const DeliveryAreasView = lazy(() => import('./manipos/DeliveryAreasView').then(m => ({ default: m.DeliveryAreasView })));
+const ManiPosInventoryErpView = lazy(() => import('./manipos/ManiPosInventoryErpView').then(m => ({ default: m.ManiPosInventoryErpView })));
+const WalletBillingView = lazy(() => import('./manipos/WalletBillingView').then(m => ({ default: m.WalletBillingView })));
+const IntegrationsAndOmnichannelView = lazy(() => import('./manipos/IntegrationsAndOmnichannelView').then(m => ({ default: m.IntegrationsAndOmnichannelView })));
+const TeamRolesAndAccountView = lazy(() => import('./manipos/TeamRolesAndAccountView').then(m => ({ default: m.TeamRolesAndAccountView })));
+const TableManagementView = lazy(() => import('./manipos/TableManagementView').then(m => ({ default: m.TableManagementView })));
+const HrAndStaffPortalView = lazy(() => import('./manipos/HrAndStaffPortalView').then(m => ({ default: m.HrAndStaffPortalView })));
+const PojOperationsView = lazy(() => import('./manipos/PojOperationsView').then(m => ({ default: m.PojOperationsView })));
+const ManiPosMicrositeView = lazy(() => import('./manipos/ManiPosMicrositeView').then(m => ({ default: m.ManiPosMicrositeView })));
 import { getTenantInfo } from '../lib/tenant';
 const FeedbackDashboardView = lazy(() => import('./FeedbackDashboardView').then(m => ({ default: m.FeedbackDashboardView })));
 import { applyOrderStatusUpdate, fetchPojOrdersForRange, mergeOrdersWithPoj } from '../services/data/pojSyncService';
 import { authenticateStaffQuickPin } from '../services/data/staffService';
-import { isAdminAccount, resolveOrdaEntryState, getVisibleOrdaRailIds, buildAppUrl } from '../lib/posRouting';
+import { isAdminAccount, resolveManiPosEntryState, getVisibleManiPosRailIds, buildAppUrl } from '../lib/posRouting';
 import { loadReceiptBrandForTenant, getPrinterPrefs, setPrinterPrefs, getAutoPrintPrefs, setAutoPrintPrefs, printZReport, printCashierSlips } from '../lib/posPrintService';
 import {
   getBusinessDayStartIso,
@@ -194,7 +194,7 @@ export function AdminDashboard({
       pageParam = sp.get('page') || '';
     } catch (_) { }
     const requestedRoute = initialView === 'pos' ? 'pos' : pageParam;
-    return resolveOrdaEntryState({
+    return resolveManiPosEntryState({
       staffUser: effectiveStaffUser,
       requestedRoute,
       tabParam,
@@ -425,7 +425,7 @@ export function AdminDashboard({
     };
   }, []);
 
-  const syncUrlForOrdaState = (nextModule, nextTab, isWebPos = false, { replace = false } = {}) => {
+  const syncUrlForManiPosState = (nextModule, nextTab, isWebPos = false, { replace = false } = {}) => {
     if (typeof window === 'undefined') return;
     try {
       const url = new URL(window.location.href);
@@ -461,7 +461,7 @@ export function AdminDashboard({
     const onPopState = () => {
       try {
         const sp = new URLSearchParams(window.location.search);
-        const nextEntry = resolveOrdaEntryState({
+        const nextEntry = resolveManiPosEntryState({
           staffUser: effectiveStaffUser,
           requestedRoute: sp.get('page') || '',
           tabParam: sp.get('tab') || '',
@@ -477,7 +477,7 @@ export function AdminDashboard({
 
   // Ensure initial URL query matches the resolved active module/POS view on entry
   useEffect(() => {
-    syncUrlForOrdaState(activeModule, activeTab, showWebPos, { replace: true });
+    syncUrlForManiPosState(activeModule, activeTab, showWebPos, { replace: true });
   }, []);
 
   // Auto-accept pending microsite orders when Auto-Accept toggle is ON
@@ -639,14 +639,14 @@ export function AdminDashboard({
             if (activeTab === 'onboarding' && isAdmin) {
               setActiveTab('orders');
               setActiveModule('orders');
-              syncUrlForOrdaState('orders', 'orders', showWebPos, { replace: true });
+              syncUrlForManiPosState('orders', 'orders', showWebPos, { replace: true });
             }
           } else if (isAdmin) {
             setSetupCompleted(false);
             localStorage.removeItem(setupCompletedKey());
             setActiveTab('onboarding');
             setActiveModule('dashboard');
-            syncUrlForOrdaState('dashboard', 'onboarding', false, { replace: true });
+            syncUrlForManiPosState('dashboard', 'onboarding', false, { replace: true });
           }
         } else if (currentRestaurantId && isAdmin) {
           try {
@@ -668,7 +668,7 @@ export function AdminDashboard({
           localStorage.removeItem(setupCompletedKey());
           setActiveTab('onboarding');
           setActiveModule('dashboard');
-          syncUrlForOrdaState('dashboard', 'onboarding', false, { replace: true });
+          syncUrlForManiPosState('dashboard', 'onboarding', false, { replace: true });
         }
       }
 
@@ -888,7 +888,7 @@ export function AdminDashboard({
         setActiveModule('orders');
         setActiveTab('orders');
         setShowWebPos(true);
-        syncUrlForOrdaState('orders', 'orders', true, { replace: true });
+        syncUrlForManiPosState('orders', 'orders', true, { replace: true });
       }
     } catch (err) {
       setLockError(err.message || 'PIN verification failed.');
@@ -1519,7 +1519,7 @@ export function AdminDashboard({
   const perms = currentPermissions();
   const canDo = (permission) => perms.includes(permission);
   const visibleRailIds = useMemo(
-    () => getVisibleOrdaRailIds({ staffUser: effectiveStaffUser, permissions: perms }),
+    () => getVisibleManiPosRailIds({ staffUser: effectiveStaffUser, permissions: perms }),
     [effectiveStaffUser, perms]
   );
 
@@ -1573,7 +1573,7 @@ export function AdminDashboard({
     setSettleTargetOrder(null);
     setActiveModule(mod);
     if (tab) setActiveTab(tab);
-    syncUrlForOrdaState(mod, nextTab, false);
+    syncUrlForManiPosState(mod, nextTab, false);
   };
 
   const ORDER_BUCKETS = [
@@ -1701,7 +1701,7 @@ export function AdminDashboard({
         </div>
       </nav>
 
-      {/* 2. CONTEXTUAL SECONDARY WHITE SIDEBAR (ORDA SUB-NAVIGATION) */}
+      {/* 2. CONTEXTUAL SECONDARY WHITE SIDEBAR (MANIPOS SUB-NAVIGATION) */}
       <aside className="w-60 bg-white border-r border-slate-200 hidden md:flex flex-col shrink-0 z-20">
         <div className="px-4 py-4 border-b border-slate-100">
           <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">
@@ -1740,7 +1740,7 @@ export function AdminDashboard({
                       setSettleTargetOrder(null);
                       setActiveTab('orders');
                       setOrderBucket(b.id);
-                      syncUrlForOrdaState('orders', 'orders', false);
+                      syncUrlForManiPosState('orders', 'orders', false);
                     }}
                     className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition ${selected
                       ? 'bg-amber-50 text-slate-900 border border-amber-200'
@@ -2254,7 +2254,7 @@ export function AdminDashboard({
 
       {/* 3. RIGHT WORKSPACE COLUMN */}
       <div className="flex-1 flex flex-col min-w-0 min-h-[100dvh] md:h-screen overflow-hidden">
-        {/* ORDA TOP HEADER */}
+        {/* MANIPOS TOP HEADER */}
         <header className="bg-white border-b border-slate-200 px-3 sm:px-5 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 shrink-0 z-10">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 sm:flex-initial">
             <button
@@ -2308,7 +2308,7 @@ export function AdminDashboard({
                 setSettleTargetOrder(null);
                 setShowWebPos((v) => {
                   const next = !v;
-                  syncUrlForOrdaState('orders', 'orders', next);
+                  syncUrlForManiPosState('orders', 'orders', next);
                   return next;
                 });
               }}
@@ -2424,7 +2424,7 @@ export function AdminDashboard({
                     setSettleTargetOrder(null);
                     setActiveTab('orders');
                     setOrderBucket(b.id);
-                    syncUrlForOrdaState('orders', 'orders', false);
+                    syncUrlForManiPosState('orders', 'orders', false);
                   }}
                   className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition cursor-pointer ${
                     selected
@@ -2500,7 +2500,7 @@ export function AdminDashboard({
                 setSettleTargetOrder(null);
                 setActiveModule('orders');
                 setActiveTab('orders');
-                syncUrlForOrdaState('orders', 'orders', false);
+                syncUrlForManiPosState('orders', 'orders', false);
               }}
               onOrderPlaced={() => fetchDashboardData({ silent: true })}
             />
@@ -2532,16 +2532,16 @@ export function AdminDashboard({
               onCreateOrder={() => {
                 setSettleTargetOrder(null);
                 setShowWebPos(true);
-                syncUrlForOrdaState('orders', 'orders', true);
+                syncUrlForManiPosState('orders', 'orders', true);
               }}
               onResumeOpenOrder={(order) => {
                 setSettleTargetOrder(order);
                 setShowWebPos(true);
-                syncUrlForOrdaState('orders', 'orders', true);
+                syncUrlForManiPosState('orders', 'orders', true);
               }}
             />
           ) : activeTab === 'reports' ? (
-            <OrdaReportsView
+            <ManiPosReportsView
               reportKey={reportSubTab}
               onSelectReport={setReportSubTab}
               onDateRangeChange={handleFetchDateRange}
@@ -2570,7 +2570,7 @@ export function AdminDashboard({
               onSettingsUpdated={fetchDashboardData}
             />
           ) : activeTab === 'storefront' ? (
-            <OrdaMicrositeView
+            <ManiPosMicrositeView
               restaurantId={activeRestaurantId}
               restaurantName={profileName || restaurantName}
               tenantSlug={tenantSlug}
@@ -2609,7 +2609,7 @@ export function AdminDashboard({
               }}
             />
           ) : activeTab === 'inventory' ? (
-            <OrdaInventoryErpView
+            <ManiPosInventoryErpView
               mode={invSection}
               restaurantId={activeRestaurantId}
               restaurantName={profileName || restaurantName}
@@ -2797,7 +2797,7 @@ export function AdminDashboard({
                             setActiveModule('orders');
                             setActiveTab('orders');
                             setShowWebPos(true);
-                            syncUrlForOrdaState('orders', 'orders', true);
+                            syncUrlForManiPosState('orders', 'orders', true);
                           }}
                           className="px-6 py-3 bg-amber-400 text-slate-950 text-sm font-black rounded-xl hover:bg-amber-300 shadow-xl shadow-amber-400/10 flex items-center gap-2 transition-all cursor-pointer"
                         >
@@ -3018,7 +3018,7 @@ export function AdminDashboard({
                         disabled={submitting}
                       />
                     </div>
-                    <OrdaCatalogView
+                    <ManiPosCatalogView
                       restaurantId={activeRestaurantId}
                       branches={branches}
                       brands={brands}

@@ -37,8 +37,8 @@ const KitchenDisplay = lazy(() => import('./components/KitchenDisplay').then(m =
 const FloorPlanView = lazy(() => import('./components/FloorPlanView').then(m => ({ default: m.FloorPlanView })));
 const InventoryView = lazy(() => import('./components/InventoryView').then(m => ({ default: m.InventoryView })));
 const RestaurantDirectory = lazy(() => import('./components/RestaurantDirectory').then(m => ({ default: m.RestaurantDirectory })));
-const HrAndStaffPortalView = lazy(() => import('./components/orda/HrAndStaffPortalView').then(m => ({ default: m.HrAndStaffPortalView })));
-const PojOperationsView = lazy(() => import('./components/orda/PojOperationsView').then(m => ({ default: m.PojOperationsView })));
+const HrAndStaffPortalView = lazy(() => import('./components/manipos/HrAndStaffPortalView').then(m => ({ default: m.HrAndStaffPortalView })));
+const PojOperationsView = lazy(() => import('./components/manipos/PojOperationsView').then(m => ({ default: m.PojOperationsView })));
 const TraderInvoicesApp = lazy(() => import('./components/invoices/TraderInvoicesApp').then(m => ({ default: m.TraderInvoicesApp })));
 const PublicTraderInvoiceView = lazy(() => import('./components/invoices/PublicTraderInvoiceView').then(m => ({ default: m.PublicTraderInvoiceView })));
 
@@ -121,7 +121,7 @@ function resolveRoute() {
 
 const OPERATIONAL_ROUTES = new Set(['kds', 'floor', 'inventory']);
 
-// Legacy #menu-builder route: the catalog now lives in the Orda admin menu.
+// Legacy #menu-builder route: the catalog now lives in the ManiPos admin menu.
 // Rewrite the location in place (keeping ?tenant=...) and let the router
 // re-render. A full window.location.replace() here dropped the tenant param,
 // and pos.manipos.com treats a URL without it as the generic login host — which
@@ -722,7 +722,7 @@ function App() {
   };
 
   const openModule = (page) => {
-    // Menu Builder is now the "menu" tab of the Orda admin shell, not a
+    // Menu Builder is now the "menu" tab of the ManiPos admin shell, not a
     // standalone page. Route straight to it and keep the tenant param.
     if (page === 'menu-builder' || page === 'menu-build') {
       goTo('dashboard', buildAppUrl('dashboard', { tab: 'menu' }));
@@ -852,7 +852,7 @@ function App() {
     );
   }
 
-  // ROUTE 0.65: Legacy menu builder redirect (consolidated into Orda catalog)
+  // ROUTE 0.65: Legacy menu builder redirect (consolidated into ManiPos catalog)
   if (currentRoute === 'menu-builder') {
     return <LegacyMenuBuilderRedirect />;
   }

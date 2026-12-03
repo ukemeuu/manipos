@@ -1,5 +1,5 @@
 /**
- * Pure aggregation helpers for OrdaReportsView Executive Dashboard.
+ * Pure aggregation helpers for ManiPosReportsView Executive Dashboard.
  * Ensures today's active kitchen/POS orders (Preparing, Accepted, Ready, Paid App)
  * are included accurately alongside Completed orders, while excluding only
  * Cancelled / Declined / Returned / Voided / Failed orders from gross sales.

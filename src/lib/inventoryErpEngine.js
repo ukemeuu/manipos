@@ -1,6 +1,6 @@
 import { supabase } from './supabase';
 
-export const ORDA_UNITS = [
+export const MANIPOS_UNITS = [
   'Bottle',
   'bunch',
   'cont',
@@ -20,7 +20,7 @@ export const ORDA_UNITS = [
   'tin',
 ];
 
-export const ORDA_MOVEMENT_TYPES = [
+export const MANIPOS_MOVEMENT_TYPES = [
   'Order Depletion',
   'Purchase',
   'Outbound transfer',
@@ -32,7 +32,7 @@ export const ORDA_MOVEMENT_TYPES = [
   'Reconciliation',
 ];
 
-export const ORDA_SHRINKAGE_REASONS = [
+export const MANIPOS_SHRINKAGE_REASONS = [
   'Waste during Transit',
   'Spoilt Inventory',
   'Usable Inventory',
@@ -138,7 +138,7 @@ export async function syncAuto86MenuAvailability(restaurantId) {
 }
 
 /**
- * Record an Orda stock movement & update inventory_items.quantity (+ optional store_stock balance).
+ * Record an ManiPos stock movement & update inventory_items.quantity (+ optional store_stock balance).
  */
 export async function recordInventoryMovement({
   restaurantId,

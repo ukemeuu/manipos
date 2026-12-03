@@ -1386,7 +1386,7 @@ export function LiveOrdersView({
                   )}
                 </div>
 
-                {/* Orda-style Full-Height Action Buttons */}
+                {/* ManiPos-style Full-Height Action Buttons */}
                 {(bucket === 'new') && isMicrositeOrder(order) && (
                   <div className="flex md:flex-col border-t md:border-t-0 md:border-l border-slate-200 md:w-32 shrink-0">
                     <button

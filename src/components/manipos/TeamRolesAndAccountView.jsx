@@ -6,7 +6,7 @@ import {
 import { supabase } from '../../lib/supabase';
 import { SlideOverDrawer } from './SlideOverDrawer';
 
-export const ORDA_8_MODULES = [
+export const MANIPOS_8_MODULES = [
   { id: 'orders', label: 'Orders & Live Dispatch' },
   { id: 'dashboard', label: 'Dashboard & Reports' },
   { id: 'customers', label: 'Customers, CRM & Loyalty' },
@@ -17,7 +17,7 @@ export const ORDA_8_MODULES = [
   { id: 'account', label: 'Account & Support PIN' },
 ];
 
-export const ORDA_24_POS_PERMISSIONS = [
+export const MANIPOS_24_POS_PERMISSIONS = [
   'Accept & Decline Incoming Orders',
   'Create New POS Orders',
   'Save & Reopen Pending Open Tabs',
@@ -64,8 +64,8 @@ export function TeamRolesAndAccountView({
   const [roleForm, setRoleForm] = useState({
     name: '',
     description: '',
-    module_permissions: Object.fromEntries(ORDA_8_MODULES.map((m) => [m.id, true])),
-    pos_permissions: [...ORDA_24_POS_PERMISSIONS.slice(0, 12)],
+    module_permissions: Object.fromEntries(MANIPOS_8_MODULES.map((m) => [m.id, true])),
+    pos_permissions: [...MANIPOS_24_POS_PERMISSIONS.slice(0, 12)],
   });
 
   // Password & Support PIN states
@@ -100,7 +100,7 @@ export function TeamRolesAndAccountView({
       setRoleForm({
         name: existing.name || '',
         description: existing.description || '',
-        module_permissions: existing.module_permissions || Object.fromEntries(ORDA_8_MODULES.map((m) => [m.id, false])),
+        module_permissions: existing.module_permissions || Object.fromEntries(MANIPOS_8_MODULES.map((m) => [m.id, false])),
         pos_permissions: Array.isArray(existing.pos_permissions) ? existing.pos_permissions : [],
       });
     } else {
@@ -108,8 +108,8 @@ export function TeamRolesAndAccountView({
       setRoleForm({
         name: '',
         description: '',
-        module_permissions: Object.fromEntries(ORDA_8_MODULES.map((m) => [m.id, m.id === 'orders'])),
-        pos_permissions: ORDA_24_POS_PERMISSIONS.slice(0, 8),
+        module_permissions: Object.fromEntries(MANIPOS_8_MODULES.map((m) => [m.id, m.id === 'orders'])),
+        pos_permissions: MANIPOS_24_POS_PERMISSIONS.slice(0, 8),
       });
     }
   };
@@ -528,7 +528,7 @@ export function TeamRolesAndAccountView({
           <div className="space-y-2 border-t border-slate-100 pt-3">
             <p className="font-black text-slate-900">8 Backoffice Modules</p>
             <div className="grid grid-cols-1 gap-1.5">
-              {ORDA_8_MODULES.map((m) => (
+              {MANIPOS_8_MODULES.map((m) => (
                 <label key={m.id} className="flex items-center gap-2 p-2 rounded-lg bg-slate-50 border border-slate-200">
                   <input
                     type="checkbox"
@@ -554,7 +554,7 @@ export function TeamRolesAndAccountView({
                 onClick={() =>
                   setRoleForm((p) => ({
                     ...p,
-                    pos_permissions: p.pos_permissions.length === 24 ? [] : [...ORDA_24_POS_PERMISSIONS],
+                    pos_permissions: p.pos_permissions.length === 24 ? [] : [...MANIPOS_24_POS_PERMISSIONS],
                   }))
                 }
                 className="text-amber-700 font-bold hover:underline"
@@ -563,7 +563,7 @@ export function TeamRolesAndAccountView({
               </button>
             </div>
             <div className="max-h-60 overflow-y-auto space-y-1 pr-1">
-              {ORDA_24_POS_PERMISSIONS.map((perm) => {
+              {MANIPOS_24_POS_PERMISSIONS.map((perm) => {
                 const checked = roleForm.pos_permissions.includes(perm);
                 return (
                   <label key={perm} className="flex items-center gap-2 p-1.5 rounded hover:bg-slate-50">

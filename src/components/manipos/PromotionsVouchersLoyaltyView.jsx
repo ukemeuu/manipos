@@ -387,7 +387,7 @@ export function PromotionsVouchersLoyaltyView({
             </div>
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
-            5 Orda promotion rule types, conditional restrictions, KES vouchers, loyalty earn rules, and preserved ManiPOS creator tracking.
+            5 ManiPos promotion rule types, conditional restrictions, KES vouchers, loyalty earn rules, and preserved ManiPOS creator tracking.
           </p>
         </div>
 
@@ -643,7 +643,7 @@ export function PromotionsVouchersLoyaltyView({
         open={Boolean(promoDrawer)}
         onClose={() => setPromoDrawer(null)}
         title={promoDrawer === 'new' ? 'Create Promotion' : 'Edit Promotion'}
-        subtitle="Configure Orda 5-type rule, conditional caps, fulfilment & payment constraints"
+        subtitle="Configure ManiPos 5-type rule, conditional caps, fulfilment & payment constraints"
       >
         <form onSubmit={savePromotion} className="space-y-4 text-xs">
           <div>

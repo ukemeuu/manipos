@@ -1,0 +1,239 @@
+{
+  "store": {
+    "name": "Little Lagos, Nigerian Restaurant",
+    "slug": "littlelagos",
+    "address": "Four Points By Sheraton-Nairobi Hurlingham, Emea 00100, Nairobi 00100",
+    "rating": 4.0,
+    "rating_count": "120+",
+    "delivery_time": "15 min",
+    "delivery_fee_kes": 150,
+    "min_order_kes": 300,
+    "hours": "10:00 AM – 9:00 PM",
+    "cuisines": ["Nigerian", "Soup", "Fried Foods"],
+    "price_tier": "$$",
+    "cover_image_url": "https://tb-static.uber.com/prod/image-proc/processed_images/dacbe46fa391dd17951c771d28485b9f/268ee1a1296808aa6eae11eb597de84d.jpeg",
+    "logo_url": "/lagos_logo.png"
+  },
+  "categories": [
+    "Bites",
+    "Main Dishes",
+    "Sides and Extras",
+    "Drinks",
+    "SHARING DEALS"
+  ],
+  "items": [
+    {
+      "category": "Bites",
+      "name": "Goat Meat Pepper Soup (small)",
+      "description": "Goat pieces in a light, peppery broth; classic Nigerian pepper soup. Small portion.",
+      "price": 1290,
+      "image_url": "https://tb-static.uber.com/prod/image-proc/processed_images/173f1e98f224e2d44defcae9476de5e9/70aa2a4db7f990373ca9c376323e3dea.jpeg"
+    },
+    {
+      "category": "Bites",
+      "name": "Puff Puff Snacks (4 pieces)",
+      "description": "Four golden puff-puff dough balls, soft and fluffy.",
+      "price": 450,
+      "image_url": "https://tb-static.uber.com/prod/image-proc/processed_images/ea9378d2f9fefcce36d0d87278d0dcdd/70aa2a4db7f990373ca9c376323e3dea.jpeg"
+    },
+    {
+      "category": "Bites",
+      "name": "Plantains (Fried)",
+      "description": "Plantain slices fried until golden and tender.",
+      "price": 500,
+      "image_url": "https://tb-static.uber.com/prod/image-proc/processed_images/d94d627ad9fd8dae5bab0f6d88aa20e1/70aa2a4db7f990373ca9c376323e3dea.jpeg"
+    },
+    {
+      "category": "Bites",
+      "name": "Grilled Beef Suya",
+      "description": "Skewered beef, grilled and coated in classic suya spice rub for bold, smoky flavour.",
+      "price": 500,
+      "image_url": "https://tb-static.uber.com/prod/image-proc/processed_images/97cfc66216fe6c725a7910ff3fc1f1e3/70aa2a4db7f990373ca9c376323e3dea.jpeg"
+    },
+    {
+      "category": "Bites",
+      "name": "Tilapia Pepper Soup (small)",
+      "description": "Tilapia pieces in a clear, peppery broth with chopped chilli and herbs.",
+      "price": 990,
+      "image_url": "https://tb-static.uber.com/prod/image-proc/processed_images/1db1339aedbf4eb3289bc168d4f09d90/70aa2a4db7f990373ca9c376323e3dea.jpeg"
+    },
+    {
+      "category": "Bites",
+      "name": "Handcrafted Samosas (5 packs)",
+      "description": "Golden, handcrafted triangular pastry samosas. Sold in 5 packs.",
+      "price": 490,
+      "image_url": "https://tb-static.uber.com/prod/image-proc/processed_images/8db9d0c4940e266f1e9f539012917ba3/70aa2a4db7f990373ca9c376323e3dea.jpeg"
+    },
+    {
+      "category": "Main Dishes",
+      "name": "Jollof Rice, Goat Meat and Plantain",
+      "description": "Jollof rice with goat meat in red stew, served with fried plantain.",
+      "price": 1950,
+      "image_url": "https://tb-static.uber.com/prod/image-proc/processed_images/ecbc7c32994a53ac113ad3f6792a4f12/70aa2a4db7f990373ca9c376323e3dea.jpeg"
+    },
+    {
+      "category": "Main Dishes",
+      "name": "Ogbono Soup and Eba",
+      "description": "Ground ogbono (wild mango seed) soup with assorted meats, served with eba (garri) for classic dip-and-scoop eating.",
+      "price": 2200,
+      "image_url": "https://tb-static.uber.com/prod/image-proc/processed_images/22199dbc172a40e903a9645e4e474fa8/70aa2a4db7f990373ca9c376323e3dea.jpeg"
+    },
+    {
+      "category": "Main Dishes",
+      "name": "Okra Soup and Eba",
+      "description": "Thick okra soup with assorted meats, paired with eba (garri) for classic dip-and-scoop eating.",
+      "price": 1760,
+      "original_price": 2200,
+      "image_url": "https://tb-static.uber.com/prod/image-proc/processed_images/3fd1f07dc62aa4ae51991513e3d2ad1f/70aa2a4db7f990373ca9c376323e3dea.jpeg"
+    },
+    {
+      "category": "Main Dishes",
+      "name": "Egusi Soup with Swallow",
+      "description": "Ground melon seed soup with leafy greens and assorted meats, served with swallow.",
+      "price": 2100,
+      "image_url": "https://tb-static.uber.com/prod/image-proc/processed_images/2e53b342e7b47ea904458fe138fe225e/70aa2a4db7f990373ca9c376323e3dea.jpeg"
+    },
+    {
+      "category": "Main Dishes",
+      "name": "Rice, Beans and Stew",
+      "description": "White rice with black-eyed beans, served with rich beef stew.",
+      "price": 2200,
+      "image_url": "https://tb-static.uber.com/prod/image-proc/processed_images/e87b3111368daa2c2ea7d723189468c0/70aa2a4db7f990373ca9c376323e3dea.jpeg"
+    },
+    {
+      "category": "Main Dishes",
+      "name": "Jollof Rice with Chicken (small)",
+      "description": "Tomato-rich jollof rice served with chicken. Small portion.",
+      "price": 1280,
+      "original_price": 1600,
+      "image_url": "https://tb-static.uber.com/prod/image-proc/processed_images/801175bfa0c0154700c6e598f9b78aee/70aa2a4db7f990373ca9c376323e3dea.jpeg"
+    },
+    {
+      "category": "Main Dishes",
+      "name": "Fried Rice and Chicken",
+      "description": "Fried rice tossed with peas, carrots and spring onions, served with chicken pieces.",
+      "price": 1320,
+      "original_price": 1650,
+      "image_url": "https://tb-static.uber.com/prod/image-proc/processed_images/ffb7edbf6f09938d09e86089da30fd21/70aa2a4db7f990373ca9c376323e3dea.jpeg"
+    },
+    {
+      "category": "Main Dishes",
+      "name": "Jollof Pasta and Chicken",
+      "description": "Spaghetti in tomato and pepper jollof sauce, served with chicken pieces.",
+      "price": 1690,
+      "image_url": "https://tb-static.uber.com/prod/image-proc/processed_images/9cac8641468ce167d6aa9f80ac086b28/70aa2a4db7f990373ca9c376323e3dea.jpeg"
+    },
+    {
+      "category": "Main Dishes",
+      "name": "Native Palm Oil Rice",
+      "description": "Boiled rice simmered in palm oil with iru(locust beans), crayfish, smoked fish, onions, and pepper for a rich, authentic taste.",
+      "price": 1690,
+      "image_url": "https://tb-static.uber.com/prod/image-proc/processed_images/41b3db8fcbf1ccae7a2c30e9166f7376/70aa2a4db7f990373ca9c376323e3dea.jpeg"
+    },
+    {
+      "category": "Main Dishes",
+      "name": "Efo Riro with Swallow",
+      "description": "Classic Nigerian spinach stew (efo riro), served with swallow for dip-and-scoop eating.",
+      "price": 2050,
+      "image_url": null
+    },
+    {
+      "category": "Main Dishes",
+      "name": "Ewa Riro and Sweet Fried Plantain",
+      "description": "Classic Nigerian stewed beans served with sweet fried plantain.",
+      "price": 1650,
+      "image_url": null
+    },
+    {
+      "category": "Main Dishes",
+      "name": "Jollof rice, fried beef and plantain",
+      "description": "Jollof rice with fried beef and plantain, a classic West African combo.",
+      "price": 1600,
+      "image_url": null
+    },
+    {
+      "category": "Sides and Extras",
+      "name": "Poundo Yam",
+      "description": "Classic Nigerian swallow made from yam flour, smooth and elastic.",
+      "price": 1250,
+      "image_url": "https://tb-static.uber.com/prod/image-proc/processed_images/5102e181e231c2d6025db28856d3f4bc/70aa2a4db7f990373ca9c376323e3dea.jpeg"
+    },
+    {
+      "category": "Sides and Extras",
+      "name": "Eba",
+      "description": "Garri (cassava) dough made with hot water, molded into scoops; a classic Nigerian swallow side.",
+      "price": 650,
+      "image_url": "https://tb-static.uber.com/prod/image-proc/processed_images/d29dcc454ea2bdf1137c618c1809e737/70aa2a4db7f990373ca9c376323e3dea.jpeg"
+    },
+    {
+      "category": "Sides and Extras",
+      "name": "Coleslaw",
+      "description": "Shredded cabbage and carrots tossed in a creamy dressing.",
+      "price": 350,
+      "image_url": "https://tb-static.uber.com/prod/image-proc/processed_images/84effc01851030acbb18dc0a22b99af4/70aa2a4db7f990373ca9c376323e3dea.jpeg"
+    },
+    {
+      "category": "Sides and Extras",
+      "name": "Sauteed Spinach",
+      "description": "Spinach sautéed with onions for a tender, savoury side.",
+      "price": 350,
+      "image_url": "https://tb-static.uber.com/prod/image-proc/processed_images/328393ba57e85b3ff4a9d12c53076053/70aa2a4db7f990373ca9c376323e3dea.jpeg"
+    },
+    {
+      "category": "Sides and Extras",
+      "name": "Boiled Egg",
+      "description": "Peeled boiled egg, served plain as an extra.",
+      "price": 100,
+      "image_url": "https://tb-static.uber.com/prod/image-proc/processed_images/abb29871c481ae633bfe5e4e73c547b5/70aa2a4db7f990373ca9c376323e3dea.jpeg"
+    },
+    {
+      "category": "Sides and Extras",
+      "name": "Coconut Liver Fried Rice",
+      "description": "Side of fried rice with coconut and diced liver.",
+      "price": 1690,
+      "image_url": null
+    },
+    {
+      "category": "Drinks",
+      "name": "Juices",
+      "description": "Passion, mango and pineapple mint.",
+      "price": 450,
+      "image_url": "https://tb-static.uber.com/prod/image-proc/processed_images/99e1a359e73f5effa5247c242b50e5ce/70aa2a4db7f990373ca9c376323e3dea.jpeg"
+    },
+    {
+      "category": "Drinks",
+      "name": "Sodas",
+      "description": "Fanta, Coke and passion.",
+      "price": 150,
+      "image_url": "https://tb-static.uber.com/prod/image-proc/processed_images/8138a9a915601c0daf5a81a42f1f2444/70aa2a4db7f990373ca9c376323e3dea.jpeg"
+    },
+    {
+      "category": "Drinks",
+      "name": "Bottled Water",
+      "description": "",
+      "price": 450,
+      "image_url": "https://tb-static.uber.com/prod/image-proc/processed_images/92a90d7e59da26dec614ddb10882b5dd/70aa2a4db7f990373ca9c376323e3dea.jpeg"
+    },
+    {
+      "category": "SHARING DEALS",
+      "name": "4pcs Quarter Chicken + Jollof Platter",
+      "description": "4pcs sauced chicken, paired with Nigerian Jollof rice, golden fried plantain, and a refreshing soda.",
+      "price": 2400,
+      "image_url": "https://tb-static.uber.com/prod/image-proc/processed_images/5e918f5b94ac942ad3bddb34c2cfee84/70aa2a4db7f990373ca9c376323e3dea.jpeg"
+    },
+    {
+      "category": "SHARING DEALS",
+      "name": "12pcs Wings & Jollof Combo + 2 Soda",
+      "description": "12pcs sauced wings, 2 bowls of Jollof rice, golden plantain, and 2 sodas. Perfect for sharing!",
+      "price": 2850,
+      "image_url": "https://tb-static.uber.com/prod/image-proc/processed_images/8c2b1a4378bcacded03203588c6de7d6/70aa2a4db7f990373ca9c376323e3dea.jpeg"
+    },
+    {
+      "category": "SHARING DEALS",
+      "name": "Peppered Ponmo & Jollof Combo",
+      "description": "Peppered ponmo (cow skin) with tomato-rich jollof rice, served with golden fried plantain and sodas. Perfect for sharing.",
+      "price": 2800,
+      "image_url": "https://tb-static.uber.com/prod/image-proc/processed_images/b6115911830db0eb378c3d4197e667e9/70aa2a4db7f990373ca9c376323e3dea.jpeg"
+    }
+  ]
+}

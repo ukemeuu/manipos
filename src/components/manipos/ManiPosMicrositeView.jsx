@@ -28,7 +28,7 @@ function SectionCard({ icon: Icon, title, description, children }) {
   );
 }
 
-export function OrdaMicrositeView({
+export function ManiPosMicrositeView({
   restaurantId,
   restaurantName,
   tenantSlug = '',

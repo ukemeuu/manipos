@@ -288,7 +288,7 @@ export function LocationsManagerView({ restaurantId, restaurantName, tenantSlug,
 }
 
 /**
- * Orda-style Close Store (End of Day) modal:
+ * ManiPos-style Close Store (End of Day) modal:
  * Temporarily closes online ordering on storefront & records Next Opening Time.
  */
 export function CloseStoreModal({ open, onClose, restaurantId, restaurantName, currentlyClosed, nextOpeningAt, onUpdated }) {

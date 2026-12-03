@@ -193,7 +193,7 @@ export function OrderAndPaymentSettingsView({
         <div>
           <h2 className="text-xl font-black text-slate-900">Order Methods, Delivery Tiers & Void Controls</h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Orda `/settings/orders` parity: fulfillment availability, prep duration, distance fee tiers, and void rules.
+            ManiPos `/settings/orders` parity: fulfillment availability, prep duration, distance fee tiers, and void rules.
           </p>
         </div>
 
@@ -380,7 +380,7 @@ export function OrderAndPaymentSettingsView({
                 />
               </label>
               <div>
-                <label className={labelCls}>Void Window in Hours (Orda default: 168 hrs)</label>
+                <label className={labelCls}>Void Window in Hours (ManiPos default: 168 hrs)</label>
                 <input
                   type="number"
                   min="1"
@@ -412,7 +412,7 @@ export function OrderAndPaymentSettingsView({
       <div>
         <h2 className="text-xl font-black text-slate-900">Payment Settings, Tenders Matrix & Additional Charges</h2>
         <p className="text-xs text-slate-500 mt-0.5">
-          Orda `/settings/payment` parity: POS vs Microsite tenders, tax/service charge rules, and settlement payout account.
+          ManiPos `/settings/payment` parity: POS vs Microsite tenders, tax/service charge rules, and settlement payout account.
         </p>
       </div>
 

@@ -8,9 +8,9 @@ import jsPDF from 'jspdf';
 import { PojOperationsView } from './PojOperationsView';
 import { supabase, setTenantContext } from '../../lib/supabase';
 import {
-  ORDA_UNITS,
-  ORDA_MOVEMENT_TYPES,
-  ORDA_SHRINKAGE_REASONS,
+  MANIPOS_UNITS,
+  MANIPOS_MOVEMENT_TYPES,
+  MANIPOS_SHRINKAGE_REASONS,
   recordInventoryMovement,
   syncAuto86MenuAvailability,
 } from '../../lib/inventoryErpEngine';
@@ -70,7 +70,7 @@ function downloadCsv(filename, headers, rows) {
   URL.revokeObjectURL(url);
 }
 
-export function OrdaInventoryErpView({
+export function ManiPosInventoryErpView({
   mode = 'items', // 'reports' | 'items' | 'stores' | 'recipes' | 'count' | 'transfers' | 'purchase-orders' | 'inv-settings'
   restaurantId,
   restaurantName = 'ManiPOS Store',
@@ -154,7 +154,7 @@ export function OrdaInventoryErpView({
   const [shrinkModal, setShrinkModal] = useState(null);
   const [shrinkForm, setShrinkForm] = useState({
     quantity: '1',
-    reason: ORDA_SHRINKAGE_REASONS[1],
+    reason: MANIPOS_SHRINKAGE_REASONS[1],
     notes: '',
   });
 
@@ -671,7 +671,7 @@ export function OrdaInventoryErpView({
           restaurant_id: restaurantId,
           name: cols[0],
           category: cols[1] || 'Other',
-          unit: ORDA_UNITS.includes(cols[2]) ? cols[2] : (cols[2] || 'kg'),
+          unit: MANIPOS_UNITS.includes(cols[2]) ? cols[2] : (cols[2] || 'kg'),
           quantity: Number(cols[3] || 0),
           reorder_threshold: Number(cols[4] || 5),
           cost_price: Number(cols[5] || 0),
@@ -1603,7 +1603,7 @@ export function OrdaInventoryErpView({
           <div>
             <h2 className="text-lg font-black text-slate-900">Inventory & Food Costing ERP</h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Orda multi-store stock, sub-recipes, expiry batches, BOM costing, counts, transfers, POs & 7 ERP reports.
+              ManiPos multi-store stock, sub-recipes, expiry batches, BOM costing, counts, transfers, POs & 7 ERP reports.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -2262,7 +2262,7 @@ export function OrdaInventoryErpView({
                             type="button"
                             onClick={() => {
                               setShrinkModal(i);
-                              setShrinkForm({ quantity: '1', reason: ORDA_SHRINKAGE_REASONS[1], notes: '' });
+                              setShrinkForm({ quantity: '1', reason: MANIPOS_SHRINKAGE_REASONS[1], notes: '' });
                             }}
                             className="px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 font-bold"
                           >
@@ -2305,7 +2305,7 @@ export function OrdaInventoryErpView({
           {storesSubTab === 'movements' && (
             <div className="space-y-3">
               <div className="flex flex-wrap gap-1.5 text-[11px] font-bold">
-                {['All', ...ORDA_MOVEMENT_TYPES].map((mt) => (
+                {['All', ...MANIPOS_MOVEMENT_TYPES].map((mt) => (
                   <button
                     key={mt}
                     type="button"
@@ -3379,9 +3379,9 @@ export function OrdaInventoryErpView({
               <input type="text" value={ingForm.category} onChange={(e) => setIngForm((p) => ({ ...p, category: e.target.value }))} className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2" />
             </div>
             <div>
-              <label className="block font-bold text-slate-600 mb-1">Unit (17 Orda Units)</label>
+              <label className="block font-bold text-slate-600 mb-1">Unit (17 ManiPos Units)</label>
               <select value={ingForm.unit} onChange={(e) => setIngForm((p) => ({ ...p, unit: e.target.value }))} className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold">
-                {ORDA_UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
+                {MANIPOS_UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
               </select>
             </div>
             <div>
@@ -3427,7 +3427,7 @@ export function OrdaInventoryErpView({
             <div>
               <label className="block font-bold text-slate-600 mb-1">Unit</label>
               <select value={subForm.unit} onChange={(e) => setSubForm((p) => ({ ...p, unit: e.target.value }))} className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
-                {ORDA_UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
+                {MANIPOS_UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
               </select>
             </div>
           </div>
@@ -4080,9 +4080,9 @@ export function OrdaInventoryErpView({
               <button type="button" onClick={() => setShrinkModal(null)}><X size={16} /></button>
             </div>
             <div>
-              <label className="block font-bold mb-1">Orda Shrinkage Reason</label>
+              <label className="block font-bold mb-1">ManiPos Shrinkage Reason</label>
               <select value={shrinkForm.reason} onChange={(e) => setShrinkForm((p) => ({ ...p, reason: e.target.value }))} className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold">
-                {ORDA_SHRINKAGE_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
+                {MANIPOS_SHRINKAGE_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
               </select>
             </div>
             <div>

@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   isAdminAccount,
-  resolveOrdaEntryState,
-  getVisibleOrdaRailIds,
+  resolveManiPosEntryState,
+  getVisibleManiPosRailIds,
   buildAppUrl,
 } from '../posRouting';
 import {
@@ -16,10 +16,10 @@ import {
   setReceiptBrand,
 } from '../posPrintService';
 
-describe('Interface B (Orda) Routing & RBAC', () => {
+describe('Interface B (ManiPos) Routing & RBAC', () => {
   it('routes non-admin cashiers and waiters directly into Web POS Create Order regardless of requested tab/route', () => {
     const cashier = { id: 'u1', name: 'Ronaldo', role: 'cashier' };
-    const res1 = resolveOrdaEntryState({ staffUser: cashier, requestedRoute: 'dashboard', tabParam: 'wallet' });
+    const res1 = resolveManiPosEntryState({ staffUser: cashier, requestedRoute: 'dashboard', tabParam: 'wallet' });
     expect(res1).toEqual({
       isAdmin: false,
       activeModule: 'orders',
@@ -28,7 +28,7 @@ describe('Interface B (Orda) Routing & RBAC', () => {
     });
 
     const waiter = { id: 'u2', name: 'Grace', role: 'waiter' };
-    const res2 = resolveOrdaEntryState({ staffUser: waiter, requestedRoute: 'app', tabParam: 'settings' });
+    const res2 = resolveManiPosEntryState({ staffUser: waiter, requestedRoute: 'app', tabParam: 'settings' });
     expect(res2.isAdmin).toBe(false);
     expect(res2.initialWebPos).toBe(true);
     expect(res2.activeModule).toBe('orders');
@@ -36,16 +36,16 @@ describe('Interface B (Orda) Routing & RBAC', () => {
 
   it('routes admin to Orders by default, or Web POS when ?page=pos / terminal is requested', () => {
     const admin = { id: 'a1', name: 'Owner', role: 'admin' };
-    expect(resolveOrdaEntryState({ staffUser: admin })).toEqual({
+    expect(resolveManiPosEntryState({ staffUser: admin })).toEqual({
       isAdmin: true,
       activeModule: 'orders',
       activeTab: 'orders',
       initialWebPos: false,
     });
 
-    expect(resolveOrdaEntryState({ staffUser: admin, requestedRoute: 'pos' }).initialWebPos).toBe(true);
-    expect(resolveOrdaEntryState({ staffUser: admin, requestedRoute: 'terminal' }).initialWebPos).toBe(true);
-    expect(resolveOrdaEntryState({ staffUser: admin, tabParam: 'hr-admin' })).toMatchObject({
+    expect(resolveManiPosEntryState({ staffUser: admin, requestedRoute: 'pos' }).initialWebPos).toBe(true);
+    expect(resolveManiPosEntryState({ staffUser: admin, requestedRoute: 'terminal' }).initialWebPos).toBe(true);
+    expect(resolveManiPosEntryState({ staffUser: admin, tabParam: 'hr-admin' })).toMatchObject({
       isAdmin: true,
       activeModule: 'hr',
       activeTab: 'hr-admin',
@@ -66,7 +66,7 @@ describe('Interface B (Orda) Routing & RBAC', () => {
     expect(buildAppUrl('dashboard', { tab: 'menu' }, '')).toBe('/?page=dashboard&tab=menu');
   });
 
-  it('resolves every Orda module tab deterministically so URL deep links and refreshes match clicked buttons', () => {
+  it('resolves every ManiPos module tab deterministically so URL deep links and refreshes match clicked buttons', () => {
     const admin = { id: 'a1', name: 'Owner', role: 'admin' };
     const cases = [
       ['wallet', 'wallet'],
@@ -90,7 +90,7 @@ describe('Interface B (Orda) Routing & RBAC', () => {
     ];
 
     for (const [tabParam, expectedModule] of cases) {
-      expect(resolveOrdaEntryState({ staffUser: admin, requestedRoute: 'dashboard', tabParam })).toEqual({
+      expect(resolveManiPosEntryState({ staffUser: admin, requestedRoute: 'dashboard', tabParam })).toEqual({
         isAdmin: true,
         activeModule: expectedModule,
         activeTab: tabParam,
@@ -101,7 +101,7 @@ describe('Interface B (Orda) Routing & RBAC', () => {
 
   it('exposes Orders and Menu to floor staff while hiding Admin modules (dashboard, wallet, account, settings, inventory, customers)', () => {
     const cashier = { id: 'u1', name: 'Ronaldo', role: 'cashier' };
-    const cashierRail = getVisibleOrdaRailIds({ staffUser: cashier, permissions: ['view_orders'] });
+    const cashierRail = getVisibleManiPosRailIds({ staffUser: cashier, permissions: ['view_orders'] });
     expect(cashierRail).toEqual(['orders', 'menu']);
     expect(cashierRail).not.toContain('wallet');
     expect(cashierRail).not.toContain('account');
@@ -110,9 +110,9 @@ describe('Interface B (Orda) Routing & RBAC', () => {
     expect(cashierRail).not.toContain('inventory');
 
     const accountant = { id: 'u3', name: 'Mary', role: 'accountant' };
-    expect(getVisibleOrdaRailIds({ staffUser: accountant, permissions: ['view_orders'] })).toEqual(['orders']);
+    expect(getVisibleManiPosRailIds({ staffUser: accountant, permissions: ['view_orders'] })).toEqual(['orders']);
 
-    expect(resolveOrdaEntryState({ staffUser: cashier, requestedRoute: 'pos', tabParam: 'menu' })).toEqual({
+    expect(resolveManiPosEntryState({ staffUser: cashier, requestedRoute: 'pos', tabParam: 'menu' })).toEqual({
       isAdmin: false,
       activeModule: 'menu',
       activeTab: 'menu',
@@ -120,7 +120,7 @@ describe('Interface B (Orda) Routing & RBAC', () => {
     });
 
     const admin = { id: 'a1', name: 'Owner', role: 'admin' };
-    const adminRail = getVisibleOrdaRailIds({ staffUser: admin, permissions: [] });
+    const adminRail = getVisibleManiPosRailIds({ staffUser: admin, permissions: [] });
     expect(adminRail).toEqual([
       'orders',
       'dashboard',
