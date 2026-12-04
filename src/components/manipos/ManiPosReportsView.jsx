@@ -9,6 +9,7 @@ import {
 import jsPDF from 'jspdf';
 import { supabase } from '../../lib/supabase';
 import { SlideOverDrawer } from './SlideOverDrawer';
+import { DeliveryFeeTrackerView } from './DeliveryFeeTrackerView';
 import {
   getDatePresetRange,
   isExcludedFromSales,
@@ -617,6 +618,7 @@ export function ManiPosReportsView({
     { id: 'tax', label: 'Tax & Charges' },
     { id: 'eod', label: 'End of Day (6am–6am)' },
     { id: 'discounts', label: 'Discounts & Loyalty' },
+    { id: 'delivery_fees', label: 'Delivery Fees & Reconciliation' },
     { id: 'pos', label: 'POS Devices & Audit' },
   ];
 
@@ -1548,6 +1550,15 @@ export function ManiPosReportsView({
       )}
 
       {/* 7. POS TERMINAL & DEVICE REPORT (/dashboard/pos) */}
+      {reportKey === 'delivery_fees' && (
+        <DeliveryFeeTrackerView
+          restaurantId={restaurantId}
+          orders={orders}
+          startDate={startDate}
+          endDate={endDate}
+        />
+      )}
+
       {reportKey === 'pos' && (
         <div className="space-y-4">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">

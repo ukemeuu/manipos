@@ -1452,6 +1452,33 @@ export function ManiPosInventoryErpView({
         await supabase.from('purchase_order_items').insert(itemsRows);
       }
 
+      // Sync PO delivery fee into delivery_fees expense tracker
+      if (poData?.id) {
+        const poRefKey = `po_id:${poData.id}`;
+        await supabase.from('delivery_fees').delete().eq('restaurant_id', restaurantId).eq('reference_id', poRefKey);
+        if (deliveryFee > 0) {
+          await supabase.from('delivery_fees').insert([{
+            restaurant_id: restaurantId,
+            fee_date: poForm.order_date || new Date().toISOString().slice(0, 10),
+            date: poForm.order_date || new Date().toISOString().slice(0, 10),
+            logistics_type: 'Inbound Supplies',
+            fee_type: 'bringing_goods',
+            provider: poForm.rider_name?.trim() || poForm.supplier_name || 'Supplier Delivery',
+            supplier_or_partner: poForm.rider_name?.trim() || poForm.supplier_name || 'Supplier Delivery',
+            cost_amount: deliveryFee,
+            amount: deliveryFee,
+            customer_charged: 0,
+            variance_amount: -deliveryFee,
+            po_ref: poData.po_number || poData.id,
+            supplier_name: poForm.supplier_name || '',
+            reference_id: poRefKey,
+            is_included_in_bill: Boolean(chargedToBill),
+            payment_status: chargedToBill ? 'Charged to Bill' : 'Paid Separately',
+            notes: `PO ${poData.po_number || ''} delivery fee${deliveryAddr ? ` (${deliveryAddr})` : ''}`,
+          }]);
+        }
+      }
+
       const createdPoSnapshot = !editingPoId
         ? { ...poData, purchase_order_items: itemsRows }
         : null;

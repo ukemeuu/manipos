@@ -286,7 +286,10 @@ export function computeExecDashboardMetrics(scopedOrders = [], menuCostMap = new
     byChannel[chDisplayKey].tax = Math.round((byChannel[chDisplayKey].tax + orderTax) * 100) / 100;
     if (paid) byChannel[chDisplayKey].paidAmount += amt;
 
-    const rawBrand = String(o.brand || '').trim() || 'Unassigned';
+    let rawBrand = String(o.brand || '').trim() || 'Unassigned';
+    if (/^pot of jollof(\s+kitchen)?$/i.test(rawBrand)) {
+      rawBrand = 'POT OF JOLLOF';
+    }
     const brandKey = rawBrand.toLowerCase();
     if (!byBrand[brandKey]) {
       byBrand[brandKey] = { brand: rawBrand, count: 0, amount: 0, paidAmount: 0, tax: 0 };

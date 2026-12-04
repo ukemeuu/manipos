@@ -115,6 +115,43 @@ function buildInventoryReport(restaurant: string, day: string, items: Array<Reco
   ].join("\n");
 }
 
+function buildExpensesReport(restaurant: string, day: string, expenses: Array<Record<string, any>>) {
+  const total = expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+  const byCat = new Map<string, { count: number; total: number }>();
+  expenses.forEach((e) => {
+    const cat = String(e.category || "Uncategorized");
+    const c = byCat.get(cat) || { count: 0, total: 0 };
+    c.count += 1;
+    c.total += Number(e.amount || 0);
+    byCat.set(cat, c);
+  });
+  return [
+    `Daily Expenses & POs — ${restaurant} (${day})`,
+    ``,
+    `Entries: ${expenses.length}`,
+    `Total spend: ${money(total)}`,
+    ``,
+    ...Array.from(byCat.entries()).map(([cat, v]) => `  ${cat}: ${v.count} entries · ${money(v.total)}`),
+  ].join("\n");
+}
+
+function buildDeliveryFeeReport(restaurant: string, day: string, fees: Array<Record<string, any>>) {
+  const inbound = fees.filter((f) => String(f.logistics_type || f.fee_type || "").toLowerCase().includes("inbound") || String(f.fee_type || "") === "bringing_goods");
+  const outbound = fees.filter((f) => !inbound.includes(f));
+  const inboundCost = inbound.reduce((s, f) => s + Number(f.cost_amount ?? f.amount ?? 0), 0);
+  const outboundCost = outbound.reduce((s, f) => s + Number(f.cost_amount ?? f.amount ?? 0), 0);
+  const customerCharged = outbound.reduce((s, f) => s + Number(f.customer_charged ?? 0), 0);
+  const variance = customerCharged - outboundCost;
+  return [
+    `Daily Delivery Fee & Reconciliation — ${restaurant} (${day})`,
+    ``,
+    `Inbound / PO Delivery Fees (${inbound.length}): ${money(inboundCost)}`,
+    `Outbound Order Rider Payouts (${outbound.length}): ${money(outboundCost)}`,
+    `Customer Delivery Fees Collected: ${money(customerCharged)}`,
+    `Net Outbound Reconciliation Variance: ${variance >= 0 ? "+" : "-"}${money(Math.abs(variance))} (${variance >= 0 ? "Surplus" : "Subsidy/Loss"})`,
+  ].join("\n");
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -194,15 +231,32 @@ Deno.serve(async (req) => {
       const invRes = await restGet(`/inventory_items?restaurant_id=eq.${encodeURIComponent(restaurantId)}&select=*&limit=1000`);
       const inventoryList = invRes.ok && Array.isArray(invRes.body) ? invRes.body : [];
 
+      const expRes = await restGet(`/expenses?restaurant_id=eq.${encodeURIComponent(restaurantId)}&date=eq.${encodeURIComponent(day)}&select=*&limit=500`);
+      const expenseList = expRes.ok && Array.isArray(expRes.body) ? expRes.body : [];
+
+      const dfRes = await restGet(`/delivery_fees?restaurant_id=eq.${encodeURIComponent(restaurantId)}&or=(fee_date.eq.${encodeURIComponent(day)},date.eq.${encodeURIComponent(day)})&select=*&limit=500`);
+      const deliveryFeeList = dfRes.ok && Array.isArray(dfRes.body) ? dfRes.body : [];
+
       const salesText = buildSalesReport(entry.name, day, orderList);
       const commissionText = buildCommissionReport(entry.name, day, orderList);
       const inventoryText = buildInventoryReport(entry.name, day, inventoryList);
+      const expensesText = buildExpensesReport(entry.name, day, expenseList);
+      const deliveryFeeText = buildDeliveryFeeReport(entry.name, day, deliveryFeeList);
+
+      const nowEat = new Date(Date.now() + 3 * 60 * 60 * 1000);
+      const currentEatHour = String(nowEat.getUTCHours()).padStart(2, "0");
 
       for (const sub of entry.subscribers) {
+        if (body?.respect_schedule === true && sub.report_send_time) {
+          const targetHour = String(sub.report_send_time).slice(0, 2);
+          if (targetHour && targetHour !== currentEatHour) continue;
+        }
         const sections: string[] = [`ManiPOS daily reports for ${entry.name} — ${day}`, ""];
         if (sub.sales_report !== false) sections.push(salesText, "");
         if (sub.commission_report !== false) sections.push(commissionText, "");
         if (sub.inventory_report === true) sections.push(inventoryText, "");
+        if (sub.expenses_report === true) sections.push(expensesText, "");
+        if (sub.delivery_fee_report === true) sections.push(deliveryFeeText, "");
         const text = sections.join("\n");
 
         if (!resendKey) {

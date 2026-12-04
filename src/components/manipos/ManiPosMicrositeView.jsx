@@ -68,7 +68,15 @@ export function ManiPosMicrositeView({
   const [commissionForm, setCommissionForm] = useState({ channel: '', brand: '', commission_percent: '' });
   const [commissionBusy, setCommissionBusy] = useState(false);
   const [subscribers, setSubscribers] = useState([]);
-  const [subscriberForm, setSubscriberForm] = useState({ email: '', sales_report: true, commission_report: true, inventory_report: false });
+  const [subscriberForm, setSubscriberForm] = useState({
+    email: '',
+    report_send_time: '22:00',
+    sales_report: true,
+    commission_report: true,
+    inventory_report: false,
+    expenses_report: false,
+    delivery_fee_report: false,
+  });
   const [subscriberBusy, setSubscriberBusy] = useState(false);
 
   useEffect(() => {
@@ -170,13 +178,24 @@ export function ManiPosMicrositeView({
       const { error } = await supabase.from('report_subscribers').insert([{
         restaurant_id: restaurantId,
         email,
+        report_send_time: subscriberForm.report_send_time || '22:00',
         sales_report: subscriberForm.sales_report,
         commission_report: subscriberForm.commission_report,
         inventory_report: subscriberForm.inventory_report,
+        expenses_report: subscriberForm.expenses_report,
+        delivery_fee_report: subscriberForm.delivery_fee_report,
         is_active: true,
       }]);
       if (error) throw error;
-      setSubscriberForm({ email: '', sales_report: true, commission_report: true, inventory_report: false });
+      setSubscriberForm({
+        email: '',
+        report_send_time: '22:00',
+        sales_report: true,
+        commission_report: true,
+        inventory_report: false,
+        expenses_report: false,
+        delivery_fee_report: false,
+      });
       setNotice('Report subscriber added.');
       const { data } = await supabase.from('report_subscribers').select('*').eq('restaurant_id', restaurantId).order('created_at', { ascending: true });
       setSubscribers(Array.isArray(data) ? data : []);
@@ -194,6 +213,15 @@ export function ManiPosMicrositeView({
       .eq('id', row.id)
       .eq('restaurant_id', restaurantId);
     if (!error) setSubscribers((prev) => prev.map((s) => (s.id === row.id ? { ...s, [key]: !row[key] } : s)));
+  };
+
+  const updateSubscriberSendTime = async (row, nextTime) => {
+    setTenantContext(restaurantId);
+    const { error } = await supabase.from('report_subscribers')
+      .update({ report_send_time: nextTime || '22:00' })
+      .eq('id', row.id)
+      .eq('restaurant_id', restaurantId);
+    if (!error) setSubscribers((prev) => prev.map((s) => (s.id === row.id ? { ...s, report_send_time: nextTime || '22:00' } : s)));
   };
 
   const deleteSubscriber = async (row) => {
@@ -874,11 +902,11 @@ export function ManiPosMicrositeView({
       {/* ── Daily report emails ── */}
       <SectionCard
         icon={Clock}
-        title="Daily report emails"
-        description="Choose who receives the daily sales, commission and closing-stock reports."
+        title="Scheduled Daily Report Emails"
+        description="Pick what time (Africa/Nairobi) each admin receives their automated report and tick which reports to include."
       >
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="space-y-1.5">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="space-y-1.5 sm:col-span-2">
             <label className={labelCls}>Email address</label>
             <input
               type="email"
@@ -888,23 +916,34 @@ export function ManiPosMicrositeView({
               onChange={(e) => setSubscriberForm((p) => ({ ...p, email: e.target.value }))}
             />
           </div>
-          <div className="flex flex-wrap items-end gap-x-4 gap-y-2 pb-1">
-            {[
-              { key: 'sales_report', label: 'Sales breakdown' },
-              { key: 'commission_report', label: 'Commission paid' },
-              { key: 'inventory_report', label: 'Closing stock & reorder' },
-            ].map((f) => (
-              <label key={f.key} className="flex items-center gap-1.5 text-xs font-bold text-slate-600 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={Boolean(subscriberForm[f.key])}
-                  onChange={(e) => setSubscriberForm((p) => ({ ...p, [f.key]: e.target.checked }))}
-                  className="accent-emerald-700 w-4 h-4"
-                />
-                {f.label}
-              </label>
-            ))}
+          <div className="space-y-1.5">
+            <label className={labelCls}>Send time (EAT)</label>
+            <input
+              type="time"
+              className={inputCls}
+              value={subscriberForm.report_send_time}
+              onChange={(e) => setSubscriberForm((p) => ({ ...p, report_send_time: e.target.value }))}
+            />
           </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-1">
+          {[
+            { key: 'sales_report', label: 'Sales breakdown' },
+            { key: 'commission_report', label: 'Commission paid' },
+            { key: 'inventory_report', label: 'Closing stock & reorder' },
+            { key: 'expenses_report', label: 'Expenses & POs' },
+            { key: 'delivery_fee_report', label: 'Delivery Fee Reconciliation' },
+          ].map((f) => (
+            <label key={f.key} className="flex items-center gap-1.5 text-xs font-bold text-slate-600 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={Boolean(subscriberForm[f.key])}
+                onChange={(e) => setSubscriberForm((p) => ({ ...p, [f.key]: e.target.checked }))}
+                className="accent-emerald-700 w-4 h-4"
+              />
+              {f.label}
+            </label>
+          ))}
         </div>
         <button
           type="button"
@@ -921,12 +960,24 @@ export function ManiPosMicrositeView({
           )}
           {subscribers.map((row) => (
             <div key={row.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5 bg-white">
-              <p className="text-sm font-bold text-slate-800 flex-1 min-w-0 truncate">{row.email}</p>
+              <p className="text-sm font-bold text-slate-800 flex-1 min-w-[180px] truncate">{row.email}</p>
+              <div className="flex items-center gap-1.5">
+                <Clock size={12} className="text-slate-400" />
+                <input
+                  type="time"
+                  value={row.report_send_time || '22:00'}
+                  onChange={(e) => updateSubscriberSendTime(row, e.target.value)}
+                  className="text-xs font-bold text-slate-700 border border-slate-200 rounded-lg px-2 py-1 bg-slate-50"
+                  title="Scheduled send time (Africa/Nairobi)"
+                />
+              </div>
               <div className="flex flex-wrap items-center gap-3">
                 {[
                   { key: 'sales_report', label: 'Sales' },
                   { key: 'commission_report', label: 'Commission' },
                   { key: 'inventory_report', label: 'Inventory' },
+                  { key: 'expenses_report', label: 'Expenses' },
+                  { key: 'delivery_fee_report', label: 'Delivery Fees' },
                 ].map((f) => (
                   <label key={f.key} className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500 cursor-pointer">
                     <input
@@ -952,7 +1003,7 @@ export function ManiPosMicrositeView({
         </div>
 
         <p className="text-[11px] text-slate-400 flex items-center gap-1.5">
-          <Clock size={12} /> Reports are emailed automatically every day at 00:17 (Africa/Nairobi).
+          <Clock size={12} /> Reports are emailed automatically at each recipient&apos;s chosen time (Africa/Nairobi, EAT).
         </p>
       </SectionCard>
 
