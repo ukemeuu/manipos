@@ -10,6 +10,7 @@ import jsPDF from 'jspdf';
 import { supabase } from '../../lib/supabase';
 import { SlideOverDrawer } from './SlideOverDrawer';
 import { DeliveryFeeTrackerView } from './DeliveryFeeTrackerView';
+import { ExpensesDashboardView } from './ExpensesDashboardView';
 import {
   getDatePresetRange,
   isExcludedFromSales,
@@ -125,6 +126,7 @@ export function ManiPosReportsView({
 
   // Tax & EOD & Devices backend data
   const [chargeLines, setChargeLines] = useState([]);
+  const [purchaseOrders, setPurchaseOrders] = useState([]);
   const [eodHistory, setEodHistory] = useState([]);
   const [devices, setDevices] = useState([]);
   const [channelCommRows, setChannelCommRows] = useState([]);
@@ -148,15 +150,17 @@ export function ManiPosReportsView({
     let active = true;
     (async () => {
       try {
-        const [clRes, eodRes, devRes, setRes, chCommRes] = await Promise.allSettled([
+        const [clRes, eodRes, devRes, setRes, chCommRes, poRes] = await Promise.allSettled([
           supabase.from('order_charge_lines').select('*').eq('restaurant_id', restaurantId).order('created_at', { ascending: false }).limit(500),
           supabase.from('eod_reports').select('*').eq('restaurant_id', restaurantId).order('created_at', { ascending: false }).limit(50),
           supabase.from('pos_devices').select('*').eq('restaurant_id', restaurantId).order('last_seen', { ascending: false }),
           supabase.from('restaurant_settings').select('base_cogs_percent, payment_tenders_config').eq('restaurant_id', restaurantId).limit(1).maybeSingle(),
           supabase.from('pos_channel_commissions').select('*').eq('restaurant_id', restaurantId),
+          supabase.from('purchase_orders').select('*').eq('restaurant_id', restaurantId).order('created_at', { ascending: false }).limit(500),
         ]);
         if (!active) return;
         if (clRes.status === 'fulfilled' && !clRes.value?.error) setChargeLines(clRes.value.data || []);
+        if (poRes.status === 'fulfilled' && !poRes.value?.error) setPurchaseOrders(poRes.value.data || []);
         if (eodRes.status === 'fulfilled' && !eodRes.value?.error) setEodHistory(eodRes.value.data || []);
         if (devRes.status === 'fulfilled' && !devRes.value?.error) setDevices(devRes.value.data || []);
         if (setRes.status === 'fulfilled' && setRes.value?.data) {
@@ -618,6 +622,7 @@ export function ManiPosReportsView({
     { id: 'tax', label: 'Tax & Charges' },
     { id: 'eod', label: 'End of Day (6am–6am)' },
     { id: 'discounts', label: 'Discounts & Loyalty' },
+    { id: 'expenses', label: 'Expenses Management' },
     { id: 'delivery_fees', label: 'Delivery Fees & Reconciliation' },
     { id: 'pos', label: 'POS Devices & Audit' },
   ];
@@ -1348,11 +1353,108 @@ export function ManiPosReportsView({
       })()}
 
       {/* 4. TAX & CHARGES REPORT (/dashboard/tax) */}
-      {reportKey === 'tax' && (
+      {reportKey === 'tax' && (() => {
+        const taxablePosInRange = purchaseOrders.filter((p) => {
+          const d = String(p.order_date || p.created_at || '').slice(0, 10);
+          if (startDate && d && d < startDate) return false;
+          if (endDate && d && d > endDate) return false;
+          return Boolean(p.is_taxable) || Number(p.tax_amount || 0) > 0;
+        });
+        const inputTaxPaid = taxablePosInRange.reduce((s, p) => s + Number(p.tax_amount || 0), 0);
+        const chargeLinesTax = taxRows.reduce((s, r) => s + Number(r.charge_value || 0), 0);
+        const outputTaxCollected = chargeLinesTax > 0 ? chargeLinesTax : Number(execMetrics?.totalTax || 0);
+        const netTaxPosition = outputTaxCollected - inputTaxPaid;
+
+        return (
+        <div className="space-y-4">
+          {/* Output Tax vs Input Tax Reconciliation Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="bg-white border border-slate-200 rounded-2xl p-4">
+              <p className="text-[11px] font-bold uppercase text-slate-400">Output Tax Collected (Orders Sold)</p>
+              <p className="text-2xl font-black text-amber-700 mt-1">
+                KES {Math.round(outputTaxCollected).toLocaleString()}
+              </p>
+              <p className="text-[11px] text-slate-500 mt-1">
+                {chargeLinesTax > 0 ? `${taxRows.length} charge lines` : 'From POS sales tax (16% VAT)'}
+              </p>
+            </div>
+            <div className="bg-white border border-slate-200 rounded-2xl p-4">
+              <p className="text-[11px] font-bold uppercase text-slate-400">Input Tax Paid (Buying Supplies / POs)</p>
+              <p className="text-2xl font-black text-emerald-700 mt-1">
+                KES {Math.round(inputTaxPaid).toLocaleString()}
+              </p>
+              <p className="text-[11px] text-slate-500 mt-1">
+                {taxablePosInRange.length} taxable purchase orders
+              </p>
+            </div>
+            <div className={`border rounded-2xl p-4 ${netTaxPosition >= 0 ? 'bg-amber-50 border-amber-200' : 'bg-emerald-50 border-emerald-200'}`}>
+              <p className="text-[11px] font-bold uppercase text-slate-600">
+                {netTaxPosition >= 0 ? 'Net Tax Payable (Output − Input)' : 'Net Input Tax Credit'}
+              </p>
+              <p className={`text-2xl font-black mt-1 ${netTaxPosition >= 0 ? 'text-amber-800' : 'text-emerald-800'}`}>
+                KES {Math.round(Math.abs(netTaxPosition)).toLocaleString()}
+              </p>
+              <p className="text-[11px] text-slate-600 mt-1">
+                {netTaxPosition >= 0 ? 'Estimated net VAT due to KRA' : 'Input VAT exceeds Output VAT'}
+              </p>
+            </div>
+          </div>
+
+          {/* Input Tax Paid on Taxable Purchase Orders */}
+          <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-black uppercase text-slate-700">Input Tax Paid on Purchase Orders (Supplies)</p>
+                <p className="text-[11px] text-slate-500">Taxable POs created in Inventory → Purchase Orders</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => downloadCsv(
+                  `input-tax-pos-${startDate}-${endDate}.csv`,
+                  ['PO #', 'Date', 'Supplier', 'Tax Rate %', 'Tax Paid (KES)', 'PO Total (KES)'],
+                  taxablePosInRange.map((p) => [p.po_number, String(p.order_date || p.created_at || '').slice(0, 10), p.supplier_name, p.tax_rate || 16, p.tax_amount || 0, p.total_cost || 0])
+                )}
+                className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-800 text-xs font-bold flex items-center gap-1.5"
+              >
+                <Download size={13} /> Export Input Tax CSV
+              </button>
+            </div>
+            <div className="overflow-x-auto border border-slate-200 rounded-xl">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 text-slate-500 uppercase font-bold border-b border-slate-200">
+                  <tr>
+                    <th className="py-2.5 px-4">PO #</th>
+                    <th className="py-2.5 px-4">Date</th>
+                    <th className="py-2.5 px-4">Supplier</th>
+                    <th className="py-2.5 px-4">Tax Rate</th>
+                    <th className="py-2.5 px-4 text-right">Input Tax Paid</th>
+                    <th className="py-2.5 px-4 text-right">PO Total</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {taxablePosInRange.length === 0 ? (
+                    <tr><td colSpan={6} className="py-6 text-center text-slate-400">No taxable POs recorded in this period. Tick &quot;PO is Taxable&quot; when creating a PO to track input VAT.</td></tr>
+                  ) : (
+                    taxablePosInRange.map((p) => (
+                      <tr key={p.id}>
+                        <td className="py-2.5 px-4 font-mono font-bold text-slate-900">{p.po_number || String(p.id).slice(0, 8)}</td>
+                        <td className="py-2.5 px-4 font-mono text-slate-600">{String(p.order_date || p.created_at || '').slice(0, 10)}</td>
+                        <td className="py-2.5 px-4 font-bold text-slate-800">{p.supplier_name || '—'}</td>
+                        <td className="py-2.5 px-4">{Number(p.tax_rate || 16)}%</td>
+                        <td className="py-2.5 px-4 text-right font-mono font-black text-emerald-700">KES {Math.round(Number(p.tax_amount || 0)).toLocaleString()}</td>
+                        <td className="py-2.5 px-4 text-right font-mono text-slate-700">KES {Math.round(Number(p.total_cost || 0)).toLocaleString()}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
         <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-xs font-bold uppercase text-slate-400">Total Tax & Charges Collected</p>
+              <p className="text-xs font-bold uppercase text-slate-400">Output Tax &amp; Charges Collected (Orders)</p>
               <p className="text-2xl font-black text-amber-700">
                 KES {taxRows.reduce((s, r) => s + Number(r.charge_value || 0), 0).toLocaleString()}
               </p>
@@ -1416,7 +1518,9 @@ export function ManiPosReportsView({
             </table>
           </div>
         </div>
-      )}
+        </div>
+        );
+      })()}
 
       {/* 5. END OF DAY 6AM-6AM REPORT (/dashboard/eod) */}
       {reportKey === 'eod' && (
@@ -1550,6 +1654,14 @@ export function ManiPosReportsView({
       )}
 
       {/* 7. POS TERMINAL & DEVICE REPORT (/dashboard/pos) */}
+      {reportKey === 'expenses' && (
+        <ExpensesDashboardView
+          restaurantId={restaurantId}
+          startDate={startDate}
+          endDate={endDate}
+        />
+      )}
+
       {reportKey === 'delivery_fees' && (
         <DeliveryFeeTrackerView
           restaurantId={restaurantId}

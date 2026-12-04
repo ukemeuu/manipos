@@ -210,6 +210,8 @@ export function ManiPosInventoryErpView({
     delivery_charged_to_bill: true,
     rider_name: '',
     delivery_payment_method: 'M-Pesa',
+    is_taxable: false,
+    tax_rate: '16',
   });
   const [showArchivedItems, setShowArchivedItems] = useState(false);
   const [archivedItemIds, setArchivedItemIds] = useState(() => {
@@ -1378,7 +1380,10 @@ export function ManiPosInventoryErpView({
       const itemsTotal = poForm.lines.reduce((s, l) => s + Number(l.ordered_qty || 0) * Number(l.unit_cost || 0), 0);
       const deliveryFee = poForm.delivery_included ? (Number(poForm.delivery_fee) || 0) : 0;
       const chargedToBill = Boolean(poForm.delivery_charged_to_bill);
-      const totalCost = itemsTotal + (chargedToBill ? deliveryFee : 0);
+      const isTaxable = Boolean(poForm.is_taxable);
+      const taxRate = isTaxable ? (Number(poForm.tax_rate) || 0) : 0;
+      const taxAmount = isTaxable ? Math.round((itemsTotal * (taxRate / 100)) * 100) / 100 : 0;
+      const totalCost = itemsTotal + taxAmount + (chargedToBill ? deliveryFee : 0);
       const deliveryAddr = poForm.delivery_address?.trim() || '';
       const deliveryNote = poForm.delivery_included
         ? (chargedToBill
@@ -1399,6 +1404,9 @@ export function ManiPosInventoryErpView({
         created_at: backdatedCreatedAt,
         expected_date: poForm.expected_date || null,
         created_by: existingPo?.created_by || staffName,
+        is_taxable: isTaxable,
+        tax_rate: taxRate,
+        tax_amount: taxAmount,
         ...(deliveryAddr ? { delivery_address: deliveryAddr } : {}),
         ...(deliveryNote ? { notes: deliveryNote } : {}),
         ...(poForm.delivery_included
@@ -1412,7 +1420,7 @@ export function ManiPosInventoryErpView({
           : { delivery_included: false, delivery_fee: 0 }),
       };
 
-      const optionalPoCols = ['order_date', 'delivery_address', 'notes', 'delivery_included', 'delivery_fee', 'delivery_charged_to_bill', 'rider_name', 'delivery_payment_method'];
+      const optionalPoCols = ['order_date', 'delivery_address', 'notes', 'delivery_included', 'delivery_fee', 'delivery_charged_to_bill', 'rider_name', 'delivery_payment_method', 'is_taxable', 'tax_rate', 'tax_amount'];
       let workingPo = { ...basePoPayload };
       let poData = null;
       let poErr = null;
@@ -3899,6 +3907,33 @@ export function ManiPosInventoryErpView({
               </div>
             )}
           </div>
+          {/* Tax / Input VAT Section */}
+          <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2.5 text-xs">
+            <label className="flex items-center justify-between cursor-pointer">
+              <span className="font-bold text-slate-700">PO is Taxable (Input VAT on Supplies)</span>
+              <input
+                type="checkbox"
+                checked={Boolean(poForm.is_taxable)}
+                onChange={(e) => setPoForm((p) => ({ ...p, is_taxable: e.target.checked }))}
+                className="accent-emerald-700 w-4 h-4"
+              />
+            </label>
+            {poForm.is_taxable && (
+              <div className="flex items-center justify-between gap-3 pt-1">
+                <label className="text-[11px] font-bold text-slate-600">VAT / Tax Rate (%)</label>
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.5"
+                  value={poForm.tax_rate}
+                  onChange={(e) => setPoForm((p) => ({ ...p, tax_rate: e.target.value }))}
+                  className="w-24 bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-right font-mono font-bold"
+                />
+              </div>
+            )}
+          </div>
+
           <div className="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
             <div className="flex justify-between text-slate-600">
               <span>Items Subtotal</span>
@@ -3906,6 +3941,17 @@ export function ManiPosInventoryErpView({
                 KES {poForm.lines.reduce((s, l) => s + (Number(l.ordered_qty) || 0) * (Number(l.unit_cost) || 0), 0).toLocaleString()}
               </span>
             </div>
+            {poForm.is_taxable && (
+              <div className="flex justify-between text-emerald-700">
+                <span>Input Tax / VAT ({Number(poForm.tax_rate) || 0}%)</span>
+                <span className="font-mono font-bold">
+                  KES {Math.round(
+                    poForm.lines.reduce((s, l) => s + (Number(l.ordered_qty) || 0) * (Number(l.unit_cost) || 0), 0) *
+                    ((Number(poForm.tax_rate) || 0) / 100)
+                  ).toLocaleString()}
+                </span>
+              </div>
+            )}
             {poForm.delivery_included && (
               <div className="flex justify-between text-slate-600">
                 <span>Delivery ({poForm.delivery_charged_to_bill ? 'In Supplier Bill' : 'Paid to Rider'})</span>
@@ -3915,10 +3961,12 @@ export function ManiPosInventoryErpView({
             <div className="flex items-center justify-between pt-1 border-t border-slate-200">
               <span className="font-bold text-slate-700 uppercase">Purchase Order Total</span>
               <span className="font-black text-slate-900 font-mono text-sm">
-                KES {(
-                  poForm.lines.reduce((s, l) => s + (Number(l.ordered_qty) || 0) * (Number(l.unit_cost) || 0), 0) +
-                  (poForm.delivery_included && poForm.delivery_charged_to_bill ? (Number(poForm.delivery_fee) || 0) : 0)
-                ).toLocaleString()}
+                KES {(() => {
+                  const sub = poForm.lines.reduce((s, l) => s + (Number(l.ordered_qty) || 0) * (Number(l.unit_cost) || 0), 0);
+                  const tax = poForm.is_taxable ? Math.round(sub * ((Number(poForm.tax_rate) || 0) / 100)) : 0;
+                  const del = poForm.delivery_included && poForm.delivery_charged_to_bill ? (Number(poForm.delivery_fee) || 0) : 0;
+                  return (sub + tax + del).toLocaleString();
+                })()}
               </span>
             </div>
           </div>
