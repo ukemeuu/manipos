@@ -248,7 +248,9 @@ function receiptBrandHeader(brandOverride = null) {
   const name = escapeReceiptHtml((brand.name || 'ManiPOS').toUpperCase());
   const tagline = brand.tagline ? escapeReceiptHtml(String(brand.tagline).toUpperCase()) : '';
   const address = brand.address ? escapeReceiptHtml(brand.address) : '';
-  const phone = brand.phone ? escapeReceiptHtml(brand.phone) : '';
+  const rawPhone = brand.phone ? String(brand.phone).trim() : '';
+  const isPlaceholderPhone = /^\+?254700000000$|^0700000000$/i.test(rawPhone.replace(/[\s-]/g, ''));
+  const phone = rawPhone && !isPlaceholderPhone ? escapeReceiptHtml(rawPhone) : '';
   const kraPin = brand.kraPin ? escapeReceiptHtml(brand.kraPin) : '';
   const website = brand.website ? escapeReceiptHtml(brand.website) : '';
 
@@ -257,7 +259,7 @@ function receiptBrandHeader(brandOverride = null) {
     const raw = String(brand.logo);
     const origin = typeof window !== 'undefined' ? window.location.origin : '';
     const absolute = /^https?:\/\//i.test(raw) ? raw : `${origin}${raw.startsWith('/') ? '' : '/'}${raw}`;
-    logo = `<img src="${escapeReceiptHtml(absolute)}" alt="${name}" style="max-height:56px;max-width:160px;object-fit:contain;margin:0 auto 6px;" />`;
+    logo = `<img src="${escapeReceiptHtml(absolute)}" alt="${name}" onerror="this.style.display='none'" style="max-height:56px;max-width:160px;object-fit:contain;margin:0 auto 6px;display:block;" />`;
   }
 
   return `
@@ -532,14 +534,16 @@ export function buildZReportHTML(zReport, brandOverride = null) {
   return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Shift Z-Report</title><style>${BASE_80MM_STYLE}</style></head><body>${body}</body></html>`;
 }
 
-function waitForDocumentImages(doc, maxWaitMs = 900) {
+function waitForDocumentImages(doc, maxWaitMs = 3500) {
   if (!doc) return Promise.resolve();
   const imgs = Array.from(doc.querySelectorAll('img'));
   if (imgs.length === 0) return Promise.resolve();
   const pending = imgs.map((img) => {
-    if (img.complete) return Promise.resolve();
+    const decodeImg = () => (typeof img.decode === 'function' ? img.decode().catch(() => {}) : Promise.resolve());
+    if (img.complete && img.naturalWidth > 0) return decodeImg();
     return new Promise((resolve) => {
-      img.addEventListener('load', resolve, { once: true });
+      const done = () => decodeImg().finally(resolve);
+      img.addEventListener('load', done, { once: true });
       img.addEventListener('error', resolve, { once: true });
     });
   });
