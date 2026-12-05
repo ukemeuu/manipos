@@ -38,6 +38,13 @@ function classifyOrderBucket(order) {
   if (status === 'cancelled' || status === 'canceled') return 'cancelled';
   if (status === 'declined' || status === 'rejected') return 'declined';
   if (status === 'completed' || status === 'settled' || status === 'delivered' || status === 'shipped' || status === 'dispatched') return 'completed';
+  // Legacy POJ-synced orders older than 24 hours should never inflate the live Active Orders queue or Cumulative Total
+  if (order?._fromPoj && order?.created_at) {
+    const ts = new Date(order.created_at).getTime();
+    if (Number.isFinite(ts) && Date.now() - ts > 24 * 60 * 60 * 1000) {
+      return 'completed';
+    }
+  }
   if (status === 'ready') return 'ready';
   if (
     status === 'preparing'
