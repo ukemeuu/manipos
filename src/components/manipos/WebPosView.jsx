@@ -1301,6 +1301,19 @@ export function WebPosView({
       draftIdempotencyKeyRef.current = null;
       createdOrderRef.current = null;
       setCart([]);
+      setCustomerName('');
+      setCustomerPhone('');
+      setDeliveryAddress('');
+      setOrderInstructions('');
+      setManualDiscountValue('');
+      setManualDiscountReason('');
+      setAppliedDiscount(null);
+      setDeliveryFee('');
+      setPackagingFee('');
+      setPaymentReference('');
+      setSelectedGuest(null);
+      setTableNumber('');
+      setStep('menu');
       if (onOrderPlaced) onOrderPlaced();
     } catch (err) {
       console.error('WebPOS submit error:', err);
@@ -3169,8 +3182,10 @@ export function WebPosView({
                   type="number"
                   min="0"
                   disabled={diningMode !== 'Delivery'}
-                  value={diningMode === 'Delivery' ? deliveryFee : 0}
-                  onChange={(e) => setDeliveryFee(Math.max(0, Number(e.target.value || 0)))}
+                  placeholder="0"
+                  value={diningMode === 'Delivery' ? (deliveryFee === 0 ? '' : deliveryFee) : ''}
+                  onFocus={() => { if (Number(deliveryFee) === 0) setDeliveryFee(''); }}
+                  onChange={(e) => setDeliveryFee(e.target.value === '' ? '' : Math.max(0, Number(e.target.value)))}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 disabled:opacity-60"
                 />
               </div>
@@ -3179,8 +3194,10 @@ export function WebPosView({
                 <input
                   type="number"
                   min="0"
-                  value={packagingFee}
-                  onChange={(e) => setPackagingFee(Math.max(0, Number(e.target.value || 0)))}
+                  placeholder="0"
+                  value={packagingFee === 0 ? '' : packagingFee}
+                  onFocus={() => { if (Number(packagingFee) === 0) setPackagingFee(''); }}
+                  onChange={(e) => setPackagingFee(e.target.value === '' ? '' : Math.max(0, Number(e.target.value)))}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900"
                 />
               </div>
@@ -3189,7 +3206,7 @@ export function WebPosView({
             <div className="flex gap-2">
               <button
                 type="button"
-                onClick={() => { setDeliveryFee(0); setPackagingFee(0); }}
+                onClick={() => { setDeliveryFee(''); setPackagingFee(''); }}
                 className="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-xs font-bold hover:bg-slate-50"
               >
                 Clear
