@@ -196,7 +196,7 @@ export async function insertOrderItems(supabaseClient, rows) {
   const list = Array.isArray(rows) ? rows : [];
   if (list.length === 0) return { error: null };
 
-  const numericZeroCols = new Set(['cost_price', 'cogs_percent', 'commission_percent', 'discount_amount']);
+  const numericZeroCols = new Set(['cost_price', 'cogs_percent', 'commission_percent', 'cogs_amount', 'commission_amount', 'discount_amount']);
   const allKeys = Array.from(
     list.reduce((set, row) => {
       Object.keys(row || {}).forEach((k) => set.add(k));
