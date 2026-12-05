@@ -243,7 +243,7 @@ export function WebPosView({
   const [promoCode, setPromoCode] = useState('');
   const [appliedDiscount, setAppliedDiscount] = useState(null);
   const [promoError, setPromoError] = useState('');
-  const [manualDiscountType, setManualDiscountType] = useState('percent'); // 'percent' | 'amount'
+  const [manualDiscountType, setManualDiscountType] = useState('amount'); // 'amount' | 'percent'
   const [manualDiscountValue, setManualDiscountValue] = useState('');
   const [manualDiscountReason, setManualDiscountReason] = useState('');
   const [paymentTender, setPaymentTender] = useState('Cash');
@@ -2618,6 +2618,71 @@ export function WebPosView({
                 placeholder="Kitchen notes, cutlery, allergies..."
                 className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-400/25"
               />
+            </div>
+
+            {/* Quick Inline Discount */}
+            <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-2.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-black uppercase text-amber-900">Quick Discount</span>
+                <div className="inline-flex rounded-lg border border-amber-300 bg-white p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setManualDiscountType('amount')}
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-black cursor-pointer transition ${
+                      manualDiscountType === 'amount' ? 'bg-amber-400 text-black' : 'text-slate-600'
+                    }`}
+                  >
+                    KES
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setManualDiscountType('percent')}
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-black cursor-pointer transition ${
+                      manualDiscountType === 'percent' ? 'bg-amber-400 text-black' : 'text-slate-600'
+                    }`}
+                  >
+                    %
+                  </button>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="number"
+                  min="0"
+                  max={manualDiscountType === 'percent' ? '100' : String(subtotal)}
+                  step="any"
+                  value={manualDiscountValue}
+                  onChange={(e) => setManualDiscountValue(e.target.value)}
+                  placeholder={manualDiscountType === 'percent' ? 'Discount % (e.g. 20)' : 'Discount amount (e.g. 1290)'}
+                  className="flex-1 bg-white border border-amber-300 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-400/30"
+                />
+                {(manualDiscountValue || manualDiscountReason) && (
+                  <button
+                    type="button"
+                    onClick={() => { setManualDiscountValue(''); setManualDiscountReason(''); }}
+                    className="px-2 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-rose-600 text-xs font-bold cursor-pointer"
+                    title="Clear discount"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-1">
+                {(manualDiscountType === 'percent' ? [10, 15, 20, 50] : [100, 200, 500, 1000]).map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setManualDiscountValue(String(preset))}
+                    className={`px-2 py-0.5 rounded-md border text-[10px] font-bold cursor-pointer transition ${
+                      Number(manualDiscountValue) === preset
+                        ? 'bg-amber-400 text-black border-amber-500'
+                        : 'bg-white text-slate-700 border-amber-200 hover:border-amber-400'
+                    }`}
+                  >
+                    {manualDiscountType === 'percent' ? `${preset}%` : `KES ${preset}`}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
