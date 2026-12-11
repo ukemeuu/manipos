@@ -947,6 +947,17 @@ export function LandingPage({ onProceedToLogin, onSwitchToRetail, onBrowseRestau
             </p>
           </motion.div>
 
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            className="max-w-2xl mx-auto w-full rounded-2xl border border-amber-400/30 bg-amber-400/10 px-6 py-5 flex flex-col sm:flex-row items-center justify-center gap-x-6 gap-y-2 text-center"
+          >
+            <span className="text-xs font-black uppercase tracking-wider text-amber-400">One-time setup fee</span>
+            <span className="text-3xl font-black text-amber-400">KSh 45,000</span>
+            <span className="text-xs font-semibold text-white/50">charged once at signup, excludes VAT</span>
+          </motion.div>
+
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch">
             {pricingPlans.map((plan, index) => (
               <motion.div
@@ -989,7 +1000,7 @@ export function LandingPage({ onProceedToLogin, onSwitchToRetail, onBrowseRestau
           </div>
 
           <p className="text-center text-[11px] text-white/35 font-semibold">
-            Prices exclude VAT. Restaurant groups above 10 outlets: custom pricing & SLA. All plans include a 14-day free trial.
+            Prices exclude VAT and the one-time KSh 45,000 setup fee. Restaurant groups above 10 outlets: custom pricing & SLA. All plans include a 14-day free trial.
           </p>
         </div>
       </section>
