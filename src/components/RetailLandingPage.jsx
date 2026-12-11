@@ -231,7 +231,7 @@ export function RetailLandingPage({ onProceedToLogin, onLaunchRetailDemo, onSwit
               </div>
               <div className="flex flex-col">
                 <span className="font-black text-lg tracking-tight text-white flex items-center gap-1.5">
-                  Mani<span className="text-cyan-400">POS</span>
+                  ManiPOS
                   <span className="text-[10px] uppercase font-extrabold px-2 py-0.5 rounded-md bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 tracking-wider">
                     Retail
                   </span>

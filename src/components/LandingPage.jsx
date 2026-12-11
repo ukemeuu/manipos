@@ -478,7 +478,7 @@ export function LandingPage({ onProceedToLogin, onSwitchToRetail, onBrowseRestau
           {/* Logo */}
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 bg-amber-400 rounded-lg flex items-center justify-center font-black text-black text-lg">M</div>
-            <span className="text-xl font-black tracking-tight">Mani<span className="text-amber-400">POS</span></span>
+            <span className="text-xl font-black tracking-tight text-white">ManiPOS</span>
           </div>
 
           {/* Desktop Nav */}

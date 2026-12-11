@@ -13,7 +13,7 @@ function PageShell({ title, subtitle, icon: Icon, onBack, children }) {
         <div className="max-w-4xl mx-auto px-6 h-16 flex items-center justify-between">
           <button onClick={onBack} className="flex items-center gap-3 cursor-pointer">
             <div className="w-8 h-8 bg-amber-400 rounded-lg flex items-center justify-center font-black text-slate-950 text-lg">M</div>
-            <span className="text-xl font-black tracking-tight">Mani<span className="text-amber-400">POS</span></span>
+            <span className="text-xl font-black tracking-tight text-white">ManiPOS</span>
           </button>
           <button
             onClick={onBack}

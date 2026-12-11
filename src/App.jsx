@@ -1224,7 +1224,7 @@ function App() {
             <div className="inline-block bg-gradient-to-r from-orange-500 to-amber-500 text-white font-black text-xs px-3 py-1 rounded-full uppercase tracking-widest mb-3">
               {loginTenantSlug ? `${loginTenantSlug}.pos.manipos.com` : 'ManiPOS · Workspace'}
             </div>
-            <h2 className="text-2xl font-black text-white tracking-tight">Mani<span className="text-orange-500">POS</span></h2>
+            <h2 className="text-2xl font-black text-white tracking-tight">ManiPOS</h2>
             <p className="text-xs text-slate-400 font-semibold uppercase tracking-widest mt-1">Staff, Admin, CRM &amp; Operations Login</p>
           </div>
           <PinLogin 
