@@ -290,7 +290,7 @@ export function LandingPage({ onProceedToLogin, onSwitchToRetail, onBrowseRestau
     },
     {
       q: "What hardware is supported?",
-      a: "You can run ManiPOS on any standard Windows PC, Mac, iPad, Android tablet, or POS terminal — including the 15-inch touch monitors, all-in-one terminals and 80mm thermal receipt printers in our Hardware section above, all stocked locally in Nairobi. Receipts and kitchen tickets print over USB/LAN/Bluetooth thermal printers via QZ Tray."
+      a: "You can run ManiPOS on any standard Windows PC, Mac, iPad, Android tablet, or POS terminal — including the touch monitors, all-in-one terminals and thermal receipt printers in our Hardware section above. Receipts and kitchen tickets print over USB/LAN/Bluetooth thermal printers via QZ Tray."
     }
   ];
 
@@ -369,39 +369,78 @@ export function LandingPage({ onProceedToLogin, onSwitchToRetail, onBrowseRestau
   ];
 
 
-  // Hardware stocked by Nairobi POS suppliers (see Google/Turkish-style catalogue reference).
-  // No prices shown — pricing varies by supplier/stock, enquiries go to the demo form below.
+  // Recommended POS hardware. No prices shown — enquiries go to the demo form below.
   const hardwareProducts = [
     {
-      kind: 'monitor',
+      image: '/hardware/ocom-mugisoft.png',
+      href: 'https://mugisoft.com/product/ocom-all-in-one-core-i3-pc-8gb-ram-512gb-ssd/',
+      category: 'All-in-one POS terminal',
+      title: 'OCOM All-in-One Core i3 PC',
+      desc: 'Sleek all-in-one desktop with the computer built into the display — saves counter space, cuts cable clutter, and handles multitasking comfortably.',
+      specs: ['Intel Core i3', '8GB RAM', '512GB SSD'],
+      bestFor: 'Best for: retail counters & POS billing',
+    },
+    {
+      image: '/hardware/ocom-vestek.png',
+      href: 'https://vestekict.co.ke/product/ocom-all-in-one-core-i3-8-256gb-point-of-sale/',
+      category: 'All-in-one POS terminal',
+      title: 'Ocom All-in-One Core i3 8/256GB Point of Sale',
+      desc: 'Compact all-in-one POS terminal with fast SSD boot-up and a clean, professional look for customer-facing counters.',
+      specs: ['Intel Core i3', '8GB RAM', '256GB SSD'],
+      bestFor: 'Best for: retail & restaurant POS systems',
+    },
+    {
+      image: '/hardware/touchscreen-jojabo.png',
+      href: 'https://jojabotechnologies.co.ke/shop/pos-systems/touchscreen-pos-system-intel-core-i3-6th-gen-8gb-ram-256gb-ssd-15-6-display/',
+      category: 'Touchscreen POS system',
+      title: 'Touchscreen POS System 15.6″ Display',
+      desc: '15.6″ Full HD all-in-one touchscreen with USB, LAN and HDMI for printers, scanners and cash drawers — built for continuous daily use.',
+      specs: ['15.6″ FHD touch', 'Core i3 6th Gen', '8GB RAM · 256GB SSD'],
+      bestFor: 'Best for: restaurants, cafés & retail stores',
+    },
+    {
+      image: '/hardware/pos15-carlnkyle.jpg',
+      href: 'https://carlnkyle.co.ke/product/15-6-all-in-one-touchscreen-pos/',
+      category: 'All-in-one touchscreen POS',
+      title: '15.6″ All-in-One TouchScreen POS i3',
+      desc: 'Industrial-grade 15.6″ capacitive touch terminal on a thick aluminium base, with tidy cable management and a customer display option.',
+      specs: ['15.6″ 10-point touch', 'Core i3 · 8GB RAM', '256GB SSD'],
+      bestFor: 'Best for: busy cashier desks & supermarkets',
+    },
+    {
+      image: '/hardware/monitor15-mugisoft.png',
+      href: 'https://mugisoft.com/product/15-inch-touch-screen-monitor-for-retails-and-hotels/',
       category: 'Touchscreen monitor',
-      title: '15″ Touch Screen POS Monitor',
-      desc: 'Standalone capacitive touch display on a foldable metal stand. Plug into any Windows PC, mini-PC or POS box and your desk becomes a till.',
-      specs: ['15″ capacitive touch', 'HDMI/VGA + USB touch', 'Tilt metal stand'],
-      bestFor: 'Best for: cafés & takeaways using an existing PC',
+      title: '15 Inch Touch Screen Monitor POS',
+      desc: 'Standalone 15″ responsive touchscreen monitor for retail and hospitality. Connect to your POS computer by USB, VGA or HDMI for faster ordering and checkout.',
+      specs: ['15″ touchscreen', 'USB · VGA · HDMI', 'Adjustable stand'],
+      bestFor: 'Best for: retail, restaurants & hotels with an existing PC',
     },
     {
-      kind: 'terminal-engage',
+      image: '/hardware/superwin156.png',
+      href: 'https://mugisoft.com/product/15-6-inch-point-of-sale-pos-terminal-restaurant-all-in-one-touch-pos-machine-pos-systems/',
       category: 'All-in-one POS terminal',
-      title: 'HP Engage One POS Terminal',
-      desc: 'Sleek all-in-one with the computer built into the screen — Intel Core i5 power, SSD speed and a clean, cable-tidy counter.',
-      specs: ['14″–15.6″ FHD touch', 'Core i5 · SSD', 'Windows'],
-      bestFor: 'Best for: busy counters that want one tidy unit',
+      title: '15.6 Inch POS Terminal Restaurant All In One Touch POS Machine',
+      desc: 'Attractive low-power all-in-one touch POS for restaurant counters — Intel performance, desktop or wall-mounted, with an optional customer display.',
+      specs: ['15.6″ touch', 'Intel · 4GB RAM', '256GB SSD'],
+      bestFor: 'Best for: restaurant counters & front desks',
     },
     {
-      kind: 'terminal-flexi',
-      category: 'All-in-one POS terminal',
-      title: 'Flexi K7 15″ POS Terminal',
-      desc: 'Full counter terminal with operator touchscreen, customer-facing display and till base — built for fast restaurant and retail checkout.',
-      specs: ['15″ touch + customer display', 'Core i3 / i5 options', 'Cash-drawer base'],
-      bestFor: 'Best for: high-volume restaurants & retail tills',
-    },
-    {
-      kind: 'printer-desktop',
+      image: '/hardware/epos-eco250.jpg',
+      href: 'https://mugisoft.com/product/epos-eco-250-thermal-receipt-printer-usblan/',
       category: 'Receipt printer',
-      title: 'Xprinter XP-Q80C 80mm Thermal Printer',
-      desc: 'Desktop 80mm ESC/POS receipt and kitchen-ticket printer with auto-cutter and cash-drawer port. Prints ManiPOS 80mm receipts via QZ Tray or browser print.',
-      specs: ['80mm · auto-cutter', 'USB + LAN', 'Cash-drawer port'],
+      title: 'Epos Eco 250 Thermal Receipt Printer USB LAN Serial',
+      desc: 'High-speed direct thermal receipt printer (up to 250mm/s, 203 dpi) with USB, LAN and serial — no ink or toner. Prints ManiPOS 80mm receipts via QZ Tray or browser print.',
+      specs: ['250mm/s · 203 dpi', 'USB + LAN + Serial', 'No ink or toner'],
+      bestFor: 'Best for: busy counters & multi-terminal setups',
+    },
+    {
+      image: '/hardware/thermal80-autocutter.jpg',
+      href: 'https://mugisoft.com/product/thermal-receipt-printer-80mm-usblan-connection-with-auto-cutter/',
+      category: 'Receipt printer',
+      title: 'Thermal Receipt Printer 80mm USB+LAN Connection with Auto Cutter',
+      desc: '80mm desktop thermal printer with automatic cutter and network (LAN) printing — crisp receipts, labels and barcodes for retail, restaurants and supermarkets.',
+      specs: ['80mm · auto-cutter', 'USB + LAN', '203 dpi'],
       bestFor: 'Best for: counter receipts & kitchen tickets',
     },
     {
@@ -411,6 +450,15 @@ export function LandingPage({ onProceedToLogin, onSwitchToRetail, onBrowseRestau
       desc: 'Handheld printer that pairs with a waiter phone or tablet — print bills tableside or at the kitchen pass, no counter printer needed.',
       specs: ['80mm · battery-powered', 'Bluetooth', 'Handheld'],
       bestFor: 'Best for: tableside ordering & waiter billing',
+    },
+    {
+      image: '/hardware/xb330b-label.jpg',
+      href: 'https://mugisoft.com/product/xb-330b-xprinter-thermal-barcode-label-printer/',
+      category: 'Label printer',
+      title: 'XB-330B XPrinter Thermal Barcode Label Printer',
+      desc: 'Compact direct thermal barcode label printer (203 dpi, up to 150mm/s) for product, shipping and shelf labels — 20–80mm width, no ink or toner.',
+      specs: ['203 dpi · 150mm/s', 'Labels 20–80mm', 'USB + Serial'],
+      bestFor: 'Best for: retail shelves, stock & logistics labels',
     },
   ];
 
@@ -959,9 +1007,9 @@ export function LandingPage({ onProceedToLogin, onSwitchToRetail, onBrowseRestau
               <div className="inline-block bg-amber-400/10 text-amber-400 font-bold text-xs px-4 py-1.5 rounded-full uppercase tracking-wider border border-amber-400/20">
                 Point-of-sale hardware
               </div>
-              <h2 className="text-4xl sm:text-5xl font-black tracking-tight">Touchscreens &amp; receipt printers, sourced locally</h2>
+              <h2 className="text-4xl sm:text-5xl font-black tracking-tight">Touchscreens &amp; receipt printers</h2>
               <p className="text-white/50 text-lg font-medium">
-                Hardware you can actually buy in Nairobi — no imports, no waiting weeks. Every screen and printer below runs ManiPOS out of the box.
+                Recommended POS hardware for your counter. Every screen and printer below runs ManiPOS out of the box.
               </p>
             </div>
             <a
@@ -982,15 +1030,23 @@ export function LandingPage({ onProceedToLogin, onSwitchToRetail, onBrowseRestau
                 transition={{ delay: (index % 3) * 0.08 }}
                 className="bg-white text-slate-900 rounded-2xl overflow-hidden border border-white/10 hover:-translate-y-1 hover:shadow-2xl hover:shadow-black/40 transition-all flex flex-col"
               >
-                <div className="bg-gradient-to-b from-slate-50 to-slate-200/70 px-8 pt-6 pb-4">
+                <div className={product.image ? 'bg-white px-6 pt-5 pb-3' : 'bg-gradient-to-b from-slate-50 to-slate-200/70 px-8 pt-6 pb-4'}>
                   <div className="h-44">
-                    <HardwareIllustration kind={product.kind} />
+                    {product.image ? (
+                      <img src={product.image} alt={product.title} loading="lazy" className="w-full h-full object-contain" />
+                    ) : (
+                      <HardwareIllustration kind={product.kind} />
+                    )}
                   </div>
                 </div>
                 <div className="p-5 flex flex-col gap-2 flex-1">
                   <p className="text-[11px] font-black uppercase tracking-wider text-amber-600">{product.category}</p>
                   <h3 className="font-black text-base leading-snug flex items-start justify-between gap-2">
-                    <span>{product.title}</span>
+                    {product.href ? (
+                      <a href={product.href} target="_blank" rel="noreferrer" className="hover:text-amber-600 transition-colors">{product.title}</a>
+                    ) : (
+                      <span>{product.title}</span>
+                    )}
                     <ArrowUpRight size={16} className="text-slate-300 shrink-0 mt-0.5" />
                   </h3>
                   <p className="text-sm text-slate-500 font-medium leading-relaxed flex-1">{product.desc}</p>
@@ -1006,21 +1062,21 @@ export function LandingPage({ onProceedToLogin, onSwitchToRetail, onBrowseRestau
               </motion.article>
             ))}
 
-            {/* Help / enquiry card — fills the 6th grid cell */}
+            {/* Help / enquiry banner */}
             <motion.article
               initial={{ opacity: 0, y: 24 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: 0.16 }}
-              className="rounded-2xl p-7 bg-gradient-to-br from-amber-400 to-amber-500 text-black flex flex-col justify-between gap-6"
+              className="sm:col-span-2 lg:col-span-3 rounded-2xl p-7 bg-gradient-to-br from-amber-400 to-amber-500 text-black flex flex-col justify-between gap-6"
             >
-              <div className="space-y-3">
+              <div className="space-y-3 lg:max-w-3xl">
                 <div className="w-11 h-11 rounded-xl bg-black/85 text-amber-400 flex items-center justify-center">
                   <Printer size={20} />
                 </div>
                 <h3 className="text-xl font-black leading-tight">Not sure what your counter needs?</h3>
                 <p className="text-sm font-semibold text-black/65 leading-relaxed">
-                  Tell us your setup — single till, kitchen printer, tableside billing — and we&apos;ll spec the right touchscreen and printer from what&apos;s stocked locally.
+                  Tell us your setup — single till, kitchen printer, tableside billing — and we&apos;ll spec the right touchscreen and printer for your counter.
                 </p>
                 <ul className="space-y-2 text-sm font-bold">
                   {['Works offline, even if the internet drops', '80mm receipts & kitchen tickets via QZ Tray', 'Runs on Windows, Mac, tablet or any browser'].map((point) => (
@@ -1038,7 +1094,7 @@ export function LandingPage({ onProceedToLogin, onSwitchToRetail, onBrowseRestau
           </div>
 
           <p className="text-center text-[11px] text-white/35 font-semibold">
-            Illustrative product drawings. Models shown are examples of hardware stocked by Nairobi POS suppliers — exact spec and availability confirmed on enquiry. ManiPOS is software-first: you keep your supplier, we handle the setup.
+            Product photos from supplier listings. Exact spec and availability confirmed on enquiry. ManiPOS is software-first: you keep your supplier, we handle the setup.
           </p>
         </div>
       </section>

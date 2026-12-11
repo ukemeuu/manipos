@@ -101,7 +101,7 @@ export function RestaurantDirectory({ onBack, onOpenTenant, onListRestaurant }) 
         <div className="max-w-7xl mx-auto px-5 sm:px-6 h-16 flex items-center justify-between gap-3">
           <button onClick={onBack} className="flex items-center gap-3 cursor-pointer">
             <div className="w-8 h-8 bg-amber-400 rounded-lg flex items-center justify-center font-black text-black text-lg">M</div>
-            <span className="text-xl font-black tracking-tight">Mani<span className="text-amber-400">Eats</span></span>
+            <span className="text-xl font-black tracking-tight text-white">ManiEats</span>
           </button>
           <div className="flex items-center gap-2">
             <CustomerInstallButton label="Install Food App" appName="ManiEats" />
