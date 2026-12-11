@@ -28,6 +28,9 @@ import {
   Menu as MenuIcon,
   X,
   AlertTriangle,
+  Printer,
+  ArrowUpRight,
+  BadgeCheck,
 } from 'lucide-react';
 import { authenticateStaffLogin } from '../services/data/staffService';
 import { provisionTenant, slugify } from '../services/tenantProvisioning';
@@ -44,6 +47,98 @@ const stagger = {
   hidden: {},
   visible: { transition: { staggerChildren: 0.12 } },
 };
+
+// Flat product illustrations for the hardware catalogue (no external photos to break or licence).
+const PosGridTiles = ({ x, y, cols = 4, rows = 3 }) => (
+  <g>
+    {Array.from({ length: rows }).map((_, r) =>
+      Array.from({ length: cols }).map((_, c) => (
+        <rect
+          key={`${r}-${c}`}
+          x={x + c * 34}
+          y={y + r * 30}
+          width="28"
+          height="24"
+          rx="4"
+          fill={r === 0 && c === 0 ? '#f59e0b' : r === 1 && c === 2 ? '#10b981' : '#e2e8f0'}
+        />
+      ))
+    )}
+  </g>
+);
+
+export function HardwareIllustration({ kind }) {
+  if (kind === 'printer-desktop') {
+    return (
+      <svg viewBox="0 0 400 300" className="w-full h-full" role="img" aria-label="80mm desktop thermal receipt printer">
+        <path d="M168 46 h64 l10 34 h-84 z" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="3" />
+        <rect x="178" y="52" width="44" height="6" rx="3" fill="#f59e0b" />
+        <path d="M96 118 L138 84 h124 l42 34 v86 a14 14 0 0 1 -14 14 H110 a14 14 0 0 1 -14 -14 z" fill="#1e293b" />
+        <rect x="96" y="108" width="208" height="14" fill="#0f172a" />
+        <rect x="120" y="140" width="160" height="10" rx="5" fill="#f59e0b" />
+        <rect x="120" y="162" width="104" height="8" rx="4" fill="#475569" />
+        <rect x="120" y="178" width="128" height="8" rx="4" fill="#334155" />
+        <circle cx="282" cy="168" r="6" fill="#22c55e" />
+        <rect x="118" y="204" width="60" height="10" rx="5" fill="#f8fafc" opacity="0.85" />
+      </svg>
+    );
+  }
+  if (kind === 'printer-portable') {
+    return (
+      <svg viewBox="0 0 400 300" className="w-full h-full" role="img" aria-label="Portable Bluetooth thermal receipt printer">
+        <path d="M162 38 h76 l8 30 h-92 z" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="3" />
+        <rect x="148" y="76" width="104" height="168" rx="22" fill="#1e293b" transform="rotate(-6 200 160)" />
+        <rect x="166" y="104" width="72" height="16" rx="8" fill="#f97316" transform="rotate(-6 200 160)" />
+        <rect x="166" y="132" width="72" height="52" rx="8" fill="#0f172a" transform="rotate(-6 200 160)" />
+        <rect x="176" y="142" width="52" height="7" rx="3.5" fill="#475569" transform="rotate(-6 200 160)" />
+        <rect x="176" y="156" width="40" height="7" rx="3.5" fill="#334155" transform="rotate(-6 200 160)" />
+        <circle cx="216" cy="204" r="6" fill="#22c55e" transform="rotate(-6 200 160)" />
+        <rect x="176" y="196" width="24" height="8" rx="4" fill="#f8fafc" opacity="0.8" transform="rotate(-6 200 160)" />
+      </svg>
+    );
+  }
+  if (kind === 'terminal-flexi') {
+    return (
+      <svg viewBox="0 0 400 300" className="w-full h-full" role="img" aria-label="All-in-one POS terminal with customer display">
+        <rect x="262" y="34" width="70" height="50" rx="6" fill="#0f172a" />
+        <rect x="270" y="42" width="54" height="34" rx="3" fill="#38bdf8" />
+        <rect x="292" y="84" width="10" height="44" fill="#334155" />
+        <rect x="70" y="52" width="196" height="150" rx="10" fill="#0f172a" />
+        <rect x="80" y="62" width="176" height="130" rx="5" fill="#f8fafc" />
+        <rect x="80" y="62" width="176" height="24" rx="5" fill="#f59e0b" />
+        <PosGridTiles x={92} y={98} />
+        <path d="M128 202 h80 l14 26 h-108 z" fill="#334155" />
+        <rect x="60" y="228" width="216" height="34" rx="8" fill="#1e293b" />
+        <rect x="76" y="240" width="184" height="6" rx="3" fill="#f59e0b" />
+        <rect x="76" y="252" width="120" height="5" rx="2.5" fill="#475569" />
+      </svg>
+    );
+  }
+  if (kind === 'terminal-engage') {
+    return (
+      <svg viewBox="0 0 400 300" className="w-full h-full" role="img" aria-label="Sleek all-in-one POS terminal">
+        <rect x="86" y="46" width="228" height="168" rx="10" fill="#0f172a" />
+        <rect x="96" y="56" width="208" height="148" rx="5" fill="#eff6ff" />
+        <rect x="96" y="56" width="208" height="28" rx="5" fill="#2563eb" />
+        <circle cx="114" cy="70" r="7" fill="#ffffff" opacity="0.9" />
+        <rect x="128" y="66" width="72" height="8" rx="4" fill="#ffffff" opacity="0.85" />
+        <PosGridTiles x={110} y={98} cols={5} rows={3} />
+        <rect x="186" y="214" width="28" height="38" fill="#334155" />
+        <path d="M140 252 h120 l12 18 h-144 z" fill="#1e293b" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 400 300" className="w-full h-full" role="img" aria-label="15 inch touch screen POS monitor">
+      <rect x="82" y="48" width="236" height="176" rx="10" fill="#0f172a" />
+      <rect x="92" y="58" width="216" height="156" rx="5" fill="#f8fafc" />
+      <rect x="92" y="58" width="216" height="26" rx="5" fill="#f59e0b" />
+      <PosGridTiles x={106} y={96} cols={5} rows={3} />
+      <path d="M176 224 h48 l22 42 h-92 z" fill="#334155" />
+      <rect x="128" y="262" width="144" height="12" rx="6" fill="#1e293b" />
+    </svg>
+  );
+}
 
 export function LandingPage({ onProceedToLogin, onSwitchToRetail, onBrowseRestaurants }) {
   const [formData, setFormData] = useState({
@@ -195,7 +290,7 @@ export function LandingPage({ onProceedToLogin, onSwitchToRetail, onBrowseRestau
     },
     {
       q: "What hardware is supported?",
-      a: "You can run ManiPOS on any standard Windows PC, Mac, iPad, Android tablet, or POS terminal with standard ESC/POS network and USB thermal receipt printers."
+      a: "You can run ManiPOS on any standard Windows PC, Mac, iPad, Android tablet, or POS terminal — including the 15-inch touch monitors, all-in-one terminals and 80mm thermal receipt printers in our Hardware section above, all stocked locally in Nairobi. Receipts and kitchen tickets print over USB/LAN/Bluetooth thermal printers via QZ Tray."
     }
   ];
 
@@ -274,6 +369,51 @@ export function LandingPage({ onProceedToLogin, onSwitchToRetail, onBrowseRestau
   ];
 
 
+  // Hardware stocked by Nairobi POS suppliers (see Google/Turkish-style catalogue reference).
+  // No prices shown — pricing varies by supplier/stock, enquiries go to the demo form below.
+  const hardwareProducts = [
+    {
+      kind: 'monitor',
+      category: 'Touchscreen monitor',
+      title: '15″ Touch Screen POS Monitor',
+      desc: 'Standalone capacitive touch display on a foldable metal stand. Plug into any Windows PC, mini-PC or POS box and your desk becomes a till.',
+      specs: ['15″ capacitive touch', 'HDMI/VGA + USB touch', 'Tilt metal stand'],
+      bestFor: 'Best for: cafés & takeaways using an existing PC',
+    },
+    {
+      kind: 'terminal-engage',
+      category: 'All-in-one POS terminal',
+      title: 'HP Engage One POS Terminal',
+      desc: 'Sleek all-in-one with the computer built into the screen — Intel Core i5 power, SSD speed and a clean, cable-tidy counter.',
+      specs: ['14″–15.6″ FHD touch', 'Core i5 · SSD', 'Windows'],
+      bestFor: 'Best for: busy counters that want one tidy unit',
+    },
+    {
+      kind: 'terminal-flexi',
+      category: 'All-in-one POS terminal',
+      title: 'Flexi K7 15″ POS Terminal',
+      desc: 'Full counter terminal with operator touchscreen, customer-facing display and till base — built for fast restaurant and retail checkout.',
+      specs: ['15″ touch + customer display', 'Core i3 / i5 options', 'Cash-drawer base'],
+      bestFor: 'Best for: high-volume restaurants & retail tills',
+    },
+    {
+      kind: 'printer-desktop',
+      category: 'Receipt printer',
+      title: 'Xprinter XP-Q80C 80mm Thermal Printer',
+      desc: 'Desktop 80mm ESC/POS receipt and kitchen-ticket printer with auto-cutter and cash-drawer port. Prints ManiPOS 80mm receipts via QZ Tray or browser print.',
+      specs: ['80mm · auto-cutter', 'USB + LAN', 'Cash-drawer port'],
+      bestFor: 'Best for: counter receipts & kitchen tickets',
+    },
+    {
+      kind: 'printer-portable',
+      category: 'Receipt printer',
+      title: 'Portable Bluetooth 80mm Thermal Printer',
+      desc: 'Handheld printer that pairs with a waiter phone or tablet — print bills tableside or at the kitchen pass, no counter printer needed.',
+      specs: ['80mm · battery-powered', 'Bluetooth', 'Handheld'],
+      bestFor: 'Best for: tableside ordering & waiter billing',
+    },
+  ];
+
   const stats = [
     { value: '4', label: 'Connected workspaces', suffix: '' },
     { value: '99.9', label: 'Uptime SLA', suffix: '%' },
@@ -298,6 +438,7 @@ export function LandingPage({ onProceedToLogin, onSwitchToRetail, onBrowseRestau
             <a href="#features" className="hover:text-amber-400 transition-colors">Features</a>
             <a href="#pricing" className="hover:text-amber-400 transition-colors">Pricing</a>
             <a href="#outlets" className="hover:text-amber-400 transition-colors">Who it’s for</a>
+            <a href="#hardware" className="hover:text-amber-400 transition-colors">Hardware</a>
             <a href="#integrations" className="hover:text-amber-400 transition-colors">Integrations</a>
             <a href="#faq" className="hover:text-amber-400 transition-colors">FAQ</a>
           </nav>
@@ -353,6 +494,7 @@ export function LandingPage({ onProceedToLogin, onSwitchToRetail, onBrowseRestau
                 <a href="#features" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 transition-colors">Features</a>
                 <a href="#pricing" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 transition-colors">Pricing</a>
                 <a href="#outlets" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 transition-colors">Who it’s for</a>
+                <a href="#hardware" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 transition-colors">Hardware</a>
                 <a href="#integrations" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 transition-colors">Integrations</a>
                 <a href="#faq" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 transition-colors">FAQ</a>
                 <button onClick={() => { setMobileMenuOpen(false); onBrowseRestaurants?.(); }} className="text-left text-amber-400 font-bold">Order food →</button>
@@ -804,6 +946,103 @@ export function LandingPage({ onProceedToLogin, onSwitchToRetail, onBrowseRestau
         </div>
       </section>
 
+      {/* ── HARDWARE ── */}
+      <section id="hardware" className="py-24 px-6 bg-white/[0.015] border-y border-white/[0.05]">
+        <div className="max-w-7xl mx-auto space-y-10">
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            className="flex flex-col sm:flex-row sm:items-end justify-between gap-6"
+          >
+            <div className="space-y-3 max-w-2xl">
+              <div className="inline-block bg-amber-400/10 text-amber-400 font-bold text-xs px-4 py-1.5 rounded-full uppercase tracking-wider border border-amber-400/20">
+                Point-of-sale hardware
+              </div>
+              <h2 className="text-4xl sm:text-5xl font-black tracking-tight">Touchscreens &amp; receipt printers, sourced locally</h2>
+              <p className="text-white/50 text-lg font-medium">
+                Hardware you can actually buy in Nairobi — no imports, no waiting weeks. Every screen and printer below runs ManiPOS out of the box.
+              </p>
+            </div>
+            <a
+              href="#signup"
+              className="inline-flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white font-black text-sm px-6 py-3.5 rounded-xl transition-all border border-white/10 shrink-0"
+            >
+              Ask about hardware <ArrowRight size={15} />
+            </a>
+          </motion.div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {hardwareProducts.map((product, index) => (
+              <motion.article
+                key={product.title}
+                initial={{ opacity: 0, y: 24 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ delay: (index % 3) * 0.08 }}
+                className="bg-white text-slate-900 rounded-2xl overflow-hidden border border-white/10 hover:-translate-y-1 hover:shadow-2xl hover:shadow-black/40 transition-all flex flex-col"
+              >
+                <div className="bg-gradient-to-b from-slate-50 to-slate-200/70 px-8 pt-6 pb-4">
+                  <div className="h-44">
+                    <HardwareIllustration kind={product.kind} />
+                  </div>
+                </div>
+                <div className="p-5 flex flex-col gap-2 flex-1">
+                  <p className="text-[11px] font-black uppercase tracking-wider text-amber-600">{product.category}</p>
+                  <h3 className="font-black text-base leading-snug flex items-start justify-between gap-2">
+                    <span>{product.title}</span>
+                    <ArrowUpRight size={16} className="text-slate-300 shrink-0 mt-0.5" />
+                  </h3>
+                  <p className="text-sm text-slate-500 font-medium leading-relaxed flex-1">{product.desc}</p>
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {product.specs.map((spec) => (
+                      <span key={spec} className="bg-slate-100 text-slate-600 text-[10px] font-bold px-2 py-1 rounded-full">{spec}</span>
+                    ))}
+                  </div>
+                  <p className="pt-3 mt-1 border-t border-slate-100 text-[11px] font-bold text-slate-400 flex items-center gap-1.5">
+                    <BadgeCheck size={13} className="text-emerald-500 shrink-0" /> {product.bestFor}
+                  </p>
+                </div>
+              </motion.article>
+            ))}
+
+            {/* Help / enquiry card — fills the 6th grid cell */}
+            <motion.article
+              initial={{ opacity: 0, y: 24 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: 0.16 }}
+              className="rounded-2xl p-7 bg-gradient-to-br from-amber-400 to-amber-500 text-black flex flex-col justify-between gap-6"
+            >
+              <div className="space-y-3">
+                <div className="w-11 h-11 rounded-xl bg-black/85 text-amber-400 flex items-center justify-center">
+                  <Printer size={20} />
+                </div>
+                <h3 className="text-xl font-black leading-tight">Not sure what your counter needs?</h3>
+                <p className="text-sm font-semibold text-black/65 leading-relaxed">
+                  Tell us your setup — single till, kitchen printer, tableside billing — and we&apos;ll spec the right touchscreen and printer from what&apos;s stocked locally.
+                </p>
+                <ul className="space-y-2 text-sm font-bold">
+                  {['Works offline, even if the internet drops', '80mm receipts & kitchen tickets via QZ Tray', 'Runs on Windows, Mac, tablet or any browser'].map((point) => (
+                    <li key={point} className="flex items-center gap-2"><CheckCircle2 size={15} className="shrink-0" />{point}</li>
+                  ))}
+                </ul>
+              </div>
+              <a
+                href="#signup"
+                className="inline-flex items-center justify-center gap-2 bg-black hover:bg-zinc-900 text-white font-black text-sm px-6 py-3.5 rounded-xl transition-all"
+              >
+                Talk to us about hardware <ArrowRight size={15} />
+              </a>
+            </motion.article>
+          </div>
+
+          <p className="text-center text-[11px] text-white/35 font-semibold">
+            Illustrative product drawings. Models shown are examples of hardware stocked by Nairobi POS suppliers — exact spec and availability confirmed on enquiry. ManiPOS is software-first: you keep your supplier, we handle the setup.
+          </p>
+        </div>
+      </section>
+
       {/* ── INTEGRATIONS ── */}
       <section id="integrations" className="py-24 px-6 bg-white/[0.015] border-y border-white/[0.05]">
         <div className="max-w-7xl mx-auto space-y-12">
@@ -1052,6 +1291,7 @@ export function LandingPage({ onProceedToLogin, onSwitchToRetail, onBrowseRestau
             <div className="flex items-center gap-5 flex-wrap justify-center">
               <button onClick={onBrowseRestaurants} className="text-xs font-bold text-white/50 hover:text-amber-400 transition-colors cursor-pointer">Order food</button>
               <a href="#pricing" className="text-xs font-bold text-white/50 hover:text-amber-400 transition-colors">Pricing</a>
+              <a href="#hardware" className="text-xs font-bold text-white/50 hover:text-amber-400 transition-colors">Hardware</a>
               <a href="?page=status" className="text-xs font-bold text-white/50 hover:text-amber-400 transition-colors">Status</a>
               <button
                 onClick={() => {
