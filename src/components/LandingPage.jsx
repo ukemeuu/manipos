@@ -1188,8 +1188,8 @@ export function LandingPage({ onProceedToLogin, onSwitchToRetail, onBrowseRestau
       </section>
 
       {/* ── REQUEST DEMO FORM ── */}
-      <section id="signup" className="py-24 px-6">
-        <div className="max-w-3xl mx-auto space-y-10">
+      <section id="signup" className="py-24 px-4 sm:px-6">
+        <div className="max-w-3xl mx-auto space-y-10 w-full min-w-0">
           <motion.div
             initial={{ opacity: 0, y: 24 }}
             whileInView={{ opacity: 1, y: 0 }}
@@ -1199,7 +1199,7 @@ export function LandingPage({ onProceedToLogin, onSwitchToRetail, onBrowseRestau
             <div className="inline-block bg-amber-400/10 text-amber-400 font-bold text-xs px-4 py-1.5 rounded-full uppercase tracking-wider border border-amber-400/20">
               Get Started
             </div>
-            <h2 className="text-4xl font-black">Request a Live Demo</h2>
+            <h2 className="text-3xl sm:text-4xl font-black">Request a Live Demo</h2>
             <p className="text-white/50 font-medium">Fill in your details and our team will set up a personalised walkthrough for your restaurant.</p>
           </motion.div>
 
@@ -1207,11 +1207,11 @@ export function LandingPage({ onProceedToLogin, onSwitchToRetail, onBrowseRestau
             initial={{ opacity: 0, y: 24 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
-            className="bg-white/[0.03] border border-white/[0.08] rounded-3xl p-8 sm:p-10"
+            className="bg-white/[0.03] border border-white/[0.08] rounded-3xl p-5 sm:p-10 min-w-0"
           >
             {!leadSuccess ? (
               <form onSubmit={handleLeadSubmit} className="space-y-5">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 [&>*]:min-w-0">
                   <div>
                     <label className="block text-xs font-bold text-white/50 uppercase tracking-wider mb-2">
                       Restaurant Name <span className="text-amber-400">*</span>
@@ -1222,7 +1222,7 @@ export function LandingPage({ onProceedToLogin, onSwitchToRetail, onBrowseRestau
                       value={formData.restaurantName}
                       onChange={(e) => setFormData({ ...formData, restaurantName: e.target.value })}
                       placeholder="e.g. Savory Bistro"
-                      className="w-full bg-white/[0.05] border border-white/[0.1] focus:border-amber-400/60 rounded-xl px-4 py-3 text-sm text-white font-semibold placeholder:text-white/25 focus:outline-none transition-all"
+                      className="w-full min-w-0 bg-white/[0.05] border border-white/[0.1] focus:border-amber-400/60 rounded-xl px-4 py-3 text-base sm:text-sm text-white font-semibold placeholder:text-white/25 focus:outline-none transition-all"
                     />
                   </div>
                   <div>
@@ -1235,11 +1235,11 @@ export function LandingPage({ onProceedToLogin, onSwitchToRetail, onBrowseRestau
                       value={formData.email}
                       onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                       placeholder="owner@restaurant.com"
-                      className="w-full bg-white/[0.05] border border-white/[0.1] focus:border-amber-400/60 rounded-xl px-4 py-3 text-sm text-white font-semibold placeholder:text-white/25 focus:outline-none transition-all"
+                      className="w-full min-w-0 bg-white/[0.05] border border-white/[0.1] focus:border-amber-400/60 rounded-xl px-4 py-3 text-base sm:text-sm text-white font-semibold placeholder:text-white/25 focus:outline-none transition-all"
                     />
                   </div>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 [&>*]:min-w-0">
                   <div>
                     <label className="block text-xs font-bold text-white/50 uppercase tracking-wider mb-2">
                       Mobile Phone Number
@@ -1249,7 +1249,7 @@ export function LandingPage({ onProceedToLogin, onSwitchToRetail, onBrowseRestau
                       value={formData.phone}
                       onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                       placeholder="+254 700 000 000"
-                      className="w-full bg-white/[0.05] border border-white/[0.1] focus:border-amber-400/60 rounded-xl px-4 py-3 text-sm text-white font-semibold placeholder:text-white/25 focus:outline-none transition-all"
+                      className="w-full min-w-0 bg-white/[0.05] border border-white/[0.1] focus:border-amber-400/60 rounded-xl px-4 py-3 text-base sm:text-sm text-white font-semibold placeholder:text-white/25 focus:outline-none transition-all"
                     />
                   </div>
                   <div>
@@ -1261,7 +1261,7 @@ export function LandingPage({ onProceedToLogin, onSwitchToRetail, onBrowseRestau
                       value={formData.location}
                       onChange={(e) => setFormData({ ...formData, location: e.target.value })}
                       placeholder="e.g. Nairobi"
-                      className="w-full bg-white/[0.05] border border-white/[0.1] focus:border-amber-400/60 rounded-xl px-4 py-3 text-sm text-white font-semibold placeholder:text-white/25 focus:outline-none transition-all"
+                      className="w-full min-w-0 bg-white/[0.05] border border-white/[0.1] focus:border-amber-400/60 rounded-xl px-4 py-3 text-base sm:text-sm text-white font-semibold placeholder:text-white/25 focus:outline-none transition-all"
                     />
                   </div>
                 </div>
