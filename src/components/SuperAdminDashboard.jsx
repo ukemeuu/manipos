@@ -505,9 +505,6 @@ export function SuperAdminDashboard() {
       {/* Top Header */}
       <header className="bg-white border-b border-slate-200 px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-4 sticky top-0 z-20">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-amber-400 text-slate-950 flex items-center justify-center rounded-xl font-black text-lg shadow-sm">
-            M
-          </div>
           <div>
             <h1 className="text-lg font-black tracking-tight text-slate-950 uppercase">ManiPOS Owner Backend</h1>
             <p className="text-slate-500 text-xs font-semibold">Onboarded Restaurants &amp; Live Signup Feed</p>

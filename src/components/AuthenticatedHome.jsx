@@ -36,9 +36,6 @@ export function AuthenticatedHome({
       {/* Top Header */}
       <header className="bg-slate-900/60 backdrop-blur-md border-b border-slate-900 px-8 py-5 flex items-center justify-between z-10">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-gradient-to-br from-orange-500 to-amber-500 text-white flex items-center justify-center rounded-xl font-black text-xl shadow-lg shadow-orange-500/20">
-            M
-          </div>
           <div>
             <h1 className="text-lg font-black tracking-tight text-white uppercase">MANIPOS</h1>
             <p className="text-slate-400 text-xs font-semibold flex items-center gap-1.5">

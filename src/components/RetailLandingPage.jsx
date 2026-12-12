@@ -226,9 +226,6 @@ export function RetailLandingPage({ onProceedToLogin, onLaunchRetailDemo, onSwit
         <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
           <div className="flex items-center gap-4">
             <div className="flex items-center gap-3 cursor-pointer" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-cyan-500 to-emerald-400 flex items-center justify-center font-black text-slate-950 text-xl shadow-lg shadow-cyan-500/20">
-                M
-              </div>
               <div className="flex flex-col">
                 <span className="font-black text-lg tracking-tight text-white flex items-center gap-1.5">
                   ManiPOS
@@ -792,9 +789,6 @@ export function RetailLandingPage({ onProceedToLogin, onLaunchRetailDemo, onSwit
       <footer className="border-t border-white/[0.06] py-12 px-6 bg-slate-950">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6 text-xs text-slate-400">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-cyan-500 to-emerald-400 flex items-center justify-center font-black text-slate-950 text-sm">
-              M
-            </div>
             <span>© {new Date().getFullYear()} ManiPOS Retail. All rights reserved.</span>
           </div>
 

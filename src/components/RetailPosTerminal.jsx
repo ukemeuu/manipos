@@ -433,9 +433,6 @@ export function RetailPosTerminal({
       {/* ── TOP TERMINAL BAR ── */}
       <header className="h-16 bg-slate-900 border-b border-slate-800 px-6 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-4">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-cyan-500 to-emerald-400 flex items-center justify-center font-black text-slate-950 text-lg shadow-md shadow-cyan-500/20">
-            M
-          </div>
           <div>
             <div className="flex items-center gap-2">
               <span className="font-black text-white text-sm tracking-tight">ManiPOS Retail</span>

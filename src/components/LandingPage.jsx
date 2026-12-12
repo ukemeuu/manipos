@@ -495,7 +495,6 @@ export function LandingPage({ onProceedToLogin, onSwitchToRetail, onBrowseRestau
         <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
           {/* Logo */}
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 bg-amber-400 rounded-lg flex items-center justify-center font-black text-black text-lg">M</div>
             <span className="text-xl font-black tracking-tight text-white">ManiPOS</span>
           </div>
 
@@ -1355,7 +1354,6 @@ export function LandingPage({ onProceedToLogin, onSwitchToRetail, onBrowseRestau
         <div className="max-w-7xl mx-auto space-y-6">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-5 text-sm">
             <div className="flex items-center gap-3">
-              <div className="w-7 h-7 bg-amber-400 rounded-lg flex items-center justify-center font-black text-black text-sm">M</div>
               <span className="font-extrabold text-white">ManiPOS</span>
               <span className="text-white/30 hidden sm:inline">• Cloud Restaurant POS & Management System</span>
             </div>

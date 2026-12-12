@@ -12,7 +12,6 @@ function PageShell({ title, subtitle, icon: Icon, onBack, children }) {
       <header className="border-b border-slate-900 bg-slate-950/90 backdrop-blur-xl sticky top-0 z-20">
         <div className="max-w-4xl mx-auto px-6 h-16 flex items-center justify-between">
           <button onClick={onBack} className="flex items-center gap-3 cursor-pointer">
-            <div className="w-8 h-8 bg-amber-400 rounded-lg flex items-center justify-center font-black text-slate-950 text-lg">M</div>
             <span className="text-xl font-black tracking-tight text-white">ManiPOS</span>
           </button>
           <button

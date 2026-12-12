@@ -203,9 +203,6 @@ export function RestaurantLinkHub() {
       {/* Header Bar */}
       <header className="w-full max-w-md mx-auto px-6 pt-6 flex items-center justify-between z-10">
         <div className="flex items-center gap-2">
-          <div className="w-8 h-8 bg-amber-400 text-slate-950 rounded-xl flex items-center justify-center font-black text-sm shadow-md">
-            M
-          </div>
           <span className="font-extrabold text-xs tracking-wider text-slate-300 uppercase drop-shadow">ManiPOS Hub</span>
         </div>
 
