@@ -1093,9 +1093,6 @@ export function LandingPage({ onProceedToLogin, onSwitchToRetail, onBrowseRestau
             </motion.article>
           </div>
 
-          <p className="text-center text-[11px] text-white/35 font-semibold">
-            Product photos from supplier listings. Exact spec and availability confirmed on enquiry. ManiPOS is software-first: you keep your supplier, we handle the setup.
-          </p>
         </div>
       </section>
 
