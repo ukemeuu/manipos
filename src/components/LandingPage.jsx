@@ -1376,7 +1376,7 @@ export function LandingPage({ onProceedToLogin, onSwitchToRetail, onBrowseRestau
             </div>
           </div>
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-white/[0.05] text-[11px] text-white/30 font-semibold">
-            <p>© {new Date().getFullYear()} ManiPOS. All rights reserved. Built in Nairobi for African restaurants.</p>
+            <p>© {new Date().getFullYear()} ManiPOS. ManiPOS is a product of Pepper Tribe Ltd. All rights reserved. Built in Nairobi for African restaurants.</p>
             <div className="flex items-center gap-4">
               <a href="?page=privacy" className="hover:text-white/60">Privacy</a>
               <a href="?page=terms" className="hover:text-white/60">Terms</a>
