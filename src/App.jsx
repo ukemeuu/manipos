@@ -98,6 +98,37 @@ function resolveRoute() {
   const path = window.location.pathname;
   const hash = window.location.hash;
 
+  // FORCE: a customer-installed ManiEats web app (installed via a microsite or
+  // order.manipos.com) must ALWAYS land on the all-restaurants directory when
+  // opened — never the tenant microsite and never the POS workspace sign-in.
+  // This covers already-installed apps whose cached start_url still points at
+  // '/' or '/?page=pos'. Staff POS installs live on pos-family hosts
+  // (pos.manipos.com / <slug>.pos.manipos.com / retail POS) and explicit staff
+  // pages, native Capacitor builds, and local dev are exempt.
+  const STAFF_PAGES = new Set(['dashboard', 'kds', 'kitchen', 'floor', 'tables', 'reservations', 'inventory', 'stock', 'staff-portal', 'hr', 'accountant', 'expenses', 'receiving', 'waste', 'store-ops', 'qr-vault', 'superadmin', 'retail-terminal', 'feedback', 'links', 'invoices', 'onboarding']);
+  try {
+    const host = window.location.hostname || '';
+    const isLocalHost = host === 'localhost' || host === '127.0.0.1' || /^(127|10|192\.168)\./.test(host);
+    const isStandalonePwa =
+      Boolean(window.matchMedia?.('(display-mode: standalone)')?.matches) ||
+      Boolean(window.matchMedia?.('(display-mode: minimal-ui)')?.matches) ||
+      window.navigator?.standalone === true;
+    const isNativeApp = Boolean(window.Capacitor?.isNativePlatform?.());
+    const isPosFamilyHost =
+      host === 'pos.manipos.com' ||
+      host.endsWith('.pos.manipos.com') ||
+      info.isRetailPosDomain ||
+      info.isPosDomain;
+    if (isStandalonePwa && !isNativeApp && !isLocalHost && !isPosFamilyHost && !STAFF_PAGES.has(page)) {
+      return 'restaurants';
+    }
+    // Guest microsite / order-directory hosts are customer surfaces even when
+    // an old start_url (/?page=pos) would otherwise resolve to the POS login.
+    if (isStandalonePwa && !isNativeApp && !isLocalHost && (info.isOrderDirectoryDomain || info.isGuestMicrosite) && !STAFF_PAGES.has(page)) {
+      return 'restaurants';
+    }
+  } catch (_) {}
+
   // Explicit page routing wins so new modules work on every host.
   if (page && PAGE_ROUTES[page]) return PAGE_ROUTES[page];
 

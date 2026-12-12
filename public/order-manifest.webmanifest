@@ -2,7 +2,7 @@
   "name": "ManiEats — Order Food Direct",
   "short_name": "ManiEats",
   "description": "Browse local kitchens and order food direct with M-Pesa — no middleman fees.",
-  "start_url": "/",
+  "start_url": "/?page=restaurants",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",

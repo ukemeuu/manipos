@@ -35,7 +35,10 @@
           path.indexOf('/order') === 0 || path.indexOf('/restaurants') === 0 || path.indexOf('/r/') === 0 ||
           (Boolean(params.get('tenant')) && page !== 'pos' && page !== 'login' && page !== 'retail-terminal');
         if (isCustomerRoute) {
-          var startUrl = (isOrderSubdomain || isTenantSubdomain) ? '/' : '/?page=restaurants';
+          // Customer-installed ManiEats app must ALWAYS open on the all-restaurants
+          // directory — never a tenant microsite or the POS sign-in. Absolute URL so
+          // it also resolves when the manifest is served as a data: URI.
+          var startUrl = window.location.origin + '/?page=restaurants';
           var appTitle = isTenantSubdomain ? 'Order Online' : 'ManiEats';
           var appFullName = isTenantSubdomain ? 'Order Online Direct' : 'ManiEats — Order Food Direct';
           var manifest = {
