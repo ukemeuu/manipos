@@ -1362,15 +1362,6 @@ export function LandingPage({ onProceedToLogin, onSwitchToRetail, onBrowseRestau
               <a href="#pricing" className="text-xs font-bold text-white/50 hover:text-amber-400 transition-colors">Pricing</a>
               <a href="#hardware" className="text-xs font-bold text-white/50 hover:text-amber-400 transition-colors">Hardware</a>
               <a href="?page=status" className="text-xs font-bold text-white/50 hover:text-amber-400 transition-colors">Status</a>
-              <button
-                onClick={() => {
-                  if (onSwitchToRetail) onSwitchToRetail();
-                  else window.location.href = '/?mode=retail';
-                }}
-                className="text-xs font-bold text-cyan-400 hover:text-cyan-300 transition-colors flex items-center gap-1.5 cursor-pointer"
-              >
-                Retail POS &rarr;
-              </button>
             </div>
           </div>
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-white/[0.05] text-[11px] text-white/30 font-semibold">
