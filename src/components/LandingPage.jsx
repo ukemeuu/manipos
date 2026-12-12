@@ -140,7 +140,7 @@ export function HardwareIllustration({ kind }) {
   );
 }
 
-export function LandingPage({ onProceedToLogin, onSwitchToRetail, onBrowseRestaurants }) {
+export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
   const [formData, setFormData] = useState({
     restaurantName: '',
     email: '',
@@ -378,7 +378,7 @@ export function LandingPage({ onProceedToLogin, onSwitchToRetail, onBrowseRestau
       title: 'OCOM All-in-One Core i3 PC',
       desc: 'Sleek all-in-one desktop with the computer built into the display — saves counter space, cuts cable clutter, and handles multitasking comfortably.',
       specs: ['Intel Core i3', '8GB RAM', '512GB SSD'],
-      bestFor: 'Best for: retail counters & POS billing',
+      bestFor: 'Best for: shop counters & POS billing',
     },
     {
       image: '/hardware/ocom-vestek.png',
@@ -387,7 +387,7 @@ export function LandingPage({ onProceedToLogin, onSwitchToRetail, onBrowseRestau
       title: 'Ocom All-in-One Core i3 8/256GB Point of Sale',
       desc: 'Compact all-in-one POS terminal with fast SSD boot-up and a clean, professional look for customer-facing counters.',
       specs: ['Intel Core i3', '8GB RAM', '256GB SSD'],
-      bestFor: 'Best for: retail & restaurant POS systems',
+      bestFor: 'Best for: shops & restaurant POS systems',
     },
     {
       image: '/hardware/touchscreen-jojabo.png',
@@ -396,7 +396,7 @@ export function LandingPage({ onProceedToLogin, onSwitchToRetail, onBrowseRestau
       title: 'Touchscreen POS System 15.6″ Display',
       desc: '15.6″ Full HD all-in-one touchscreen with USB, LAN and HDMI for printers, scanners and cash drawers — built for continuous daily use.',
       specs: ['15.6″ FHD touch', 'Core i3 6th Gen', '8GB RAM · 256GB SSD'],
-      bestFor: 'Best for: restaurants, cafés & retail stores',
+      bestFor: 'Best for: restaurants, cafés & shops',
     },
     {
       image: '/hardware/pos15-carlnkyle.jpg',
@@ -412,9 +412,9 @@ export function LandingPage({ onProceedToLogin, onSwitchToRetail, onBrowseRestau
       href: 'https://mugisoft.com/product/15-inch-touch-screen-monitor-for-retails-and-hotels/',
       category: 'Touchscreen monitor',
       title: '15 Inch Touch Screen Monitor POS',
-      desc: 'Standalone 15″ responsive touchscreen monitor for retail and hospitality. Connect to your POS computer by USB, VGA or HDMI for faster ordering and checkout.',
+      desc: 'Standalone 15″ responsive touchscreen monitor for shops and hospitality. Connect to your POS computer by USB, VGA or HDMI for faster ordering and checkout.',
       specs: ['15″ touchscreen', 'USB · VGA · HDMI', 'Adjustable stand'],
-      bestFor: 'Best for: retail, restaurants & hotels with an existing PC',
+      bestFor: 'Best for: shops, restaurants & hotels with an existing PC',
     },
     {
       image: '/hardware/superwin156.png',
@@ -432,7 +432,7 @@ export function LandingPage({ onProceedToLogin, onSwitchToRetail, onBrowseRestau
       title: 'Touchscreen POS Monitor Micros TM-1501 15″',
       desc: 'Professional-grade 15″ touchscreen monitor on a durable metal POS base, built for high-traffic counters. Drivers for Windows 7 / 8 / 8.1 / 10.',
       specs: ['15″ touchscreen', 'Metal POS base', 'Windows drivers'],
-      bestFor: 'Best for: busy restaurants & retail checkouts',
+      bestFor: 'Best for: busy restaurants & shop checkouts',
     },
     {
       image: '/hardware/epos-eco250.jpg',
@@ -448,7 +448,7 @@ export function LandingPage({ onProceedToLogin, onSwitchToRetail, onBrowseRestau
       href: 'https://mugisoft.com/product/thermal-receipt-printer-80mm-usblan-connection-with-auto-cutter/',
       category: 'Receipt printer',
       title: 'Thermal Receipt Printer 80mm USB+LAN Connection with Auto Cutter',
-      desc: '80mm desktop thermal printer with automatic cutter and network (LAN) printing — crisp receipts, labels and barcodes for retail, restaurants and supermarkets.',
+      desc: '80mm desktop thermal printer with automatic cutter and network (LAN) printing — crisp receipts, labels and barcodes for shops, restaurants and supermarkets.',
       specs: ['80mm · auto-cutter', 'USB + LAN', '203 dpi'],
       bestFor: 'Best for: counter receipts & kitchen tickets',
     },
@@ -467,7 +467,7 @@ export function LandingPage({ onProceedToLogin, onSwitchToRetail, onBrowseRestau
       title: 'XB-330B XPrinter Thermal Barcode Label Printer',
       desc: 'Compact direct thermal barcode label printer (203 dpi, up to 150mm/s) for product, shipping and shelf labels — 20–80mm width, no ink or toner.',
       specs: ['203 dpi · 150mm/s', 'Labels 20–80mm', 'USB + Serial'],
-      bestFor: 'Best for: retail shelves, stock & logistics labels',
+      bestFor: 'Best for: shop shelves, stock & logistics labels',
     },
     {
       image: '/hardware/p10s-android-etims.jpg',

@@ -905,7 +905,6 @@ function App() {
       return (
         <LandingPage 
           onProceedToLogin={(slug) => navigateToLogin(slug)} 
-          onSwitchToRetail={navigateToRetailHome}
           onBrowseRestaurants={() => goTo('restaurants', '/?page=restaurants')}
         />
       );
