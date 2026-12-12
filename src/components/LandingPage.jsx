@@ -426,6 +426,15 @@ export function LandingPage({ onProceedToLogin, onSwitchToRetail, onBrowseRestau
       bestFor: 'Best for: restaurant counters & front desks',
     },
     {
+      image: '/hardware/micros-tm1501.jpg',
+      href: 'https://nebulahub.co.ke/product/touchscreen-pos-monitor-micros-tm-1501-15%E2%80%B3/',
+      category: 'Touchscreen monitor',
+      title: 'Touchscreen POS Monitor Micros TM-1501 15″',
+      desc: 'Professional-grade 15″ touchscreen monitor on a durable metal POS base, built for high-traffic counters. Drivers for Windows 7 / 8 / 8.1 / 10.',
+      specs: ['15″ touchscreen', 'Metal POS base', 'Windows drivers'],
+      bestFor: 'Best for: busy restaurants & retail checkouts',
+    },
+    {
       image: '/hardware/epos-eco250.jpg',
       href: 'https://mugisoft.com/product/epos-eco-250-thermal-receipt-printer-usblan/',
       category: 'Receipt printer',
@@ -459,6 +468,15 @@ export function LandingPage({ onProceedToLogin, onSwitchToRetail, onBrowseRestau
       desc: 'Compact direct thermal barcode label printer (203 dpi, up to 150mm/s) for product, shipping and shelf labels — 20–80mm width, no ink or toner.',
       specs: ['203 dpi · 150mm/s', 'Labels 20–80mm', 'USB + Serial'],
       bestFor: 'Best for: retail shelves, stock & logistics labels',
+    },
+    {
+      image: '/hardware/p10s-android-etims.jpg',
+      href: 'https://nebulahub.co.ke/product/p10s-android-pos-terminal-etims-device/',
+      category: 'Handheld Android POS',
+      title: 'P10S Android POS Terminal — eTIMS Device',
+      desc: 'Portable Android POS with built-in thermal receipt printer and touchscreen — Wi-Fi, Bluetooth and 4G, rechargeable battery, KRA eTIMS compatible.',
+      specs: ['Android touchscreen', 'Built-in thermal printer', 'Wi-Fi · Bluetooth · 4G'],
+      bestFor: 'Best for: mobile selling, deliveries & field receipts',
     },
   ];
 
