@@ -1378,12 +1378,12 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
       {/* ── SELF-SERVICE STORE ONBOARDING MODAL ── */}
       <AnimatePresence>
         {showOnboardModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+          <div className="fixed inset-0 z-50 flex overflow-y-auto p-4 bg-black/80 backdrop-blur-md">
             <motion.div
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-slate-900 border border-slate-700/80 rounded-3xl p-6 sm:p-8 max-w-lg w-full shadow-2xl relative overflow-hidden"
+              className="bg-slate-900 border border-slate-700/80 rounded-3xl p-6 sm:p-8 max-w-lg w-full shadow-2xl relative m-auto"
             >
               <button
                 onClick={() => setShowOnboardModal(false)}
@@ -1601,12 +1601,12 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
 
         {/* SIGN IN TO EXISTING RESTAURANT MODAL */}
         {showSignInModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
+          <div className="fixed inset-0 z-50 flex overflow-y-auto p-4 bg-slate-950/80 backdrop-blur-md">
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-slate-900 border border-slate-800 rounded-3xl p-6 md:p-8 max-w-md w-full relative shadow-2xl space-y-6 text-left"
+              className="bg-slate-900 border border-slate-800 rounded-3xl p-6 md:p-8 max-w-md w-full relative shadow-2xl space-y-6 text-left m-auto"
             >
               <button
                 onClick={() => setShowSignInModal(false)}
