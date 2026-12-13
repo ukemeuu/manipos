@@ -1016,6 +1016,7 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                         fallbackFee: Math.max(0, Math.round(fee)),
                     });
                     setMatchedPolygonZone(zoneMatch.matchedType === 'polygon' ? zoneMatch : null);
+                    setCustomerCoords({ lat: geo.lat, lng: geo.lng });
                     setCalculatedDistance(distance);
                     setCalculatedDeliveryFee(zoneMatch.fee);
                     setGeocodingError('');
@@ -1190,6 +1191,7 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
     const [activeCharges, setActiveCharges] = useState([]);
     const [deliveryZones, setDeliveryZones] = useState([]);
     const [matchedPolygonZone, setMatchedPolygonZone] = useState(null);
+    const [customerCoords, setCustomerCoords] = useState(null);
     const [autoMicrositePromo, setAutoMicrositePromo] = useState(null);
     useEffect(() => {
         let cancelled = false;
@@ -1906,6 +1908,10 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                 customer_phone: customerPhone.trim() || null,
                 dining_option: diningOptionValue,
                 delivery_address: diningMode === 'delivery' ? deliveryAddress.trim() : null,
+                delivery_fee: diningMode === 'delivery' ? deliveryFee : 0,
+                delivery_zone_id: matchedPolygonZone?.zoneId || null,
+                customer_lat: diningMode === 'delivery' ? (customerCoords?.lat ?? null) : null,
+                customer_lng: diningMode === 'delivery' ? (customerCoords?.lng ?? null) : null,
                 table_number: diningMode === 'dine_in' && tableNumber.trim() ? tableNumber.trim() : null,
                 payment_method: 'Mpesa Paybill',
                 payment_status: 'Pending',

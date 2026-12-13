@@ -37,6 +37,8 @@ const KitchenDisplay = lazy(() => import('./components/KitchenDisplay').then(m =
 const FloorPlanView = lazy(() => import('./components/FloorPlanView').then(m => ({ default: m.FloorPlanView })));
 const InventoryView = lazy(() => import('./components/InventoryView').then(m => ({ default: m.InventoryView })));
 const RestaurantDirectory = lazy(() => import('./components/RestaurantDirectory').then(m => ({ default: m.RestaurantDirectory })));
+const RiderView = lazy(() => import('./components/RiderView').then(m => ({ default: m.RiderView })));
+const OrderTrackingView = lazy(() => import('./components/OrderTrackingView').then(m => ({ default: m.OrderTrackingView })));
 const HrAndStaffPortalView = lazy(() => import('./components/manipos/HrAndStaffPortalView').then(m => ({ default: m.HrAndStaffPortalView })));
 const PojOperationsView = lazy(() => import('./components/manipos/PojOperationsView').then(m => ({ default: m.PojOperationsView })));
 const TraderInvoicesApp = lazy(() => import('./components/invoices/TraderInvoicesApp').then(m => ({ default: m.TraderInvoicesApp })));
@@ -64,6 +66,8 @@ const PAGE_ROUTES = {
   menu: 'microsite',
   microsite: 'microsite',
   restaurants: 'restaurants',
+  track: 'order-tracking',
+  rider: 'rider-app',
   directory: 'restaurants',
   order: 'restaurants',
   kds: 'kds',
@@ -105,7 +109,7 @@ function resolveRoute() {
   // '/' or '/?page=pos'. Staff POS installs live on pos-family hosts
   // (pos.manipos.com / <slug>.pos.manipos.com / retail POS) and explicit staff
   // pages, native Capacitor builds, and local dev are exempt.
-  const STAFF_PAGES = new Set(['dashboard', 'kds', 'kitchen', 'floor', 'tables', 'reservations', 'inventory', 'stock', 'staff-portal', 'hr', 'accountant', 'expenses', 'receiving', 'waste', 'store-ops', 'qr-vault', 'superadmin', 'retail-terminal', 'feedback', 'links', 'invoices', 'onboarding']);
+  const STAFF_PAGES = new Set(['dashboard', 'kds', 'kitchen', 'floor', 'tables', 'reservations', 'inventory', 'stock', 'staff-portal', 'hr', 'accountant', 'expenses', 'receiving', 'waste', 'store-ops', 'qr-vault', 'superadmin', 'retail-terminal', 'feedback', 'links', 'invoices', 'onboarding', 'track', 'rider']);
   try {
     const host = window.location.hostname || '';
     const isLocalHost = host === 'localhost' || host === '127.0.0.1' || /^(127|10|192\.168)\./.test(host);
@@ -843,6 +847,22 @@ function App() {
   // ROUTE -1: Platform Owner Super Admin Console (manipos.com?page=superadmin)
   if (currentRoute === 'superadmin') {
     return <SuperAdminDashboard />;
+  }
+
+  // Managed-delivery pilot: rider PWA + public customer tracking (token-gated)
+  if (currentRoute === 'rider-app') {
+    return (
+      <Suspense fallback={<RouteFallback />}>
+        <RiderView />
+      </Suspense>
+    );
+  }
+  if (currentRoute === 'order-tracking') {
+    return (
+      <Suspense fallback={<RouteFallback />}>
+        <OrderTrackingView />
+      </Suspense>
+    );
   }
 
   // ROUTE 0: Guest Feedback Form (e.g. potofjollof.manipos.com/feedback or manipos.com?page=feedback)

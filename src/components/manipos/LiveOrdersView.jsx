@@ -14,6 +14,8 @@ import { printCashierSlips, printKitchenSlips, printAllOrderSlips, deduplicateCo
 import { getBusinessDayStartIso } from '../../lib/posShiftService';
 import { updatePojOrderStatus } from '../../services/data/pojSyncService';
 import { normalizeChannelLabel, isMicrositeOrder } from '../../lib/orderChannel';
+import { listAssignableRiders, assignRiderToOrder, createTrackingToken } from '../../lib/riderDispatch';
+import { glovoQuote, glovoCreateDelivery } from '../../lib/deliveryProviders';
 
 export { normalizeChannelLabel };
 
@@ -271,6 +273,96 @@ export function LiveOrdersView({
   const [voidCustomReason, setVoidCustomReason] = useState('');
   const [voidLineDisposition, setVoidLineDisposition] = useState({});
   const [voidSubmitting, setVoidSubmitting] = useState(false);
+
+  // Managed-delivery pilot (tenant-flagged): rider assignment + Glovo dispatch.
+  const [managedDelivery, setManagedDelivery] = useState({ enabled: false, glovoPickupId: null });
+  const [assignableRiders, setAssignableRiders] = useState([]);
+  const [dispatchBusyId, setDispatchBusyId] = useState(null);
+  const [trackingLinks, setTrackingLinks] = useState({});
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!restaurantId) return undefined;
+    (async () => {
+      try {
+        const { data } = await supabase
+          .from('restaurant_settings')
+          .select('managed_delivery_enabled, glovo_pickup_address_book_id')
+          .eq('restaurant_id', restaurantId)
+          .limit(1)
+          .maybeSingle();
+        if (cancelled || !data?.managed_delivery_enabled) return;
+        setManagedDelivery({ enabled: true, glovoPickupId: data.glovo_pickup_address_book_id || null });
+        const riders = await listAssignableRiders().catch(() => []);
+        if (!cancelled) setAssignableRiders(riders);
+      } catch (_) { /* pilot flag stays off on any error */ }
+    })();
+    return () => { cancelled = true; };
+  }, [restaurantId]);
+
+  const attachTrackingLink = async (order) => {
+    try {
+      const { token, hash } = await createTrackingToken();
+      await supabase.from('pos_orders').update({ tracking_token_hash: hash }).eq('id', order.id);
+      const link = `${window.location.origin}/?page=track&order=${order.id}&t=${token}`;
+      setTrackingLinks((prev) => ({ ...prev, [order.id]: link }));
+      return link;
+    } catch (_) { return null; }
+  };
+
+  const handleAssignRider = async (order, riderId) => {
+    if (!riderId) return;
+    setDispatchBusyId(order.id);
+    try {
+      const res = await assignRiderToOrder(order.id, riderId);
+      await attachTrackingLink(order);
+      alert(`Rider assigned${res?.rider_name ? `: ${res.rider_name}` : ''}${res?.pickup_code ? `\nPickup code: ${res.pickup_code}` : ''}`);
+      onRefresh?.();
+    } catch (e) {
+      alert(`Could not assign rider: ${e.message}`);
+    } finally {
+      setDispatchBusyId(null);
+    }
+  };
+
+  const handleGlovoDispatch = async (order) => {
+    if (!managedDelivery.glovoPickupId) {
+      alert('Glovo pickup address is not registered for this outlet yet. Add glovo_pickup_address_book_id in tenant settings first.');
+      return;
+    }
+    setDispatchBusyId(order.id);
+    try {
+      const quote = await glovoQuote({
+        pickupAddressBookId: managedDelivery.glovoPickupId,
+        deliveryAddress: {
+          rawAddress: order.delivery_address || '',
+          ...(order.customer_lat != null ? { latitude: order.customer_lat } : {}),
+          ...(order.customer_lng != null ? { longitude: order.customer_lng } : {}),
+        },
+      });
+      const etaText = quote.eta?.lowerBound && quote.eta?.upperBound ? ` ETA ${quote.eta.lowerBound}–${quote.eta.upperBound}` : '';
+      const ok = window.confirm(`Glovo rider: ${quote.currencyCode || 'KES'} ${quote.quotePrice} · ${(quote.distanceInMeters || 0)}m${etaText}\n\nDispatch this order with Glovo?`);
+      if (!ok) return;
+      const created = await glovoCreateDelivery({
+        quoteId: quote.quoteId,
+        contact: { name: order.customer_name || 'Customer', phone: order.customer_phone || '' },
+        pickupOrderCode: order.ticket_number || undefined,
+      });
+      await supabase.from('pos_orders').update({
+        delivery_provider: 'Glovo',
+        provider_tracking_number: created.trackingNumber || null,
+        delivery_status: created.deliveryStatus || 'assigned',
+        dispatched_at: new Date().toISOString(),
+      }).eq('id', order.id);
+      await attachTrackingLink(order);
+      alert(`Glovo rider requested${created.trackingNumber ? `\nTracking: ${created.trackingNumber}` : ''}`);
+      onRefresh?.();
+    } catch (e) {
+      alert(`Glovo dispatch failed: ${e.message}`);
+    } finally {
+      setDispatchBusyId(null);
+    }
+  };
 
   // Change Payment Mode state inside Order Details drawer
   const [paymentEditOpen, setPaymentEditOpen] = useState(false);
@@ -1438,6 +1530,35 @@ export function LiveOrdersView({
 
                 {(bucket === 'ready') && (
                   <div className="flex md:flex-col border-t md:border-t-0 md:border-l border-slate-200 md:w-36 shrink-0">
+                    {managedDelivery.enabled && String(order.dining_option || '').toLowerCase().includes('delivery') && (
+                      <>
+                        <select
+                          aria-label="Assign rider"
+                          disabled={dispatchBusyId === order.id}
+                          defaultValue=""
+                          onChange={(e) => handleAssignRider(order, e.target.value)}
+                          className="flex-1 py-2.5 px-3 bg-teal-600 hover:bg-teal-500 text-white text-xs font-black disabled:opacity-50 cursor-pointer outline-none"
+                        >
+                          <option value="" disabled>{dispatchBusyId === order.id ? 'Assigning…' : '🚴 Assign rider'}</option>
+                          {assignableRiders.map((r) => (
+                            <option key={r.id} value={r.id}>{r.full_name} · {r.zone || ''}</option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          disabled={dispatchBusyId === order.id}
+                          onClick={() => handleGlovoDispatch(order)}
+                          className="flex-1 py-2.5 px-3 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer"
+                        >
+                          <Truck size={13} /> Request Glovo rider
+                        </button>
+                        {trackingLinks[order.id] && (
+                          <a href={trackingLinks[order.id]} target="_blank" rel="noreferrer" className="flex-1 py-2 px-3 bg-teal-50 text-teal-700 text-[11px] font-bold flex items-center justify-center gap-1 hover:underline">
+                            Customer tracking link
+                          </a>
+                        )}
+                      </>
+                    )}
                     <button
                       type="button"
                       disabled={busy}

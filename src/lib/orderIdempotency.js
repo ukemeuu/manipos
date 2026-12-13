@@ -12,6 +12,10 @@ const DEFAULT_OPTIONAL_ORDER_COLUMNS = [
     'table_number',
     'guest_id',
     'brand',
+    'delivery_fee',
+    'delivery_zone_id',
+    'customer_lat',
+    'customer_lng',
 ];
 
 /**
