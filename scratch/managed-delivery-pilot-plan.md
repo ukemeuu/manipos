@@ -60,11 +60,14 @@ Design rule: the dispatch board never talks to a courier API directly. One provi
 - Hosts: stage `https://ondemand-stageapi.glovoapp.com` · prod `https://ondemand-api.glovoapp.com`
 - Status map: CREATED/ACTIVATED/ACCEPTED/WAITING_FOR_PICKUP → `assigned`; PICKED/WAITING_FOR_DELIVERY → `picked_up`; DELIVERED → `delivered`; CANCELLED/REJECTED/RETURNED → `failed`
 
-**Contract/onboarding (user action, blocks live keys):**
-- [ ] Sign Glovo On-Demand/LaaS commercial contract for Kenya (Glovo BD / On-Demand signup); confirm per-drop pricing by zone + VAT treatment
+**Account structure (decision): ONE platform account for ManiPOS — not one Glovo account per restaurant.**
+ManiPOS signs up separately as a POS platform (distinct from the existing Pot of Jollof Ltd merchant account, which stays untouched). Glovo issues ManiPOS one Client/API key pair; every restaurant becomes a pickup **Address Book** entry (outlet) under that client — the same model POS integrators like UpMenu/Revo use. ManiPOS is billed centrally by Glovo and rebills restaurants via the delivery fee / monthly statement (tracked in `delivery_fees`). Per-restaurant "bring your own keys" is a later enterprise option only (edge function can select per-tenant credentials then) — onboarding friction and coverage/pricing control make it the wrong default.
+- [ ] Sign Glovo On-Demand/LaaS **platform/integrator** contract for Pepper Tribe Ltd (separate from Pot of Jollof Ltd merchant account); confirm per-drop pricing by zone/city + VAT treatment + volume terms
 - [ ] Obtain API key/secret (Glovo Web App → Settings → API Credentials); set Supabase secrets `GLOVO_API_KEY`, `GLOVO_API_SECRET`, `GLOVO_ENVIRONMENT=stage`
-- [ ] Register each pilot restaurant as an Address Book pickup address (`createAddress` action); store UUID on tenant settings (`glovo_pickup_address_book_id`)
+- [ ] Register each pilot restaurant/branch as an Address Book pickup address (`createAddress` action, needs street address + lat/lng ≥5dp); store UUID on tenant settings (`glovo_pickup_address_book_id`, per branch)
+- [ ] **Automatic pickup at dispatch time:** Request Rider needs no address typing — the button resolves pickup from the order's `restaurant_id`/`branch_id` → stored Address Book UUID (quote API mandates Address Book id). If missing, button shows "Complete Glovo pickup setup" and one-click registers from existing tenant address/coords (`pos_channels.store_lat/lng`), geocode-assist if absent. Delivery address + coordinates come from the guest checkout payload.
 - [ ] Certify on stage (quote → confirm → simulate statuses via Delivery Simulation endpoints), then switch secret env to production
+- [ ] Pot of Jollof: optionally register as the first outlet under the ManiPOS platform account to dogfood; keep the existing direct account until parity, then retire/keep for non-ManiPOS orders
 
 **Code (scaffolded, env-gated):**
 - [x] `supabase/functions/glovo-dispatch/index.ts` — token cache, actions: quote/confirmQuote/create/status/parcel/courier/courierPosition/trackingUrl/cancel/createAddress/listAddresses; tenant-JWT required; normalised responses
