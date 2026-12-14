@@ -148,6 +148,16 @@ export function AddExpenseModal({ onClose, onSuccess, capturedBy = null, initial
     const [openPurchaseOrders, setOpenPurchaseOrders] = useState([]);
     const [selectedPoId, setSelectedPoId] = useState(initialData?.po_id || '');
     const [selectedPoNumber, setSelectedPoNumber] = useState(initialData?.po_number || '');
+    // Receipt linkage choice: link to an existing PO now, or save the receipt
+    // as a standalone expense and link a PO later once it has been created.
+    const [poMode, setPoMode] = useState(initialData?.po_id ? 'with_po' : 'with_po');
+    const handlePoModeChange = (mode) => {
+        setPoMode(mode);
+        if (mode === 'without_po') {
+            setSelectedPoId('');
+            setSelectedPoNumber('');
+        }
+    };
 
     useEffect(() => {
         let active = true;
@@ -165,6 +175,9 @@ export function AddExpenseModal({ onClose, onSuccess, capturedBy = null, initial
                     (po) => !['cancelled', 'closed', 'voided'].includes(String(po.status || '').toLowerCase())
                 );
                 setOpenPurchaseOrders(openPos);
+                // No PO exists yet: default to uploading the receipt standalone
+                // instead of blocking the expense until a PO is created.
+                if (openPos.length === 0 && !initialData?.po_id) setPoMode('without_po');
             })
             .catch(() => {});
         return () => { active = false; };
@@ -398,8 +411,8 @@ export function AddExpenseModal({ onClose, onSuccess, capturedBy = null, initial
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        if (defaultMode !== 'personal' && !selectedPoId) {
-            alert('Please select an open Purchase Order (PO) before submitting an expense.');
+        if (defaultMode !== 'personal' && poMode === 'with_po' && !selectedPoId) {
+            alert('Please select an open Purchase Order (PO), or switch to "Without PO" to upload this receipt now and link a PO later.');
             return;
         }
         setLoading(true);
@@ -577,12 +590,42 @@ export function AddExpenseModal({ onClose, onSuccess, capturedBy = null, initial
 
                 <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-4 custom-scrollbar">
                     {defaultMode !== 'personal' && (
-                        <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 space-y-1.5">
-                            <label className="block text-xs font-black uppercase tracking-wider text-amber-900">
-                                Open Purchase Order (Required) *
+                        <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 space-y-2.5">
+                            <span className="block text-xs font-black uppercase tracking-wider text-amber-900">
+                                Purchase Order
+                            </span>
+                            <div className="flex gap-2" role="radiogroup" aria-label="Receipt PO linkage">
+                                <button
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={poMode === 'with_po'}
+                                    onClick={() => handlePoModeChange('with_po')}
+                                    className={`flex-1 px-3 py-2 rounded-lg text-xs font-black border transition-colors ${poMode === 'with_po' ? 'bg-amber-500 border-amber-500 text-white' : 'bg-white border-amber-300 text-amber-900 hover:bg-amber-100'}`}
+                                >
+                                    With PO
+                                </button>
+                                <button
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={poMode === 'without_po'}
+                                    onClick={() => handlePoModeChange('without_po')}
+                                    className={`flex-1 px-3 py-2 rounded-lg text-xs font-black border transition-colors ${poMode === 'without_po' ? 'bg-slate-800 border-slate-800 text-white' : 'bg-white border-amber-300 text-amber-900 hover:bg-amber-100'}`}
+                                >
+                                    Without PO — upload now
+                                </button>
+                            </div>
+                            {poMode === 'without_po' ? (
+                                <p className="text-xs font-semibold text-slate-600 bg-white/70 border border-amber-200 rounded-lg px-3 py-2">
+                                    This receipt will be saved now as a standalone expense. When the PO is created, you can link it to this expense from Expenses.
+                                </p>
+                            ) : (
+                            <>
+                            <label className="block text-xs font-black uppercase tracking-wider text-amber-900" htmlFor="expense-po-select">
+                                Open Purchase Order *
                             </label>
                             <select
-                                required
+                                id="expense-po-select"
+                                required={poMode === 'with_po'}
                                 value={selectedPoId}
                                 onChange={(e) => {
                                     const po = openPurchaseOrders.find((p) => String(p.id) === e.target.value);
@@ -609,9 +652,11 @@ export function AddExpenseModal({ onClose, onSuccess, capturedBy = null, initial
                                 ))}
                             </select>
                             {openPurchaseOrders.length === 0 && (
-                                <p className="text-xs font-semibold text-rose-600">
-                                    No open Purchase Orders found. Create a PO under Inventory → Purchase Orders first.
+                                <p className="text-xs font-semibold text-slate-600">
+                                    No open Purchase Orders yet — switch to “Without PO” above to upload this receipt now and link the PO later.
                                 </p>
+                            )}
+                            </>
                             )}
                         </div>
                     )}

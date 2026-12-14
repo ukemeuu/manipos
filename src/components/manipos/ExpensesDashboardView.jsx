@@ -68,6 +68,22 @@ export function ExpensesDashboardView({
     return () => { active = false; };
   }, [restaurantId]);
 
+  const linkExpenseToPo = async (expense, poId) => {
+    const po = purchaseOrders.find((p) => String(p.id) === String(poId));
+    if (!po) return;
+    const desc = String(expense.description || '');
+    const tagged = po.po_number && !desc.includes(po.po_number) ? `[PO #${po.po_number}] ${desc}` : desc;
+    const { error } = await supabase
+      .from('expenses')
+      .update({ po_id: po.id, description: tagged })
+      .eq('id', expense.id);
+    if (error) {
+      console.error('Failed to link expense to PO:', error);
+      return;
+    }
+    setExpenses((prev) => prev.map((e) => (e.id === expense.id ? { ...e, po_id: po.id, po_number: po.po_number || null, description: tagged } : e)));
+  };
+
   const applyPreset = (id) => {
     setPreset(id);
     const { start, end } = presetDates(id);
@@ -388,12 +404,13 @@ export function ExpensesDashboardView({
                     <th className="py-2.5 px-3">Supplier</th>
                     <th className="py-2.5 px-3">Category</th>
                     <th className="py-2.5 px-3">Description</th>
+                    <th className="py-2.5 px-3">PO</th>
                     <th className="py-2.5 px-3 text-right">Amount</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {filteredExpenses.length === 0 ? (
-                    <tr><td colSpan={5} className="py-8 text-center text-slate-400">No expenses found for this date range.</td></tr>
+                    <tr><td colSpan={6} className="py-8 text-center text-slate-400">No expenses found for this date range.</td></tr>
                   ) : (
                     filteredExpenses.slice(0, 150).map((e) => (
                       <tr key={e.id} className="hover:bg-slate-50/70">
@@ -401,6 +418,25 @@ export function ExpensesDashboardView({
                         <td className="py-2 px-3 font-bold text-slate-800">{e.supplier || e.vendor || '—'}</td>
                         <td className="py-2 px-3 text-slate-600">{e.category || '—'}</td>
                         <td className="py-2 px-3 text-slate-500 truncate max-w-[260px]">{e.description || '—'}</td>
+                        <td className="py-2 px-3 whitespace-nowrap">
+                          {(e.po_id || e.po_number) ? (
+                            <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 font-black text-[10px]">PO #{e.po_number || purchaseOrders.find((p) => String(p.id) === String(e.po_id))?.po_number || 'linked'}</span>
+                          ) : (
+                            <select
+                              aria-label="Link expense to a purchase order"
+                              defaultValue=""
+                              onChange={(ev) => linkExpenseToPo(e, ev.target.value)}
+                              className="border border-slate-200 rounded-lg px-2 py-1 text-[11px] font-bold text-slate-700 bg-white max-w-[150px]"
+                            >
+                              <option value="" disabled>Link PO…</option>
+                              {purchaseOrders
+                                .filter((p) => !['cancelled', 'closed', 'voided'].includes(String(p.status || '').toLowerCase()))
+                                .map((p) => (
+                                  <option key={p.id} value={p.id}>{p.po_number} · {p.supplier_name || 'Supplier'}</option>
+                                ))}
+                            </select>
+                          )}
+                        </td>
                         <td className="py-2 px-3 text-right font-mono font-black text-slate-900 whitespace-nowrap">{fmtKes(e.amount)}</td>
                       </tr>
                     ))

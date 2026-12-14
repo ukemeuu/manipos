@@ -65,6 +65,14 @@ export function PojOperationsView({
     receipt_url: '',
   });
   const [openPurchaseOrders, setOpenPurchaseOrders] = useState([]);
+  // Receipt can be saved standalone (without PO) and linked later once the PO exists.
+  const [expPoMode, setExpPoMode] = useState('with_po');
+  const handleExpPoModeChange = (mode) => {
+    setExpPoMode(mode);
+    if (mode === 'without_po') {
+      setExpForm((p) => ({ ...p, po_id: '', po_number: '' }));
+    }
+  };
   const [tempForm, setTempForm] = useState({ equipment_name: 'Walk-in Chiller', temp_celsius: '3.5', notes: '' });
   const [reqForm, setReqForm] = useState({ department: 'Kitchen', item_name: '', quantity: 1, unit: 'kg', notes: '' });
   const actorName = staffUser?.name || 'Staff';
@@ -107,6 +115,7 @@ export function PojOperationsView({
         (po) => !['cancelled', 'closed', 'voided'].includes(String(po.status || '').toLowerCase())
       );
       setOpenPurchaseOrders(openPos);
+      if (openPos.length === 0) setExpPoMode('without_po');
     } catch (_) {
     } finally {
       setLoading(false);
@@ -381,8 +390,8 @@ export function PojOperationsView({
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  if (!expForm.po_id) {
-                    setNotice('Please select an open Purchase Order (PO) before submitting an expense.');
+                  if (expPoMode === 'with_po' && !expForm.po_id) {
+                    setNotice('Please select an open Purchase Order (PO), or switch to "Without PO" to upload this receipt now and link a PO later.');
                     return;
                   }
                   const poTag = expForm.po_number ? `[PO #${expForm.po_number}] ` : '';
@@ -393,24 +402,55 @@ export function PojOperationsView({
                     'expenses',
                     {
                       ...expForm,
+                      po_id: expPoMode === 'with_po' ? (expForm.po_id || null) : null,
                       description: finalDesc,
                       receipt_url: expForm.receipt_url || null,
                       amount: Number(expForm.amount || 0),
                       recorded_by: actorName,
                     },
                     () => setExpForm({ po_id: '', po_number: '', category: EXPENSE_CATEGORIES[0], description: '', amount: '', payment_method: 'M-Pesa', vendor_name: '', expense_date: new Date().toISOString().slice(0, 10), receipt_url: '' }),
-                    `Expense recorded against PO #${expForm.po_number || ''}.`
+                    expPoMode === 'with_po' ? `Expense recorded against PO #${expForm.po_number || ''}.` : 'Expense recorded (no PO linked yet — link it from Expenses when the PO is created).'
                   );
                 }}
                 className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3"
               >
                 <h3 className="text-sm font-black text-slate-900 flex items-center gap-2"><Receipt size={15} className="text-amber-700" /> Record Operating Expense</h3>
-                <div className="space-y-1">
-                  <label className="text-[10px] font-black uppercase tracking-wider text-slate-500">
-                    Open Purchase Order (Required) *
+                <div className="space-y-2">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                    Purchase Order
+                  </span>
+                  <div className="flex gap-2" role="radiogroup" aria-label="Receipt PO linkage">
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={expPoMode === 'with_po'}
+                      onClick={() => handleExpPoModeChange('with_po')}
+                      className={`flex-1 px-3 py-2 rounded-xl text-xs font-black border transition-colors ${expPoMode === 'with_po' ? 'bg-amber-500 border-amber-500 text-white' : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'}`}
+                    >
+                      With PO
+                    </button>
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={expPoMode === 'without_po'}
+                      onClick={() => handleExpPoModeChange('without_po')}
+                      className={`flex-1 px-3 py-2 rounded-xl text-xs font-black border transition-colors ${expPoMode === 'without_po' ? 'bg-slate-800 border-slate-800 text-white' : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'}`}
+                    >
+                      Without PO — upload now
+                    </button>
+                  </div>
+                  {expPoMode === 'without_po' ? (
+                    <p className="text-[11px] font-semibold text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+                      This receipt will be saved now as a standalone expense. When the PO is created, link it from Expenses.
+                    </p>
+                  ) : (
+                  <>
+                  <label className="text-[10px] font-black uppercase tracking-wider text-slate-500" htmlFor="poj-expense-po-select">
+                    Open Purchase Order *
                   </label>
                   <select
-                    required
+                    id="poj-expense-po-select"
+                    required={expPoMode === 'with_po'}
                     value={expForm.po_id}
                     onChange={(e) => {
                       const po = openPurchaseOrders.find((p) => String(p.id) === e.target.value);
@@ -437,9 +477,11 @@ export function PojOperationsView({
                     ))}
                   </select>
                   {openPurchaseOrders.length === 0 && (
-                    <p className="text-[11px] font-semibold text-rose-600">
-                      No open Purchase Orders found. Create a PO under Inventory → Purchase Orders first.
+                    <p className="text-[11px] font-semibold text-slate-600">
+                      No open Purchase Orders yet — switch to “Without PO” above to upload this receipt now and link the PO later.
                     </p>
+                  )}
+                  </>
                   )}
                 </div>
                 <select value={expForm.category} onChange={(e) => setExpForm((p) => ({ ...p, category: e.target.value }))} className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold">
