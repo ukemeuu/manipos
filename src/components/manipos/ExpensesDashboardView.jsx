@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   Receipt, TrendingUp, Package, Building2, Calendar, Download, Search, Loader2,
+  Eye, X, ChevronLeft, ChevronRight,
 } from 'lucide-react';
 import { supabase, setTenantContext } from '../../lib/supabase';
 
@@ -29,6 +30,8 @@ export function ExpensesDashboardView({
   const [fromDate, setFromDate] = useState(() => initialStart || presetDates('this_month').start);
   const [toDate, setToDate] = useState(() => initialEnd || presetDates('this_month').end);
   const [search, setSearch] = useState('');
+  const [receiptFilter, setReceiptFilter] = useState('all'); // 'all' | 'with' | 'without'
+  const [lightboxIndex, setLightboxIndex] = useState(null);
   const [loading, setLoading] = useState(true);
 
   const [expenses, setExpenses] = useState([]);
@@ -99,7 +102,7 @@ export function ExpensesDashboardView({
     return true;
   };
 
-  const filteredExpenses = useMemo(() => {
+  const baseFilteredExpenses = useMemo(() => {
     const q = search.trim().toLowerCase();
     return expenses.filter((e) => {
       if (!inRange(e.date || e.created_at)) return false;
@@ -111,6 +114,28 @@ export function ExpensesDashboardView({
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [expenses, fromDate, toDate, search]);
+
+  const filteredExpenses = useMemo(() => {
+    if (receiptFilter === 'with') return baseFilteredExpenses.filter((e) => !!e.receipt_url);
+    if (receiptFilter === 'without') return baseFilteredExpenses.filter((e) => !e.receipt_url);
+    return baseFilteredExpenses;
+  }, [baseFilteredExpenses, receiptFilter]);
+
+  const receiptsList = useMemo(
+    () => baseFilteredExpenses.filter((e) => !!e.receipt_url),
+    [baseFilteredExpenses]
+  );
+
+  useEffect(() => {
+    if (lightboxIndex === null) return undefined;
+    const onKey = (ev) => {
+      if (ev.key === 'Escape') setLightboxIndex(null);
+      if (ev.key === 'ArrowRight') setLightboxIndex((i) => (i === null ? i : (i + 1) % Math.max(1, receiptsList.length)));
+      if (ev.key === 'ArrowLeft') setLightboxIndex((i) => (i === null ? i : (i - 1 + receiptsList.length) % Math.max(1, receiptsList.length)));
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [lightboxIndex, receiptsList.length]);
 
   const filteredPos = useMemo(
     () => purchaseOrders.filter((p) => inRange(p.order_date || p.created_at)),
@@ -396,6 +421,31 @@ export function ExpensesDashboardView({
                 />
               </div>
             </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {[
+                { id: 'all', label: `All expenses (${baseFilteredExpenses.length})` },
+                { id: 'with', label: `With receipt (${receiptsList.length})` },
+                { id: 'without', label: `Without receipt (${baseFilteredExpenses.length - receiptsList.length})` },
+              ].map((chip) => (
+                <button
+                  key={chip.id}
+                  type="button"
+                  onClick={() => setReceiptFilter(chip.id)}
+                  className={`px-3 py-1.5 rounded-full text-[11px] font-black border transition-colors ${receiptFilter === chip.id ? 'bg-amber-500 border-amber-500 text-white' : 'bg-white border-slate-300 text-slate-600 hover:bg-slate-50'}`}
+                >
+                  {chip.label}
+                </button>
+              ))}
+              {receiptsList.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setLightboxIndex(0)}
+                  className="ml-auto px-3 py-1.5 rounded-full text-[11px] font-black border bg-slate-900 border-slate-900 text-white hover:bg-slate-800 flex items-center gap-1.5"
+                >
+                  <Eye size={13} /> View receipt history
+                </button>
+              )}
+            </div>
             <div className="overflow-x-auto border border-slate-100 rounded-xl">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 text-[10px] font-black uppercase text-slate-500 border-b border-slate-100">
@@ -405,12 +455,13 @@ export function ExpensesDashboardView({
                     <th className="py-2.5 px-3">Category</th>
                     <th className="py-2.5 px-3">Description</th>
                     <th className="py-2.5 px-3">PO</th>
+                    <th className="py-2.5 px-3">Receipt</th>
                     <th className="py-2.5 px-3 text-right">Amount</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {filteredExpenses.length === 0 ? (
-                    <tr><td colSpan={6} className="py-8 text-center text-slate-400">No expenses found for this date range.</td></tr>
+                    <tr><td colSpan={7} className="py-8 text-center text-slate-400">No expenses found for this date range.</td></tr>
                   ) : (
                     filteredExpenses.slice(0, 150).map((e) => (
                       <tr key={e.id} className="hover:bg-slate-50/70">
@@ -437,6 +488,19 @@ export function ExpensesDashboardView({
                             </select>
                           )}
                         </td>
+                        <td className="py-2 px-3 whitespace-nowrap">
+                          {e.receipt_url ? (
+                            <button
+                              type="button"
+                              onClick={() => setLightboxIndex(Math.max(0, receiptsList.findIndex((r) => r.id === e.id)))}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-[11px] font-black hover:bg-blue-100"
+                            >
+                              <Eye size={12} /> View
+                            </button>
+                          ) : (
+                            <span className="text-slate-300">—</span>
+                          )}
+                        </td>
                         <td className="py-2 px-3 text-right font-mono font-black text-slate-900 whitespace-nowrap">{fmtKes(e.amount)}</td>
                       </tr>
                     ))
@@ -445,6 +509,52 @@ export function ExpensesDashboardView({
               </table>
             </div>
           </div>
+
+          {lightboxIndex !== null && receiptsList[lightboxIndex] && (
+            <div
+              className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+              onClick={() => setLightboxIndex(null)}
+              role="dialog"
+              aria-label="Expense receipt viewer"
+            >
+              <div
+                className="bg-white rounded-3xl w-full max-w-3xl max-h-[92dvh] flex flex-col shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200"
+                onClick={(ev) => ev.stopPropagation()}
+              >
+                <div className="flex items-center justify-between gap-3 px-5 py-3 border-b border-slate-100 shrink-0">
+                  <div className="min-w-0">
+                    <p className="text-sm font-black text-slate-900 truncate">
+                      {receiptsList[lightboxIndex].supplier || receiptsList[lightboxIndex].vendor || 'Expense'} · {fmtKes(receiptsList[lightboxIndex].amount)}
+                    </p>
+                    <p className="text-[11px] font-semibold text-slate-400">
+                      {String(receiptsList[lightboxIndex].date || receiptsList[lightboxIndex].created_at || '').slice(0, 10)}
+                      {receiptsList[lightboxIndex].description ? ` · ${receiptsList[lightboxIndex].description}` : ''}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <span className="text-[11px] font-black text-slate-400 mr-1">{lightboxIndex + 1} of {receiptsList.length}</span>
+                    <button type="button" aria-label="Previous receipt" onClick={() => setLightboxIndex((lightboxIndex - 1 + receiptsList.length) % receiptsList.length)} className="p-2 rounded-full hover:bg-slate-100 text-slate-600"><ChevronLeft size={18} /></button>
+                    <button type="button" aria-label="Next receipt" onClick={() => setLightboxIndex((lightboxIndex + 1) % receiptsList.length)} className="p-2 rounded-full hover:bg-slate-100 text-slate-600"><ChevronRight size={18} /></button>
+                    <button type="button" aria-label="Close receipt viewer" onClick={() => setLightboxIndex(null)} className="p-2 rounded-full hover:bg-slate-100 text-slate-600"><X size={18} /></button>
+                  </div>
+                </div>
+                <div className="flex-1 overflow-y-auto bg-slate-50 flex items-center justify-center p-4">
+                  {/\.pdf(\?|$)/i.test(receiptsList[lightboxIndex].receipt_url) ? (
+                    <iframe title="Expense receipt PDF" src={receiptsList[lightboxIndex].receipt_url} className="w-full h-[68dvh] rounded-xl bg-white border border-slate-200" />
+                  ) : (
+                    <img src={receiptsList[lightboxIndex].receipt_url} alt="Uploaded expense receipt" className="max-w-full max-h-[68dvh] object-contain rounded-xl" />
+                  )}
+                </div>
+                <div className="px-5 py-3 border-t border-slate-100 flex items-center justify-between gap-2 shrink-0">
+                  <span className="text-[11px] font-bold text-slate-400">Use ← → keys to browse receipt history</span>
+                  <div className="flex gap-2">
+                    <a href={receiptsList[lightboxIndex].receipt_url} target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-full bg-slate-900 text-white text-[11px] font-black hover:bg-slate-800">Open original</a>
+                    <a href={receiptsList[lightboxIndex].receipt_url} download target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-full bg-emerald-600 text-white text-[11px] font-black hover:bg-emerald-500 flex items-center gap-1"><Download size={12} /> Download</a>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
         </>
       )}
     </div>
