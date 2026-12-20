@@ -28,7 +28,7 @@ function formatKes(value) {
   return `KES ${Math.round(Number(value || 0)).toLocaleString()}`;
 }
 
-function PushBroadcastPanel({ restaurants }) {
+function PushBroadcastPanel({ restaurants, passcode }) {
   const [stats, setStats] = useState(null);
   const [broadcasts, setBroadcasts] = useState([]);
   const [title, setTitle] = useState('');
@@ -41,25 +41,35 @@ function PushBroadcastPanel({ restaurants }) {
   const [error, setError] = useState('');
 
   const invoke = async (payload) => {
-    const { data, error: fnError } = await supabase.functions.invoke('send-customer-push', { body: payload });
-    if (fnError) throw new Error(fnError.message || 'Push service unavailable');
+    // Passcode-only super-admin sessions have no Supabase JWT — forward the
+    // platform passcode so the edge function can verify it server-side.
+    const headers = passcode ? { 'x-admin-passcode': passcode } : {};
+    const { data, error: fnError } = await supabase.functions.invoke('send-customer-push', { body: payload, headers });
+    if (fnError) {
+      // FunctionsInvokeError carries the real HTTP status/body in context.
+      let detail = fnError.message || 'Push service unavailable';
+      try {
+        const ctx = await fnError.context?.clone?.().text?.();
+        if (ctx) detail = `${detail} — ${ctx.slice(0, 220)}`;
+      } catch (_) { /* keep base message */ }
+      throw new Error(detail);
+    }
     if (data?.error) throw new Error(data.message || data.error);
     return data;
   };
 
   const refresh = useCallback(async () => {
-    try {
-      const [s, list] = await Promise.all([
-        invoke({ action: 'stats' }).catch(() => null),
-        invoke({ action: 'listBroadcasts', limit: 20 }).catch(() => null),
-      ]);
-      if (s) setStats(s);
-      if (list) setBroadcasts(list.broadcasts || []);
-      if (!s && !list) setError('Push service not configured yet — set VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY secrets and deploy send-customer-push. See your setup message from ManiPOS support.');
-    } catch (e) {
-      setError(e.message);
-    }
-  }, []);
+    setError('');
+    const [sRes, lRes] = await Promise.allSettled([
+      invoke({ action: 'stats' }),
+      invoke({ action: 'listBroadcasts', limit: 20 }),
+    ]);
+    if (sRes.status === 'fulfilled') setStats(sRes.value);
+    if (lRes.status === 'fulfilled') setBroadcasts(lRes.value.broadcasts || []);
+    const failed = sRes.status === 'rejected' ? sRes.reason : (lRes.status === 'rejected' ? lRes.reason : null);
+    if (failed) setError(failed.message || 'Push service unavailable.');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [passcode]);
 
   useEffect(() => { refresh(); }, [refresh]);
 
@@ -790,7 +800,7 @@ export function SuperAdminDashboard() {
         </div>
 
         {activeTab === 'push' ? (
-          <PushBroadcastPanel restaurants={restaurants} />
+          <PushBroadcastPanel restaurants={restaurants} passcode={passcode} />
         ) : activeTab === 'signups' ? (
           <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
             <div className="p-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">

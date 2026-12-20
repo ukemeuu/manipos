@@ -64,6 +64,32 @@ function isSuperAdmin(req: Request): { ok: boolean; email?: string } {
   return { ok: false, email };
 }
 
+/**
+ * The Super Admin dashboard also supports passcode-only sign-in (no Supabase
+ * JWT). Accept the platform passcode in the x-admin-passcode header and verify
+ * it server-side via the admin_verify_passcode RPC — same gate the dashboard
+ * RPCs already use. Never trust a client-supplied "passcode ok" flag.
+ */
+async function isSuperAdminPasscode(req: Request): Promise<boolean> {
+  const passcode = (req.headers.get('x-admin-passcode') || '').trim();
+  if (!passcode) return false;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_verify_passcode`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: SERVICE_KEY,
+        Authorization: `Bearer ${SERVICE_KEY}`,
+      },
+      body: JSON.stringify({ p_passcode: passcode }),
+    });
+    const body = await res.json().catch(() => null);
+    return res.ok && body === true;
+  } catch {
+    return false;
+  }
+}
+
 function b64urlToBytes(s: string): Uint8Array {
   const b64 = s.replace(/-/g, '+').replace(/_/g, '/');
   const pad = b64.length % 4 === 0 ? '' : '='.repeat(4 - (b64.length % 4));
@@ -140,15 +166,20 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
 
+  // Parse body first so the passcode path can authorise before any work.
+  let payload: Record<string, any>;
+  try { payload = await req.json(); } catch { return json({ error: 'invalid_json' }, 400); }
+
   const admin = isSuperAdmin(req);
-  if (!admin.ok) return json({ error: 'unauthorized', message: 'Super admin sign-in required.' }, 401);
+  const passcodeOk = admin.ok ? true : await isSuperAdminPasscode(req);
+  if (!admin.ok && !passcodeOk) {
+    return json({ error: 'unauthorized', message: 'Super admin sign-in required (email session or platform passcode).' }, 401);
+  }
+  const sentBy = admin.email || 'super-admin (passcode)';
 
   if (!VAPID_PUBLIC || !VAPID_PRIVATE) {
     return json({ error: 'vapid_not_configured', message: 'Set VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY secrets on this project first.' }, 503);
   }
-
-  let payload: Record<string, any>;
-  try { payload = await req.json(); } catch { return json({ error: 'invalid_json' }, 400); }
   const action = String(payload.action || 'send');
 
   try {
@@ -220,7 +251,7 @@ Deno.serve(async (req) => {
           failed_count: failed,
           expired_count: expiredEndpoints.length,
           attempted_count: subs.length,
-          sent_by: admin.email || null,
+          sent_by: sentBy,
           status: 'sent',
         }]),
       });
