@@ -54,40 +54,67 @@ function decodeJwt(req: Request): Record<string, any> | null {
   }
 }
 
-function isSuperAdmin(req: Request): { ok: boolean; email?: string } {
-  const claims = decodeJwt(req);
-  if (!claims?.email) return { ok: false };
-  const email = String(claims.email).toLowerCase();
-  const role = String(claims.app_metadata?.role || claims.role || '').toLowerCase();
-  if (role === 'admin' || role === 'superadmin') return { ok: true, email };
-  if (SUPERADMIN_EMAILS.includes(email)) return { ok: true, email };
-  return { ok: false, email };
-}
-
 /**
- * The Super Admin dashboard also supports passcode-only sign-in (no Supabase
- * JWT). Accept the platform passcode in the x-admin-passcode header and verify
- * it server-side via the admin_verify_passcode RPC — same gate the dashboard
- * RPCs already use. Never trust a client-supplied "passcode ok" flag.
+ * Single source of truth for platform-owner authorisation — mirrors the
+ * dashboard RPC `admin_is_authorized(p_passcode)`:
+ *   1. JWT email present in public.platform_admins, OR
+ *   2. SUPERADMIN_EMAILS secret allowlist (comma-separated), OR
+ *   3. Platform passcode (body `passcode` or x-admin-passcode header),
+ *      verified server-side via admin_verify_passcode.
+ * The passcode path matters because the dashboard supports passcode-only
+ * sign-in with no Supabase JWT.
  */
-async function isSuperAdminPasscode(req: Request): Promise<boolean> {
-  const passcode = (req.headers.get('x-admin-passcode') || '').trim();
-  if (!passcode) return false;
+async function rpcAdminAuthorized(args: Record<string, unknown>): Promise<boolean> {
   try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_verify_passcode`, {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_is_authorized`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         apikey: SERVICE_KEY,
         Authorization: `Bearer ${SERVICE_KEY}`,
       },
-      body: JSON.stringify({ p_passcode: passcode }),
+      body: JSON.stringify(args),
     });
     const body = await res.json().catch(() => null);
     return res.ok && body === true;
   } catch {
     return false;
   }
+}
+
+async function authorizeSuperAdmin(req: Request, payload: Record<string, any>): Promise<{ ok: boolean; sentBy: string }> {
+  const claims = decodeJwt(req);
+  const email = claims?.email ? String(claims.email).toLowerCase() : '';
+  const headerPasscode = (req.headers.get('x-admin-passcode') || '').trim();
+  const bodyPasscode = String(payload?.passcode || '').trim();
+  const passcode = headerPasscode || bodyPasscode;
+
+  // 1) Signed-in platform admin (platform_admins table via RPC, JWT-scoped).
+  //    The RPC reads auth.jwt(), so forward the caller's JWT when present.
+  if (claims?.email) {
+    try {
+      const rawAuth = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_is_authorized`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: SERVICE_KEY,
+          Authorization: `Bearer ${rawAuth || SERVICE_KEY}`,
+        },
+        body: JSON.stringify({ p_passcode: null }),
+      });
+      const body = await res.json().catch(() => null);
+      if (res.ok && body === true) return { ok: true, sentBy: email };
+    } catch { /* fall through */ }
+    if (SUPERADMIN_EMAILS.includes(email)) return { ok: true, sentBy: email };
+  }
+
+  // 2) Platform passcode (passcode-only dashboard sessions).
+  if (passcode && (await rpcAdminAuthorized({ p_passcode: passcode }))) {
+    return { ok: true, sentBy: email || 'super-admin (passcode)' };
+  }
+
+  return { ok: false, sentBy: email };
 }
 
 function b64urlToBytes(s: string): Uint8Array {
@@ -170,12 +197,11 @@ Deno.serve(async (req) => {
   let payload: Record<string, any>;
   try { payload = await req.json(); } catch { return json({ error: 'invalid_json' }, 400); }
 
-  const admin = isSuperAdmin(req);
-  const passcodeOk = admin.ok ? true : await isSuperAdminPasscode(req);
-  if (!admin.ok && !passcodeOk) {
-    return json({ error: 'unauthorized', message: 'Super admin sign-in required (email session or platform passcode).' }, 401);
+  const admin = await authorizeSuperAdmin(req, payload);
+  if (!admin.ok) {
+    return json({ error: 'unauthorized', message: 'Super admin sign-in required (platform admin email session or master passcode).' }, 401);
   }
-  const sentBy = admin.email || 'super-admin (passcode)';
+  const sentBy = admin.sentBy || 'super-admin';
 
   if (!VAPID_PUBLIC || !VAPID_PRIVATE) {
     return json({ error: 'vapid_not_configured', message: 'Set VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY secrets on this project first.' }, 503);

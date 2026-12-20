@@ -44,7 +44,10 @@ function PushBroadcastPanel({ restaurants, passcode }) {
     // Passcode-only super-admin sessions have no Supabase JWT — forward the
     // platform passcode so the edge function can verify it server-side.
     const headers = passcode ? { 'x-admin-passcode': passcode } : {};
-    const { data, error: fnError } = await supabase.functions.invoke('send-customer-push', { body: payload, headers });
+    const { data, error: fnError } = await supabase.functions.invoke('send-customer-push', {
+      body: { ...payload, ...(passcode ? { passcode } : {}) },
+      headers,
+    });
     if (fnError) {
       // FunctionsInvokeError carries the real HTTP status/body in context.
       let detail = fnError.message || 'Push service unavailable';
