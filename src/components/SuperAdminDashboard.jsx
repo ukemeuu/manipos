@@ -28,6 +28,144 @@ function formatKes(value) {
   return `KES ${Math.round(Number(value || 0)).toLocaleString()}`;
 }
 
+function PushBroadcastPanel({ restaurants }) {
+  const [stats, setStats] = useState(null);
+  const [broadcasts, setBroadcasts] = useState([]);
+  const [title, setTitle] = useState('');
+  const [body, setBody] = useState('');
+  const [url, setUrl] = useState('/?page=restaurants');
+  const [audience, setAudience] = useState('all-customers');
+  const [tenantSlug, setTenantSlug] = useState('');
+  const [sending, setSending] = useState(false);
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState('');
+
+  const invoke = async (payload) => {
+    const { data, error: fnError } = await supabase.functions.invoke('send-customer-push', { body: payload });
+    if (fnError) throw new Error(fnError.message || 'Push service unavailable');
+    if (data?.error) throw new Error(data.message || data.error);
+    return data;
+  };
+
+  const refresh = useCallback(async () => {
+    try {
+      const [s, list] = await Promise.all([
+        invoke({ action: 'stats' }).catch(() => null),
+        invoke({ action: 'listBroadcasts', limit: 20 }).catch(() => null),
+      ]);
+      if (s) setStats(s);
+      if (list) setBroadcasts(list.broadcasts || []);
+      if (!s && !list) setError('Push service not configured yet — set VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY secrets and deploy send-customer-push. See your setup message from ManiPOS support.');
+    } catch (e) {
+      setError(e.message);
+    }
+  }, []);
+
+  useEffect(() => { refresh(); }, [refresh]);
+
+  const handleSend = async (e) => {
+    e.preventDefault();
+    if (!title.trim() || !body.trim()) return;
+    const targetCount = audience === 'tenant-customers'
+      ? (stats?.byTenant?.[tenantSlug] || 0)
+      : (stats?.totalActive || 0);
+    const confirmed = window.confirm(
+      `Send push to ${targetCount} subscribed customer device(s)?\n\n"${title.trim()}" — ${body.trim()}`
+    );
+    if (!confirmed) return;
+    setSending(true);
+    setResult(null);
+    setError('');
+    try {
+      const res = await invoke({
+        action: 'send',
+        title: title.trim(),
+        body: body.trim(),
+        url: url.trim() || '/?page=restaurants',
+        audience,
+        tenantSlug: audience === 'tenant-customers' ? tenantSlug.trim().toLowerCase() : undefined,
+      });
+      setResult(res);
+      setTitle('');
+      setBody('');
+      await refresh();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
+      <div className="lg:col-span-3 bg-white border border-slate-200 rounded-2xl p-5 space-y-4 shadow-sm">
+        <h3 className="text-sm font-black text-slate-950 uppercase tracking-wider flex items-center gap-2">
+          <Bell size={16} className="text-amber-500" /> Send Customer Push
+        </h3>
+        <div className="flex gap-3 text-center">
+          <div className="flex-1 bg-slate-50 border border-slate-100 rounded-xl py-3">
+            <p className="text-xl font-black text-slate-950">{stats?.totalActive ?? '—'}</p>
+            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Subscribed devices</p>
+          </div>
+          <div className="flex-1 bg-slate-50 border border-slate-100 rounded-xl py-3">
+            <p className="text-xl font-black text-slate-950">{Object.keys(stats?.byTenant || {}).length}</p>
+            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Kitchens with subs</p>
+          </div>
+          <div className="flex-1 bg-slate-50 border border-slate-100 rounded-xl py-3">
+            <p className="text-xl font-black text-slate-950">{broadcasts.length}</p>
+            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Broadcasts sent</p>
+          </div>
+        </div>
+        <form onSubmit={handleSend} className="space-y-3">
+          <div className="flex gap-2">
+            <button type="button" onClick={() => setAudience('all-customers')} className={`flex-1 px-3 py-2.5 rounded-xl text-xs font-black border ${audience === 'all-customers' ? 'bg-slate-950 text-amber-400 border-slate-950' : 'bg-white border-slate-300 text-slate-600 hover:bg-slate-50'}`}>All ManiEats customers</button>
+            <button type="button" onClick={() => setAudience('tenant-customers')} className={`flex-1 px-3 py-2.5 rounded-xl text-xs font-black border ${audience === 'tenant-customers' ? 'bg-slate-950 text-amber-400 border-slate-950' : 'bg-white border-slate-300 text-slate-600 hover:bg-slate-50'}`}>One kitchen’s customers</button>
+          </div>
+          {audience === 'tenant-customers' && (
+            <select value={tenantSlug} onChange={(e) => setTenantSlug(e.target.value)} required className="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-bold text-slate-900 bg-white">
+              <option value="">Select a restaurant…</option>
+              {restaurants.map((r) => (
+                <option key={r.id || r.slug} value={r.slug}>{r.name} ({r.slug})</option>
+              ))}
+            </select>
+          )}
+          <input value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={90} placeholder="Notification title (e.g. Friday Pilau Deal!)" className="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-bold" />
+          <textarea value={body} onChange={(e) => setBody(e.target.value)} required maxLength={220} rows={3} placeholder="Message customers will read on their lock screen…" className="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-semibold resize-none" />
+          <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="Tap destination URL (default: /?page=restaurants)" className="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-semibold" />
+          {error && <p className="text-xs font-bold text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2.5">{error}</p>}
+          {result && (
+            <p className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2.5">
+              Sent: {result.sent} delivered · {result.failed} failed · {result.expired} expired (of {result.attempted} attempted)
+            </p>
+          )}
+          <button type="submit" disabled={sending} className="w-full bg-slate-950 hover:bg-slate-800 text-amber-400 font-black text-sm py-3.5 rounded-xl disabled:opacity-50 flex items-center justify-center gap-2">
+            {sending ? <Loader2 size={16} className="animate-spin" /> : <Bell size={16} />}
+            {sending ? 'Sending…' : 'Send push notification'}
+          </button>
+        </form>
+      </div>
+      <div className="lg:col-span-2 bg-white border border-slate-200 rounded-2xl p-5 space-y-3 shadow-sm">
+        <h3 className="text-sm font-black text-slate-950 uppercase tracking-wider">Broadcast history</h3>
+        {broadcasts.length === 0 ? (
+          <p className="text-sm text-slate-400 py-6 text-center">No broadcasts sent yet. Subscribed devices will appear here once customers opt in inside the ManiEats app.</p>
+        ) : (
+          <div className="space-y-2.5 max-h-[560px] overflow-y-auto pr-1">
+            {broadcasts.map((b) => (
+              <div key={b.id} className="border border-slate-100 rounded-xl p-3 space-y-1">
+                <p className="text-sm font-black text-slate-900 truncate">{b.title}</p>
+                <p className="text-xs text-slate-500 line-clamp-2">{b.body}</p>
+                <p className="text-[11px] font-bold text-slate-400">
+                  {formatRelative(b.created_at)} · {b.audience === 'tenant-customers' ? `${b.tenant_slug} customers` : 'All customers'} · {b.sent_count} sent / {b.failed_count} failed
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function formatRelative(iso) {
   if (!iso) return 'Never';
   const diffMs = Date.now() - new Date(iso).getTime();
@@ -639,9 +777,21 @@ export function SuperAdminDashboard() {
               </span>
             )}
           </button>
+          <button
+            onClick={() => setActiveTab('push')}
+            className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 ${
+              activeTab === 'push'
+                ? 'bg-slate-950 text-amber-400'
+                : 'bg-white border border-slate-200 text-slate-600 hover:text-slate-950'
+            }`}
+          >
+            <Bell size={13} /> Customer Push
+          </button>
         </div>
 
-        {activeTab === 'signups' ? (
+        {activeTab === 'push' ? (
+          <PushBroadcastPanel restaurants={restaurants} />
+        ) : activeTab === 'signups' ? (
           <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
             <div className="p-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
               <div>

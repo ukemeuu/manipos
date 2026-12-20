@@ -1880,16 +1880,16 @@ export function MenuMicrosite({ onBack, onBrowseRestaurants, onStaffLogin, onAdm
                                 window.location.href = 'https://order.manipos.com/';
                             }
                         }}
-                        className="hidden sm:flex items-center gap-1 px-3 py-1 bg-black/40 hover:bg-black/70 border border-white/20 rounded-xl text-[9px] font-black uppercase tracking-wider text-amber-300 hover:text-white transition-all shadow-md cursor-pointer backdrop-blur-md"
+                        className="flex items-center gap-1 px-3 py-1 bg-black/40 hover:bg-black/70 border border-white/20 rounded-xl text-[9px] font-black uppercase tracking-wider text-amber-300 hover:text-white transition-all shadow-md cursor-pointer backdrop-blur-md"
                     >
-                        All Kitchens
+                        <span className="sm:hidden">All</span><span className="hidden sm:inline">All Restaurants</span>
                     </button>
                 </div>
 
                 <div className="absolute right-4 top-4 md:right-6 md:top-6 z-20 flex items-center gap-2">
                     <CustomerInstallButton
                         label="Get App"
-                        appName="ManiEats"
+                        appName="Order Food Online"
                         className="flex items-center gap-1 px-3 py-1 bg-amber-400 hover:bg-amber-300 text-slate-950 rounded-xl text-[9px] font-black uppercase tracking-wider transition-all shadow-md cursor-pointer"
                     />
                     <button

@@ -8,6 +8,7 @@ import { TENANT_REGISTRY, getRegistryTenant } from '../data/tenantRegistry';
 import { getMicrositeUrl } from '../lib/tenantConfig';
 import { evaluateStoreOpenStatus } from '../lib/storeHours';
 import { CustomerInstallButton } from './CustomerInstallBanner';
+import { CustomerPushOptIn } from './CustomerPushOptIn';
 
 function tenantCard(row, settings) {
   const registry = getRegistryTenant(row.slug) || {};
@@ -103,7 +104,7 @@ export function RestaurantDirectory({ onBack, onOpenTenant, onListRestaurant }) 
             <span className="text-xl font-black tracking-tight text-white">ManiEats</span>
           </button>
           <div className="flex items-center gap-2">
-            <CustomerInstallButton label="Install Food App" appName="ManiEats" />
+            <CustomerInstallButton label="Install Food App" appName="Order Food Online" />
             <button onClick={onListRestaurant} className="hidden sm:flex bg-white/10 hover:bg-white/20 text-white font-extrabold text-xs px-4 py-2 rounded-full transition-all items-center gap-1.5 border border-white/10 cursor-pointer">
               <Store size={14} /> List your kitchen
             </button>
@@ -117,6 +118,7 @@ export function RestaurantDirectory({ onBack, onOpenTenant, onListRestaurant }) 
           <div className="inline-flex items-center gap-2 text-xs font-bold text-amber-400 bg-amber-400/10 border border-amber-400/20 px-4 py-2 rounded-full uppercase tracking-wider">
             <Sparkles size={13} /> Order direct. Skip the commission.
           </div>
+          <CustomerPushOptIn variant="directory" />
           <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6">
             <div className="space-y-3 max-w-2xl">
               <h1 className="text-4xl sm:text-6xl font-black leading-[1.05] tracking-tight">

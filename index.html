@@ -39,8 +39,8 @@
           // directory — never a tenant microsite or the POS sign-in. Absolute URL so
           // it also resolves when the manifest is served as a data: URI.
           var startUrl = window.location.origin + '/?page=restaurants';
-          var appTitle = isTenantSubdomain ? 'Order Food Online' : 'ManiEats';
-          var appFullName = isTenantSubdomain ? 'Order Food Online' : 'ManiEats — Order Food Direct';
+          var appTitle = 'Order Food Online';
+          var appFullName = 'Order Food Online';
           var manifest = {
             name: appFullName,
             short_name: appTitle,
@@ -69,7 +69,7 @@
           if (appleIcon) appleIcon.setAttribute('href', '/manieats-icon-512.png');
           var appleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
           if (appleTitle) appleTitle.setAttribute('content', appTitle);
-          document.title = isTenantSubdomain ? 'Order Food Online · ManiEats' : 'ManiEats · Order Food Direct';
+          document.title = isTenantSubdomain ? 'Order Food Online' : 'ManiEats · Order Food Direct';
         }
       } catch (e) {}
     })();

@@ -21,6 +21,7 @@ import { computeEffectiveMinSelected } from '../lib/webPosCatalog';
 import { GOOGLE_MAPS_API_KEY } from '../lib/googleMaps';
 import { evaluateStoreOpenStatus } from '../lib/storeHours';
 import { CustomerInstallButton } from './CustomerInstallBanner';
+import { CustomerPushOptIn } from './CustomerPushOptIn';
 import { attachLineCosting, insertOrderItems, resolveChannelCommission } from '../lib/productCosting';
 import { makeOrderIdempotencyKey, insertOrderWithIdempotency, ensureOrderItemsPersisted } from '../lib/orderIdempotency';
 
@@ -663,6 +664,13 @@ const MicrositeOrderSuccessModal = ({ orderSuccess, setOrderSuccess, whatsappSet
                                 <span className="text-gray-400">🛵 Delivery</span>
                             </div>
                         </div>
+
+                        {/* Push opt-in at the highest-intent moment (order just confirmed) */}
+                        <CustomerPushOptIn
+                          variant="order"
+                          tenantSlug={tenant?.slug || undefined}
+                          restaurantId={tenant?.id || undefined}
+                        />
 
                         {/* Integrated Order Rating & Experience Feedback */}
                         <OrderRatingWidget order={orderSuccess} tenant={tenant} />
@@ -2232,7 +2240,7 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                             )}
                         </div>
 
-                        {/* All Kitchens (ManiEats Directory) */}
+                        {/* All Restaurants (back to the ManiEats directory) */}
                         <button
                             type="button"
                             onClick={() => {
@@ -2242,16 +2250,17 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                                     window.location.href = 'https://order.manipos.com/';
                                 }
                             }}
-                            className="hidden sm:flex items-center gap-1.5 bg-[#f3f3f3] hover:bg-[#e8e8e8] text-black px-3 py-2 rounded-full font-bold text-xs transition-colors shrink-0 cursor-pointer"
-                            title="Browse all kitchens on ManiEats"
+                            className="flex items-center gap-1.5 bg-[#f3f3f3] hover:bg-[#e8e8e8] text-black px-3 py-2 rounded-full font-bold text-xs transition-colors shrink-0 cursor-pointer"
+                            title="Back to all restaurants"
                         >
-                            <span>All Kitchens</span>
+                            <span className="sm:hidden">← All</span>
+                            <span className="hidden sm:inline">All Restaurants</span>
                         </button>
 
                         {/* Customer Food App Install Button */}
                         <CustomerInstallButton
                             label="Get App"
-                            appName="ManiEats"
+                            appName="Order Food Online"
                             className="flex items-center gap-1.5 bg-amber-400 hover:bg-amber-300 text-black px-3 py-2 rounded-full font-black text-xs transition-colors shrink-0 cursor-pointer"
                         />
 

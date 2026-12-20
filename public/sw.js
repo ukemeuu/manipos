@@ -1,5 +1,5 @@
 /* ManiPOS service worker — offline shell & Android push alerts for POS terminals. */
-const VERSION = 'manipos-v14';
+const VERSION = 'manipos-v16';
 const SHELL_CACHE = `${VERSION}-shell`;
 const ASSET_CACHE = `${VERSION}-assets`;
 
@@ -91,6 +91,22 @@ self.addEventListener('fetch', (event) => {
       })
     );
   }
+});
+
+// Web Push (installed ManiEats PWA customers + broadcasts).
+self.addEventListener('push', (event) => {
+  let payload = {};
+  try { payload = event.data ? event.data.json() : {}; } catch (_) { payload = {}; }
+  const title = payload.title || 'ManiEats';
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: payload.body || '',
+      icon: `${BASE}manieats-icon-192.png`,
+      badge: `${BASE}manieats-icon-192.png`,
+      tag: payload.tag || 'manieats-notification',
+      data: { url: payload.url || `${BASE}?page=restaurants` },
+    })
+  );
 });
 
 self.addEventListener('message', (event) => {

@@ -96,7 +96,7 @@ export function useCustomerPwaInstall() {
   };
 }
 
-export function CustomerInstallModal({ open, onClose, isIos, appName = 'ManiEats' }) {
+export function CustomerInstallModal({ open, onClose, isIos, appName = 'Order Food Online' }) {
   if (!open || typeof document === 'undefined') return null;
   return createPortal(
     <div
@@ -162,7 +162,7 @@ export function CustomerInstallModal({ open, onClose, isIos, appName = 'ManiEats
 export function CustomerInstallButton({
   className = '',
   label = 'Get App',
-  appName = 'ManiEats',
+  appName = 'Order Food Online',
 }) {
   const { isInstalled, isMobileOrTablet, canInstallDirectly, isIos, showIosGuide, setShowIosGuide, triggerInstall } = useCustomerPwaInstall();
 
