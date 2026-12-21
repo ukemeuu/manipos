@@ -83,6 +83,7 @@ const LOGO = path.join(ROOT, 'public', 'jollof_logo_transparent.png');
     { b: 'Aggregators own the customer. ', t: 'Delivery marketplaces can take up to ~30% commission and control pricing, promotions and the customer relationship. Our workaround on Uber Eats: our own couriers deliver those orders, cutting the commission to 14%.' },
     { b: 'Sales ≠ profit. ', t: 'A busy kitchen can still lose money when dish food cost, channel commission and delivery fees aren’t tracked dish by dish.' },
     { b: 'One outlet is hard to run well. ', t: 'Stock shrinkage, missed orders, refund leakage and inconsistent portions scale badly beyond a single site.' },
+    { b: 'Packaging is part of the problem. ', t: 'Delivery-led growth means thousands of single-use meal boxes and carrier bags. We are moving to more environmentally friendly packaging — properly branded Pot of Jollof boxes and bags that keep food hot and intact, look professional, and reduce plastic waste as we scale.' },
     { b: 'The opportunity: ', t: 'a proven single kitchen doing KES 65M a year — replicate the same menu, recipes, buying and cost discipline in new neighbourhoods.' },
   ], 0.7, 2.6, 11.9);
   footerNote(s, 'Pot of Jollof is the business raising capital in this deck. Figures are from company sales and cost records.');
@@ -99,6 +100,7 @@ const LOGO = path.join(ROOT, 'public', 'jollof_logo_transparent.png');
     { b: 'One menu, standard recipes: ', t: 'every dish has a fixed recipe and costed portion, so quality and food cost stay the same whichever outlet cooks it.' },
     { b: 'Discipline that protects margin: ', t: '35% base food cost, total operating cost held at 55–60% of sales, manager-approved refunds and daily stock counts.' },
     { b: 'Built to open again: ', t: 'central buying from the same suppliers, a trained playbook for each outlet, and chef leads promoted from the flagship kitchen.' },
+    { b: 'Branded, sustainable packaging: ', t: 'meal boxes and carrier bags carry the Pot of Jollof brand to every doorstep, using more environmentally friendly materials instead of generic single-use plastic.' },
   ], 0.7, 2.55, 11.9);
   footerNote(s, 'The raise funds more Pot of Jollof kitchens using this model — not software or technology development.');
 }
@@ -249,7 +251,8 @@ const LOGO = path.join(ROOT, 'public', 'jollof_logo_transparent.png');
     textbox(s, r[1], 6.9, y, 1.9, 0.45, { fontSize: 16, bold: true, color: highlight ? DARK : AMBER_LT, align: 'right' });
     textbox(s, r[2], 9.1, y + 0.02, 3.4, 0.45, { fontSize: 12, color: highlight ? DARK : GREY });
   });
-  textbox(s, 'Instrument: priced equity or SAFE — open to structure. Milestone-based tranches available on request.', 0.7, 6.35, 11.9, 0.4, { fontSize: 13, color: GREY, italic: true });
+  textbox(s, 'Includes the branded sustainable packaging rollout — Pot of Jollof meal boxes and carrier bags in more environmentally friendly materials — within the fit-out and working-capital budgets above.', 0.7, 6.02, 11.9, 0.35, { fontSize: 12, color: AMBER_LT, italic: true });
+  textbox(s, 'Instrument: priced equity or SAFE — open to structure. Milestone-based tranches available on request.', 0.7, 6.45, 11.9, 0.4, { fontSize: 13, color: GREY, italic: true });
 }
 
 // ---------------------------------------------------------------- Slide 11: Why us / moat
