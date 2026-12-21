@@ -4,7 +4,7 @@ const path = require('path');
 const pptx = new pptxgen();
 pptx.defineLayout({ name: 'W16x9', width: 13.333, height: 7.5 });
 pptx.layout = 'W16x9';
-pptx.author = 'Pepper Tribe Ltd — Pot of Jollof';
+pptx.author = 'Pot of Jollof';
 pptx.title = 'Pot of Jollof — Expansion Pitch';
 pptx.company = 'Pot of Jollof';
 
@@ -69,7 +69,7 @@ const MOCK = (...p) => path.join(ROOT, 'public', 'mockups', ...p);
   textbox(s, 'POT OF JOLLOF', 0.7, 1.15, 6.8, 0.9, { fontSize: 54, bold: true, color: WHITE, charSpacing: 1 });
   textbox(s, 'Nairobi’s home of smokey party jollof', 0.7, 2.1, 6.6, 0.6, { fontSize: 24, color: AMBER_LT });
   textbox(s, 'Expansion fundraising deck  ·  Raising $150,000–$200,000', 0.7, 3.1, 6.6, 0.5, { fontSize: 17, color: GREY });
-  textbox(s, 'Pepper Tribe Ltd  ·  Hurlingham, Nairobi  ·  Est. October 2020', 0.7, 6.55, 7, 0.4, { fontSize: 13, color: '737373' });
+  textbox(s, 'Hurlingham, Nairobi  ·  Est. October 2020', 0.7, 6.55, 7, 0.4, { fontSize: 13, color: '737373' });
   textbox(s, '100,000+ orders  ·  KES 175M lifetime revenue  ·  4.9★ (320 reviews)', 0.7, 4.3, 6.6, 0.8, { fontSize: 19, bold: true, color: WHITE });
 }
 
@@ -291,7 +291,7 @@ const MOCK = (...p) => path.join(ROOT, 'public', 'mockups', ...p);
   textbox(s, 'POT OF JOLLOF', 0.7, 1.6, 11.9, 0.9, { fontSize: 48, bold: true, color: WHITE, align: 'center' });
   textbox(s, 'Help us put more pots on more fires.', 0.7, 2.7, 11.9, 0.9, { fontSize: 36, bold: true, color: AMBER_LT, align: 'center' });
   textbox(s, 'Raising $150,000–$200,000 to open the next Pot of Jollof kitchens.', 0.7, 3.9, 11.9, 0.6, { fontSize: 19, color: GREY, align: 'center' });
-  textbox(s, 'Pot of Jollof  ·  Pepper Tribe Ltd  ·  Hurlingham, Nairobi  ·  +254 786 530 713', 0.7, 6.3, 11.9, 0.45, { fontSize: 16, color: AMBER_LT, align: 'center' });
+  textbox(s, 'Pot of Jollof  ·  Hurlingham, Nairobi  ·  +254110435072', 0.7, 6.3, 11.9, 0.45, { fontSize: 16, color: AMBER_LT, align: 'center' });
 }
 
 // ---------------------------------------------------------------- Slide 14: Appendix notes
@@ -300,7 +300,7 @@ const MOCK = (...p) => path.join(ROOT, 'public', 'mockups', ...p);
   kicker(s, 'Appendix — data notes');
   headline(s, 'How to read these\nnumbers.', 0.9, 36);
   bulletList(s, [
-    'This deck raises capital for Pot of Jollof (Pepper Tribe Ltd), the restaurant business. Recent-trading metrics are from Pot of Jollof sales records (Dec 2026).',
+    'This deck raises capital for Pot of Jollof, the restaurant business. Recent-trading metrics are from Pot of Jollof sales records (Dec 2026).',
     'Annual revenue by year (company records): Y1 KES 0.6M, Y2 KES 12M, Y3 KES 22M, Y4 KES 32M, Y5 KES 44M, Y6 KES 65M — total ≈ KES 175.6M; 100,000+ orders lifetime. Opened 18 Oct 2020.',
     'Earlier trading history (35,298 orders) was consolidated into the company’s records in Jan 2025 and is included in the lifetime totals above, consistent with the year-by-year revenue figures.',
     'Food cost: 35% is the ceiling every dish is priced to. Recorded dish costs currently run at 25.0% (90 days, 2,039 costed dishes); total operating cost target ≤55–60% incl. labour, rent and delivery.',
