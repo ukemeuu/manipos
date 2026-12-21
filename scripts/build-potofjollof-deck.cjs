@@ -77,9 +77,9 @@ const MOCK = (...p) => path.join(ROOT, 'public', 'mockups', ...p);
 {
   const s = pptx.addSlide(); bg(s);
   kicker(s, 'The problem');
-  headline(s, 'Delivery apps take ~30%.\nFood costs keep rising.');
+  headline(s, 'Delivery apps can take ~30%.\nFood costs keep rising.');
   bulletList(s, [
-    { b: 'Aggregators own the customer. ', t: 'Uber Eats + Glovo take a large commission on every order, control pricing and promotions, and keep the customer relationship.' },
+    { b: 'Aggregators own the customer. ', t: 'Delivery marketplaces can take up to ~30% commission and control pricing, promotions and the customer relationship. Our workaround on Uber Eats: our own couriers deliver those orders, cutting the commission to 14%.' },
     { b: 'Sales ≠ profit. ', t: 'A busy kitchen can still lose money when dish food cost, channel commission and delivery fees aren’t tracked dish by dish.' },
     { b: 'One outlet is hard to run well. ', t: 'Stock shrinkage, missed orders, refund leakage and inconsistent portions scale badly beyond a single site.' },
     { b: 'The opportunity: ', t: 'a proven single kitchen doing KES 65M a year — replicate the same menu, recipes, buying and cost discipline in new neighbourhoods.' },
@@ -94,7 +94,7 @@ const MOCK = (...p) => path.join(ROOT, 'public', 'mockups', ...p);
   headline(s, 'One proven kitchen model,\nready to replicate.');
   bulletList(s, [
     { b: 'Direct orders we own: ', t: 'guests order through our own website, WhatsApp and in-store — no commission on those orders, and we keep the customer.' },
-    { b: 'Aggregators for reach, not dependence: ', t: 'Uber Eats, Glovo and Bolt Food bring new customers; menu prices are set knowing each channel’s commission.' },
+    { b: 'Aggregators for reach, not dependence: ', t: 'Uber Eats, Glovo and Bolt Food bring new customers. On Uber Eats our own couriers deliver the orders, so commission is 14% instead of standard marketplace rates — and menu prices are set knowing each channel’s commission.' },
     { b: 'One menu, standard recipes: ', t: 'every dish has a fixed recipe and costed portion, so quality and food cost stay the same whichever outlet cooks it.' },
     { b: 'Discipline that protects margin: ', t: '35% base food cost, total operating cost held at 55–60% of sales, manager-approved refunds and daily stock counts.' },
     { b: 'Built to open again: ', t: 'central buying from the same suppliers, a trained playbook for each outlet, and chef leads promoted from the flagship kitchen.' },
@@ -156,7 +156,7 @@ const MOCK = (...p) => path.join(ROOT, 'public', 'mockups', ...p);
   });
   bulletList(s, [
     { b: '80%+ of orders are delivery/takeaway — ', t: 'a delivery-led model proven at scale before any expansion capital. 3,179 delivery orders in 90 days.' },
-    { b: 'Aggregators = 22% of gross ', t: '(Uber Eats 12.2% + Glovo 9.0% + Bolt 0.8%) — material, but direct orders (our website 5.1% + WhatsApp 4.3%) grow at zero commission.' },
+    { b: 'Aggregators = 22% of gross ', t: '(Uber Eats 12.2% + Glovo 9.0% + Bolt 0.8%) — material, but our Uber Eats orders are delivered by our own couriers at a reduced 14% commission, and direct orders (our website 5.1% + WhatsApp 4.3%) grow at zero commission.' },
     { b: 'Every shilling is costed: ', t: 'channel commissions recorded per line item (KES 253.9k in 90 days on costed lines).' },
   ], 6.9, 2.5, 5.7, { size: 16 });
   footerNote(s, 'Normalised channel labels, last 90 days, n=3,945 orders. Walk-in/counter includes in-store sales.');
@@ -214,7 +214,7 @@ const MOCK = (...p) => path.join(ROOT, 'public', 'mockups', ...p);
   headline(s, '3 new outlets in 18 months.\nSame kitchen DNA.');
   const phases = [
     ['Phase 1 — Months 1–6', 'Outlet #2', 'New neighbourhood kitchen + pickup point in a high-density corridor. Hire head chef-capable lead + 4–6 staff. Target: replicate 60% of flagship daily volume by month 6.'],
-    ['Phase 2 — Months 6–12', 'Outlet #3 + delivery hub', 'Second expansion outlet; consolidate delivery dispatch (own riders + Glovo On-Demand). Target: blended run-rate ≥ KES 30M/quarter across the network.'],
+    ['Phase 2 — Months 6–12', 'Outlet #3 + delivery hub', 'Second expansion outlet; expand our own rider fleet and dispatch so fewer orders depend on Glovo On-Demand (kept for overflow and peak only). Target: blended run-rate ≥ KES 30M/quarter across the network.'],
     ['Phase 3 — Months 12–18', 'Outlet #4 + cloud-kitchen test', 'Fourth outlet and a delivery-only satellite kitchen testing lower-rent formats. Gate: only proceed if outlet margins hold ≥ flagship.'],
   ];
   phases.forEach((p, i) => {
@@ -235,7 +235,7 @@ const MOCK = (...p) => path.join(ROOT, 'public', 'mockups', ...p);
   const rows = [
     ['Outlet fit-out + equipment (2 outlets)', '$80,000', 'Kitchens, equipment, furniture, signage, deposits'],
     ['Working capital (stock, ramp buffer)', '$45,000', 'Opening inventory, supplier floats, 3-month cash buffer'],
-    ['Delivery capability (riders + dispatch)', '$25,000', 'Rider onboarding/leases, dispatch setup, peak guarantees'],
+    ['Logistics capacity (own courier fleet)', '$25,000', 'Bike leases/deposits, rider hiring, dispatch — less reliance on Glovo On-Demand'],
     ['Team (chef leads, outlet managers, support)', '$20,000', 'Key hires to run new outlets without founder bottleneck'],
     ['Contingency + licensing/compliance', '$10,000', 'Fiscal integration, licences, buffer'],
     ['TOTAL (midpoint ask)', '$180,000', 'Within the $150k–$200k range'],
@@ -258,7 +258,7 @@ const MOCK = (...p) => path.join(ROOT, 'public', 'mockups', ...p);
   headline(s, 'A proven kitchen,\nwith costs under control.');
   bulletList(s, [
     { b: 'Six years of trading evidence: ', t: '100,000+ orders and revenue growth every year — pricing, portions and expansion decisions come from real sales history, not guesswork.' },
-    { b: 'Direct-order economics: ', t: 'our own website, WhatsApp and in-store orders are already 9.4% of gross at zero commission; every point shifted from aggregators drops straight to margin.' },
+    { b: 'Direct-order economics: ', t: 'our own website, WhatsApp and in-store orders are already 9.4% of gross at zero commission, and our own couriers deliver Uber Eats orders at 14% commission — every point shifted away from third-party delivery drops straight to margin.' },
     { b: 'Margin discipline: ', t: 'every dish is costed to a 35% food-cost ceiling, with total operating cost held at 55–60% — the same discipline travels to each new outlet.' },
     { b: 'Brand with proof: ', t: '4.9★ across 320 Google reviews; “Nairobi’s home of smokey party jollof” with a hero product (Jollof Lunch Box) people reorder.' },
   ], 0.7, 2.55, 11.9);
@@ -273,7 +273,7 @@ const MOCK = (...p) => path.join(ROOT, 'public', 'mockups', ...p);
     ['Aggregator commission pressure', 'Shift mix to own channel; menu prices set with commission known per dish'],
     ['Food-cost inflation (rice, chicken, oil)', '35% COGS ceiling enforced via recipe costing; batch buying across outlets; re-pricing cadence'],
     ['Expansion execution (new outlet ramp)', 'Phase-gated rollout; flagship playbook and opening checklist from day 1 at each site'],
-    ['Rider/delivery reliability', 'Own-rider roster with Glovo On-Demand as backup at peak times'],
+    ['Rider/delivery reliability', 'Expand own rider fleet with this raise; keep Glovo On-Demand only for overflow/peak — less exposure to third-party pricing and availability'],
     ['FX / supplier concentration', 'Multi-supplier sourcing; KES-denominated cost base'],
   ];
   rows.forEach((r, i) => {
