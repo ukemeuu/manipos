@@ -55,6 +55,7 @@ function bulletList(slide, items, x, y, w, opts = {}) {
 
 const ROOT = path.resolve(__dirname, '..');
 const MOCK = (...p) => path.join(ROOT, 'public', 'mockups', ...p);
+const LOGO = path.join(ROOT, 'public', 'jollof_logo_transparent.png');
 
 // Verified operating data (Pot of Jollof company sales records, Dec 2026)
 // Business history per founder: opened 18 Oct 2020; revenue KES 0.6M → 12M → 22M → 32M → 44M → 65M (years 1–6); 100k+ orders lifetime.
@@ -64,8 +65,8 @@ const MOCK = (...p) => path.join(ROOT, 'public', 'mockups', ...p);
   const s = pptx.addSlide();
   bg(s);
   s.addShape('rect', { x: 0, y: 0, w: 13.333, h: 7.5, fill: { color: BG } });
-  s.addShape('rect', { x: 10.9, y: 0, w: 0.18, h: 7.5, fill: { color: AMBER } });
-  textbox(s, 'EST.\n2020', 9.3, 5.9, 2.2, 1.0, { fontSize: 28, bold: true, color: AMBER_LT, align: 'right', lineSpacingMultiple: 1.1 });
+  try { s.addImage({ path: LOGO, x: 8.55, y: 1.0, w: 4.1, h: 4.1 }); } catch (_) {}
+  textbox(s, 'EST. 2020', 8.55, 5.3, 4.1, 0.5, { fontSize: 16, bold: true, color: AMBER_LT, align: 'center', charSpacing: 3 });
   textbox(s, 'POT OF JOLLOF', 0.7, 1.15, 6.8, 0.9, { fontSize: 54, bold: true, color: WHITE, charSpacing: 1 });
   textbox(s, 'Nairobi’s home of smokey party jollof', 0.7, 2.1, 6.6, 0.6, { fontSize: 24, color: AMBER_LT });
   textbox(s, 'Expansion fundraising deck  ·  Raising $150,000–$200,000', 0.7, 3.1, 6.6, 0.5, { fontSize: 17, color: GREY });
@@ -288,9 +289,10 @@ const MOCK = (...p) => path.join(ROOT, 'public', 'mockups', ...p);
 {
   const s = pptx.addSlide(); bg(s);
   s.addShape('rect', { x: 0, y: 0, w: 13.333, h: 0.18, fill: { color: AMBER } });
-  textbox(s, 'POT OF JOLLOF', 0.7, 1.6, 11.9, 0.9, { fontSize: 48, bold: true, color: WHITE, align: 'center' });
-  textbox(s, 'Help us put more pots on more fires.', 0.7, 2.7, 11.9, 0.9, { fontSize: 36, bold: true, color: AMBER_LT, align: 'center' });
-  textbox(s, 'Raising $150,000–$200,000 to open the next Pot of Jollof kitchens.', 0.7, 3.9, 11.9, 0.6, { fontSize: 19, color: GREY, align: 'center' });
+  try { s.addImage({ path: LOGO, x: 5.92, y: 0.4, w: 1.5, h: 1.5 }); } catch (_) {}
+  textbox(s, 'POT OF JOLLOF', 0.7, 2.05, 11.9, 0.9, { fontSize: 48, bold: true, color: WHITE, align: 'center' });
+  textbox(s, 'Help us put more pots on more fires.', 0.7, 3.05, 11.9, 0.9, { fontSize: 36, bold: true, color: AMBER_LT, align: 'center' });
+  textbox(s, 'Raising $150,000–$200,000 to open the next Pot of Jollof kitchens.', 0.7, 4.1, 11.9, 0.6, { fontSize: 19, color: GREY, align: 'center' });
   textbox(s, 'Pot of Jollof  ·  Hurlingham, Nairobi  ·  +254110435072', 0.7, 6.3, 11.9, 0.45, { fontSize: 16, color: AMBER_LT, align: 'center' });
 }
 
