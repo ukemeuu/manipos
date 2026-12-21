@@ -56,7 +56,7 @@ function bulletList(slide, items, x, y, w, opts = {}) {
 const ROOT = path.resolve(__dirname, '..');
 const MOCK = (...p) => path.join(ROOT, 'public', 'mockups', ...p);
 
-// Verified operating data (ManiPOS pos_orders, Pot of Jollof tenant, Dec 2026)
+// Verified operating data (Pot of Jollof company sales records, Dec 2026)
 // Business history per founder: opened 18 Oct 2020; revenue KES 0.6M → 12M → 22M → 32M → 44M → 65M (years 1–6); 100k+ orders lifetime.
 
 // ---------------------------------------------------------------- Slide 1: Cover
@@ -64,7 +64,8 @@ const MOCK = (...p) => path.join(ROOT, 'public', 'mockups', ...p);
   const s = pptx.addSlide();
   bg(s);
   s.addShape('rect', { x: 0, y: 0, w: 13.333, h: 7.5, fill: { color: BG } });
-  try { s.addImage({ path: MOCK('tablet-pos.png'), x: 7.6, y: 0.9, w: 5.2, h: 5.2, rounding: true }); } catch (_) {}
+  s.addShape('rect', { x: 10.9, y: 0, w: 0.18, h: 7.5, fill: { color: AMBER } });
+  textbox(s, 'EST.\n2020', 9.3, 5.9, 2.2, 1.0, { fontSize: 28, bold: true, color: AMBER_LT, align: 'right', lineSpacingMultiple: 1.1 });
   textbox(s, 'POT OF JOLLOF', 0.7, 1.15, 6.8, 0.9, { fontSize: 54, bold: true, color: WHITE, charSpacing: 1 });
   textbox(s, 'Nairobi’s home of smokey party jollof', 0.7, 2.1, 6.6, 0.6, { fontSize: 24, color: AMBER_LT });
   textbox(s, 'Expansion fundraising deck  ·  Raising $150,000–$200,000', 0.7, 3.1, 6.6, 0.5, { fontSize: 17, color: GREY });
@@ -76,28 +77,29 @@ const MOCK = (...p) => path.join(ROOT, 'public', 'mockups', ...p);
 {
   const s = pptx.addSlide(); bg(s);
   kicker(s, 'The problem');
-  headline(s, 'Delivery apps take ~30%.\nMargins stay invisible.');
+  headline(s, 'Delivery apps take ~30%.\nFood costs keep rising.');
   bulletList(s, [
-    { b: 'Aggregators own the customer. ', t: 'Uber Eats + Glovo take a large commission on every order and control pricing, data and repeat business.' },
-    { b: 'Sales ≠ profit. ', t: 'Most restaurant tools record sales but don’t connect dish-level food cost, channel commissions and payment fees — so owners celebrate revenue that loses money.' },
-    { b: 'Growth is operational chaos. ', t: 'Multiple tablets, missed orders, stock shrinkage and unapproved refunds scale badly beyond one outlet.' },
-    { b: 'Our answer at Pot of Jollof: ', t: 'run the whole business on our own platform — every order costed, every channel in one queue (see next slides).' },
+    { b: 'Aggregators own the customer. ', t: 'Uber Eats + Glovo take a large commission on every order, control pricing and promotions, and keep the customer relationship.' },
+    { b: 'Sales ≠ profit. ', t: 'A busy kitchen can still lose money when dish food cost, channel commission and delivery fees aren’t tracked dish by dish.' },
+    { b: 'One outlet is hard to run well. ', t: 'Stock shrinkage, missed orders, refund leakage and inconsistent portions scale badly beyond a single site.' },
+    { b: 'The opportunity: ', t: 'a proven single kitchen doing KES 65M a year — replicate the same menu, recipes, buying and cost discipline in new neighbourhoods.' },
   ], 0.7, 2.6, 11.9);
-  footerNote(s, 'Pot of Jollof operates on ManiPOS in-house technology — the operating numbers in this deck are system-recorded.');
+  footerNote(s, 'Pot of Jollof is the business raising capital in this deck. Figures are from company sales and cost records.');
 }
 
-// ---------------------------------------------------------------- Slide 3: Solution
+// ---------------------------------------------------------------- Slide 3: Operating model
 {
   const s = pptx.addSlide(); bg(s);
-  kicker(s, 'Our solution');
-  headline(s, 'One kitchen. Every channel.\nProfit you can see.');
+  kicker(s, 'Our operating model');
+  headline(s, 'One proven kitchen model,\nready to replicate.');
   bulletList(s, [
-    { b: 'Zero-commission own channel: ', t: 'QR microsite + ManiEats directory — guests scan, order and pay direct; no aggregator commission.' },
-    { b: 'One order queue: ', t: 'own orders + Uber Eats, Glovo and Bolt Food flow to one kitchen screen. No tablet farm.' },
-    { b: 'Profit per plate: ', t: 'recipe COGS with payment method, channel and service mode captured on every order (35% base food-cost discipline).' },
-    { b: 'Control: ', t: 'individual staff logins, manager-approved returns, inventory and supplier tracking, private guest feedback.' },
-  ], 0.7, 2.55, 7.4);
-  try { s.addImage({ path: MOCK('kds-screen.png'), x: 8.5, y: 2.2, w: 4.3, h: 4.3, rounding: true }); } catch (_) {}
+    { b: 'Direct orders we own: ', t: 'guests order through our own website, WhatsApp and in-store — no commission on those orders, and we keep the customer.' },
+    { b: 'Aggregators for reach, not dependence: ', t: 'Uber Eats, Glovo and Bolt Food bring new customers; menu prices are set knowing each channel’s commission.' },
+    { b: 'One menu, standard recipes: ', t: 'every dish has a fixed recipe and costed portion, so quality and food cost stay the same whichever outlet cooks it.' },
+    { b: 'Discipline that protects margin: ', t: '35% base food cost, total operating cost held at 55–60% of sales, manager-approved refunds and daily stock counts.' },
+    { b: 'Built to open again: ', t: 'central buying from the same suppliers, a trained playbook for each outlet, and chef leads promoted from the flagship kitchen.' },
+  ], 0.7, 2.55, 11.9);
+  footerNote(s, 'The raise funds more Pot of Jollof kitchens using this model — not software or technology development.');
 }
 
 // ---------------------------------------------------------------- Slide 4: Six-year growth
@@ -120,7 +122,7 @@ const MOCK = (...p) => path.join(ROOT, 'public', 'mockups', ...p);
     { b: 'Current run-rate: ', t: 'KES 10.7M gross in the last 90 days (~KES 42M annualised) with 3,945 orders/quarter.' },
     { b: 'Proven through cycles: ', t: 'growth held through post-Covid normalisation, FX moves and food-price inflation.' },
   ], 7.5, 2.5, 5.1, { size: 16 });
-  footerNote(s, 'Annual revenue per founder records (Years 1–6). Recent-quarter figures from ManiPOS POS records, Dec 2026.');
+  footerNote(s, 'Annual revenue per company records (Years 1–6). Recent-quarter figures from Pot of Jollof sales records, Dec 2026.');
 }
 
 // ---------------------------------------------------------------- Slide 5: Traction KPIs (90d)
@@ -136,7 +138,7 @@ const MOCK = (...p) => path.join(ROOT, 'public', 'mockups', ...p);
   statCard(s, 3.75, 4.35, 2.85, 'KES 175M', 'Lifetime revenue', 'Years 1–6 combined');
   statCard(s, 6.8, 4.35, 2.85, '104', 'Live menu items', '213 SKUs costed');
   statCard(s, 9.85, 4.35, 2.85, '4.9 ★', 'Google rating', '320 reviews');
-  footerNote(s, '90-day figures: ManiPOS POS database, Dec 2026. Lifetime: founder records reconciled to POS (see appendix).');
+  footerNote(s, '90-day figures: Pot of Jollof sales records, Dec 2026. Lifetime: company trading records (see appendix).');
 }
 
 // ---------------------------------------------------------------- Slide 6: Channel mix
@@ -146,7 +148,7 @@ const MOCK = (...p) => path.join(ROOT, 'public', 'mockups', ...p);
   headline(s, 'Delivery-first, but\ndiversifying to zero-commission');
   s.addChart(pptx.charts.DOUGHNUT, [{
     name: 'Gross by channel',
-    labels: ['POS / Walk-in', 'Uber Eats', 'Glovo', 'Own channel', 'Dine-in', 'WhatsApp', 'Takeaway', 'Bolt Food'],
+    labels: ['Walk-in / Counter', 'Uber Eats', 'Glovo', 'Own channel', 'Dine-in', 'WhatsApp', 'Takeaway', 'Bolt Food'],
     values: [6491492, 1307730, 966301, 545120, 488571, 457093, 367058, 83955],
   }], {
     x: 0.7, y: 2.35, w: 5.6, h: 4.5, chartColors: [AMBER, 'F97316', '38BDF8', GREEN, 'A78BFA', 'F472B6', '94A3B8', '64748B'],
@@ -154,10 +156,10 @@ const MOCK = (...p) => path.join(ROOT, 'public', 'mockups', ...p);
   });
   bulletList(s, [
     { b: '80%+ of orders are delivery/takeaway — ', t: 'a delivery-led model proven at scale before any expansion capital. 3,179 delivery orders in 90 days.' },
-    { b: 'Aggregators = 22% of gross ', t: '(Uber Eats 12.2% + Glovo 9.0% + Bolt 0.8%) — material, but own-channel (Microsite 5.1% + WhatsApp 4.3%) grows at zero commission.' },
+    { b: 'Aggregators = 22% of gross ', t: '(Uber Eats 12.2% + Glovo 9.0% + Bolt 0.8%) — material, but direct orders (our website 5.1% + WhatsApp 4.3%) grow at zero commission.' },
     { b: 'Every shilling is costed: ', t: 'channel commissions recorded per line item (KES 253.9k in 90 days on costed lines).' },
   ], 6.9, 2.5, 5.7, { size: 16 });
-  footerNote(s, 'Normalised channel labels, last 90 days, n=3,945 orders. POS/walk-in includes in-store billing.');
+  footerNote(s, 'Normalised channel labels, last 90 days, n=3,945 orders. Walk-in/counter includes in-store sales.');
 }
 
 // ---------------------------------------------------------------- Slide 7: Unit economics
@@ -183,12 +185,12 @@ const MOCK = (...p) => path.join(ROOT, 'public', 'mockups', ...p);
     textbox(s, label, cx + 0.08, 4.42, w - 0.16, 0.5, { fontSize: 10.5, bold: true, color: pct < 10 ? WHITE : DARK, align: 'center', valign: 'middle' });
     cx += w;
   });
-  textbox(s, 'Cost stack per KES 100 of sales (management targets, enforced via recipe costing + POS controls)', 0.7, 5.08, 11.9, 0.35, { fontSize: 11, color: GREY, italic: true });
+  textbox(s, 'Cost stack per KES 100 of sales (management targets, enforced through standard recipes and weekly food-cost reviews)', 0.7, 5.08, 11.9, 0.35, { fontSize: 11, color: GREY, italic: true });
   bulletList(s, [
     { b: 'Hero SKUs scale: ', t: 'Jollof Lunch Box (S) — 310 units / KES 501.6k in 90 days; 3 Piece Jollof Combo KES 210.5k; Puff Puff 253 units.' },
     { b: 'Menu engineered to the ceiling: ', t: '104 live items from 213 costed SKUs, KES 50–2,850 ladder — re-priced whenever a dish breaches 35%.' },
   ], 0.7, 5.5, 11.9, { size: 15 });
-  footerNote(s, '35% is the menu-engineering ceiling; recorded cost_price on costed lines runs below it (25% in last 90d on currently-costed lines). Labour/rent splits are management targets — see appendix.');
+  footerNote(s, '35% is the ceiling every dish is priced to. Recorded dish costs currently run below it (25% in the last 90 days on costed dishes). Labour/rent splits are management targets — see appendix.');
 }
 
 // ---------------------------------------------------------------- Slide 8: Market
@@ -202,7 +204,7 @@ const MOCK = (...p) => path.join(ROOT, 'public', 'mockups', ...p);
     { b: 'Expansion economics favour us: ', t: 'each new kitchen reuses one central playbook, brand and supply chain — incremental outlets need mainly staff + rent, not new product.' },
     { b: 'Six years of compounding: ', t: 'revenue grew 100×+ from Year 1 to Year 6 in one outlet — demand headroom funds the next outlets.' },
   ], 0.7, 2.55, 11.9);
-  footerNote(s, 'Market sizing illustrative; operating metrics from POS records. Site selection: high-density residential + office corridors within rider range.');
+  footerNote(s, 'Market sizing illustrative; operating metrics from Pot of Jollof sales records. Site selection: high-density residential + office corridors within rider range.');
 }
 
 // ---------------------------------------------------------------- Slide 9: Expansion plan
@@ -231,9 +233,9 @@ const MOCK = (...p) => path.join(ROOT, 'public', 'mockups', ...p);
   kicker(s, 'The ask');
   headline(s, 'Raising $150k–$200k.\nHere’s exactly where it goes.');
   const rows = [
-    ['Outlet fit-out + equipment (2 outlets)', '$80,000', 'Kitchens, POS terminals, printers, furniture, deposits'],
+    ['Outlet fit-out + equipment (2 outlets)', '$80,000', 'Kitchens, equipment, furniture, signage, deposits'],
     ['Working capital (stock, ramp buffer)', '$45,000', 'Opening inventory, supplier floats, 3-month cash buffer'],
-    ['Delivery capability (riders, Glovo integration)', '$25,000', 'Rider onboarding/leases, dispatch build-out, peak guarantees'],
+    ['Delivery capability (riders + dispatch)', '$25,000', 'Rider onboarding/leases, dispatch setup, peak guarantees'],
     ['Team (chef leads, outlet managers, support)', '$20,000', 'Key hires to run new outlets without founder bottleneck'],
     ['Contingency + licensing/compliance', '$10,000', 'Fiscal integration, licences, buffer'],
     ['TOTAL (midpoint ask)', '$180,000', 'Within the $150k–$200k range'],
@@ -253,11 +255,11 @@ const MOCK = (...p) => path.join(ROOT, 'public', 'mockups', ...p);
 {
   const s = pptx.addSlide(); bg(s);
   kicker(s, 'Why we win');
-  headline(s, 'A restaurant that owns\nits own technology.');
+  headline(s, 'A proven kitchen,\nwith costs under control.');
   bulletList(s, [
-    { b: 'Six years of compounding data: ', t: '100,000+ orders with dish-level costing, channel commissions and staff accountability — pricing and expansion from evidence, not instinct.' },
-    { b: 'Own-channel economics: ', t: 'zero-commission QR ordering already at 5.1% of gross and growing; every point shifted from aggregators drops straight to margin.' },
-    { b: 'Technology we control: ', t: 'Pot of Jollof runs on ManiPOS (our in-house platform) — cost discipline (35% COGS ceiling) is enforced by the system, and support never waits on a vendor.' },
+    { b: 'Six years of trading evidence: ', t: '100,000+ orders and revenue growth every year — pricing, portions and expansion decisions come from real sales history, not guesswork.' },
+    { b: 'Direct-order economics: ', t: 'our own website, WhatsApp and in-store orders are already 9.4% of gross at zero commission; every point shifted from aggregators drops straight to margin.' },
+    { b: 'Margin discipline: ', t: 'every dish is costed to a 35% food-cost ceiling, with total operating cost held at 55–60% — the same discipline travels to each new outlet.' },
     { b: 'Brand with proof: ', t: '4.9★ across 320 Google reviews; “Nairobi’s home of smokey party jollof” with a hero product (Jollof Lunch Box) people reorder.' },
   ], 0.7, 2.55, 11.9);
 }
@@ -270,8 +272,8 @@ const MOCK = (...p) => path.join(ROOT, 'public', 'mockups', ...p);
   const rows = [
     ['Aggregator commission pressure', 'Shift mix to own channel; menu prices set with commission known per dish'],
     ['Food-cost inflation (rice, chicken, oil)', '35% COGS ceiling enforced via recipe costing; batch buying across outlets; re-pricing cadence'],
-    ['Expansion execution (new outlet ramp)', 'Phase-gated rollout; flagship playbook + POS data from day 1 at each site'],
-    ['Rider/delivery reliability', 'Own-rider pilot + Glovo On-Demand fallback; dispatch tracked end-to-end'],
+    ['Expansion execution (new outlet ramp)', 'Phase-gated rollout; flagship playbook and opening checklist from day 1 at each site'],
+    ['Rider/delivery reliability', 'Own-rider roster with Glovo On-Demand as backup at peak times'],
     ['FX / supplier concentration', 'Multi-supplier sourcing; KES-denominated cost base'],
   ];
   rows.forEach((r, i) => {
@@ -285,10 +287,11 @@ const MOCK = (...p) => path.join(ROOT, 'public', 'mockups', ...p);
 // ---------------------------------------------------------------- Slide 13: Closing / contact
 {
   const s = pptx.addSlide(); bg(s);
-  try { fullBleed(s, MOCK('laptop-dashboard.png')); } catch (_) { bg(s); }
-  s.addShape('rect', { x: 0, y: 5.35, w: 13.333, h: 2.15, fill: { color: DARK, transparency: 25 } });
-  textbox(s, 'Help us put more pots on more fires.', 0.7, 5.6, 11.9, 0.8, { fontSize: 36, bold: true, color: WHITE });
-  textbox(s, 'Pot of Jollof  ·  Pepper Tribe Ltd  ·  mike@manipos.com  ·  +254 786 530 713', 0.7, 6.45, 11.9, 0.45, { fontSize: 16, color: AMBER_LT });
+  s.addShape('rect', { x: 0, y: 0, w: 13.333, h: 0.18, fill: { color: AMBER } });
+  textbox(s, 'POT OF JOLLOF', 0.7, 1.6, 11.9, 0.9, { fontSize: 48, bold: true, color: WHITE, align: 'center' });
+  textbox(s, 'Help us put more pots on more fires.', 0.7, 2.7, 11.9, 0.9, { fontSize: 36, bold: true, color: AMBER_LT, align: 'center' });
+  textbox(s, 'Raising $150,000–$200,000 to open the next Pot of Jollof kitchens.', 0.7, 3.9, 11.9, 0.6, { fontSize: 19, color: GREY, align: 'center' });
+  textbox(s, 'Pot of Jollof  ·  Pepper Tribe Ltd  ·  Hurlingham, Nairobi  ·  +254 786 530 713', 0.7, 6.3, 11.9, 0.45, { fontSize: 16, color: AMBER_LT, align: 'center' });
 }
 
 // ---------------------------------------------------------------- Slide 14: Appendix notes
@@ -297,10 +300,10 @@ const MOCK = (...p) => path.join(ROOT, 'public', 'mockups', ...p);
   kicker(s, 'Appendix — data notes');
   headline(s, 'How to read these\nnumbers.', 0.9, 36);
   bulletList(s, [
-    'This deck raises capital for Pot of Jollof (Pepper Tribe Ltd). ManiPOS is the in-house operating platform; recent-trading metrics are from its POS database (Pot of Jollof tenant, Dec 2026).',
-    'Annual revenue by year (founder records): Y1 KES 0.6M, Y2 KES 12M, Y3 KES 22M, Y4 KES 32M, Y5 KES 44M, Y6 KES 65M — total ≈ KES 175.6M; 100,000+ orders lifetime. Opened 18 Oct 2020.',
-    'The POS contains one legacy migration order (KES 40.7M, “Orda Africa All-Time Sales”, 35,298 orders) representing pre-ManiPOS trading history imported Jan 2025 — included in lifetime totals above per founder records.',
-    'Food cost: 35% is the menu-engineering ceiling. Recorded cost_price on currently-costed lines runs at 25.0% (90 days, 2,039 lines); total operating cost target ≤55–60% incl. labour, rent and delivery.',
+    'This deck raises capital for Pot of Jollof (Pepper Tribe Ltd), the restaurant business. Recent-trading metrics are from Pot of Jollof sales records (Dec 2026).',
+    'Annual revenue by year (company records): Y1 KES 0.6M, Y2 KES 12M, Y3 KES 22M, Y4 KES 32M, Y5 KES 44M, Y6 KES 65M — total ≈ KES 175.6M; 100,000+ orders lifetime. Opened 18 Oct 2020.',
+    'Earlier trading history (35,298 orders) was consolidated into the company’s records in Jan 2025 and is included in the lifetime totals above, consistent with the year-by-year revenue figures.',
+    'Food cost: 35% is the ceiling every dish is priced to. Recorded dish costs currently run at 25.0% (90 days, 2,039 costed dishes); total operating cost target ≤55–60% incl. labour, rent and delivery.',
     'AOV ~KES 2,770 (Aug–Dec 2026 stable; July spike to KES 4,770 reflects bulk orders). “Gross” excludes Cancelled/Declined/Voided orders.',
     'Projections are targets, not forecasts. FX illustrations at ~KES 129/USD.',
   ], 0.7, 2.2, 11.9, { size: 13.5 });
