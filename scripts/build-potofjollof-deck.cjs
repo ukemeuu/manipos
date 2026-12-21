@@ -69,9 +69,9 @@ const LOGO = path.join(ROOT, 'public', 'jollof_logo_transparent.png');
   textbox(s, 'EST. 2020', 8.55, 5.3, 4.1, 0.5, { fontSize: 16, bold: true, color: AMBER_LT, align: 'center', charSpacing: 3 });
   textbox(s, 'POT OF JOLLOF', 0.7, 1.15, 6.8, 0.9, { fontSize: 54, bold: true, color: WHITE, charSpacing: 1 });
   textbox(s, 'Nairobi’s home of smokey party jollof', 0.7, 2.1, 6.6, 0.6, { fontSize: 24, color: AMBER_LT });
-  textbox(s, 'Expansion fundraising deck  ·  Raising $150,000–$200,000', 0.7, 3.1, 6.6, 0.5, { fontSize: 17, color: GREY });
+  textbox(s, 'Expansion fundraising deck  ·  Raising $200,000', 0.7, 3.1, 6.6, 0.5, { fontSize: 17, color: GREY });
   textbox(s, 'Hurlingham, Nairobi  ·  Est. October 2020', 0.7, 6.55, 7, 0.4, { fontSize: 13, color: '737373' });
-  textbox(s, '100,000+ orders  ·  KES 175M lifetime revenue  ·  4.9★ (320 reviews)', 0.7, 4.3, 6.6, 0.8, { fontSize: 19, bold: true, color: WHITE });
+  textbox(s, '100,000+ orders  ·  KES 175M lifetime revenue  ·  4.7★ on Google', 0.7, 4.3, 6.6, 0.8, { fontSize: 19, bold: true, color: WHITE });
 }
 
 // ---------------------------------------------------------------- Slide 2: Problem
@@ -140,7 +140,7 @@ const LOGO = path.join(ROOT, 'public', 'jollof_logo_transparent.png');
   statCard(s, 0.7, 4.35, 2.85, '100k+', 'Lifetime orders', 'Since Oct 2020');
   statCard(s, 3.75, 4.35, 2.85, 'KES 175M', 'Lifetime revenue', 'Years 1–6 combined');
   statCard(s, 6.8, 4.35, 2.85, '104', 'Live menu items', '213 SKUs costed');
-  statCard(s, 9.85, 4.35, 2.85, '4.9 ★', 'Google rating', '320 reviews');
+  statCard(s, 9.85, 4.35, 2.85, '4.7 ★', 'Google rating', 'Uber Eats 4.5★ · Bolt 4.6★');
   footerNote(s, '90-day figures: Pot of Jollof sales records, Dec 2026. Lifetime: company trading records (see appendix).');
 }
 
@@ -234,14 +234,14 @@ const LOGO = path.join(ROOT, 'public', 'jollof_logo_transparent.png');
 {
   const s = pptx.addSlide(); bg(s);
   kicker(s, 'The ask');
-  headline(s, 'Raising $150k–$200k.\nHere’s exactly where it goes.');
+  headline(s, 'Raising $200k.\nHere’s exactly where it goes.');
   const rows = [
-    ['Outlet fit-out + equipment (2 outlets)', '$80,000', 'Kitchens, equipment, furniture, signage, deposits'],
+    ['Outlet fit-out + equipment (2 outlets)', '$90,000', 'Kitchens, equipment, furniture, signage, deposits'],
     ['Working capital (stock, ramp buffer)', '$45,000', 'Opening inventory, supplier floats, 3-month cash buffer'],
-    ['Logistics capacity (own courier fleet)', '$25,000', 'Bike leases/deposits, rider hiring, dispatch — less reliance on Glovo On-Demand'],
+    ['Logistics capacity (own courier fleet)', '$35,000', 'Bike leases/deposits, rider hiring, dispatch — less reliance on Glovo On-Demand'],
     ['Team (chef leads, outlet managers, support)', '$20,000', 'Key hires to run new outlets without founder bottleneck'],
     ['Contingency + licensing/compliance', '$10,000', 'Fiscal integration, licences, buffer'],
-    ['TOTAL (midpoint ask)', '$180,000', 'Within the $150k–$200k range'],
+    ['TOTAL', '$200,000', 'Amount being raised'],
   ];
   rows.forEach((r, i) => {
     const y = 2.35 + i * 0.62;
@@ -264,7 +264,7 @@ const LOGO = path.join(ROOT, 'public', 'jollof_logo_transparent.png');
     { b: 'Six years of trading evidence: ', t: '100,000+ orders and revenue growth every year — pricing, portions and expansion decisions come from real sales history, not guesswork.' },
     { b: 'Direct-order economics: ', t: 'our own website, WhatsApp and in-store orders are already 9.4% of gross at zero commission, and our own couriers deliver Uber Eats orders at 14% commission — every point shifted away from third-party delivery drops straight to margin.' },
     { b: 'Margin discipline: ', t: 'every dish is costed to a 35% food-cost ceiling, with total operating cost held at 55–60% — the same discipline travels to each new outlet.' },
-    { b: 'Brand with proof: ', t: '4.9★ across 320 Google reviews; “Nairobi’s home of smokey party jollof” with a hero product (Jollof Lunch Box) people reorder.' },
+    { b: 'Brand with proof: ', t: '4.7★ on Google, 4.5★ on Uber Eats, 4.6★ on Bolt Food and 95%+ on Glovo; “Nairobi’s home of smokey party jollof” with a hero product (Jollof Lunch Box) people reorder.' },
   ], 0.7, 2.55, 11.9);
 }
 
@@ -295,7 +295,7 @@ const LOGO = path.join(ROOT, 'public', 'jollof_logo_transparent.png');
   try { s.addImage({ path: LOGO, x: 5.92, y: 0.4, w: 1.5, h: 1.5 }); } catch (_) {}
   textbox(s, 'POT OF JOLLOF', 0.7, 2.05, 11.9, 0.9, { fontSize: 48, bold: true, color: WHITE, align: 'center' });
   textbox(s, 'Help us put more pots on more fires.', 0.7, 3.05, 11.9, 0.9, { fontSize: 36, bold: true, color: AMBER_LT, align: 'center' });
-  textbox(s, 'Raising $150,000–$200,000 to open the next Pot of Jollof kitchens.', 0.7, 4.1, 11.9, 0.6, { fontSize: 19, color: GREY, align: 'center' });
+  textbox(s, 'Raising $200,000 to open the next Pot of Jollof kitchens.', 0.7, 4.1, 11.9, 0.6, { fontSize: 19, color: GREY, align: 'center' });
   textbox(s, 'Pot of Jollof  ·  Hurlingham, Nairobi  ·  +254110435072', 0.7, 6.3, 11.9, 0.45, { fontSize: 16, color: AMBER_LT, align: 'center' });
 }
 
