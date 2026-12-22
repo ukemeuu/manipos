@@ -62,6 +62,27 @@ async function buildStaffSessionFromAuth(data, cleanEmail, password) {
         } catch (_) { }
     }
 
+    // Inactive (fired / left) accounts must not sign in, even with a valid
+    // password. Their Auth users may also be banned server-side; this check
+    // covers accounts deactivated inside ManiPOS after migration.
+    try {
+        const { data: staffRow } = await supabase
+            .from('staff_access')
+            .select('id, active, name, role')
+            .eq('auth_uid', data.user.id)
+            .limit(1)
+            .maybeSingle();
+        if (staffRow) {
+            if (staffRow.active === false) {
+                await supabase.auth.signOut().catch(() => {});
+                return { success: false, error: 'This staff account is inactive. Please contact your manager or HR.' };
+            }
+            staffId = staffRow.id || staffId;
+            resolvedName = resolvedName || staffRow.name;
+            resolvedRole = resolvedRole || staffRow.role;
+        }
+    } catch (_) { }
+
     let permissions = [];
     try {
         const { data: perms } = await supabase.rpc('effective_permissions', {

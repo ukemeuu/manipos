@@ -225,6 +225,16 @@ export function HrAndStaffPortalView({
   });
   const [otEntries, setOtEntries] = useState([{ work_date: '', start_time: '18:00', end_time: '20:00', hours: 2, notes: '' }]);
   const [advForm, setAdvForm] = useState({ amount: '', repayment_month: '', reason: '' });
+  const [hrPolicy, setHrPolicy] = useState({
+    annual_leave_days: 21,
+    sick_leave_days: 15,
+    require_doctor_note: true,
+    sick_note_threshold_days: 2,
+    loan_enabled: true,
+    loan_min_tenure_months: 12,
+    advance_min_tenure_months: 0,
+  });
+  const [doctorNoteFile, setDoctorNoteFile] = useState(null);
   const [loanForm, setLoanForm] = useState({ amount: '', installments_months: 3, repayment_plan: 'Monthly Payroll Deduction', reason: '' });
   const [warnForm, setWarnForm] = useState({ staff_name: '', severity: '1st Written Warning', reason: '', details: '' });
   const [docForm, setDocForm] = useState({
@@ -284,6 +294,25 @@ export function HrAndStaffPortalView({
       setDocs(dc.data || []);
       setChecklists(ck.data || []);
       setShifts(sh.data || []);
+
+      const { data: policyRow } = await supabase
+        .from('hr_policies')
+        .select('*')
+        .eq('restaurant_id', restaurantId)
+        .limit(1)
+        .maybeSingle();
+      if (policyRow) {
+        setHrPolicy((prev) => ({
+          ...prev,
+          annual_leave_days: policyRow.annual_leave_days ?? prev.annual_leave_days,
+          sick_leave_days: policyRow.sick_leave_days ?? prev.sick_leave_days,
+          require_doctor_note: policyRow.require_doctor_note !== false,
+          sick_note_threshold_days: policyRow.sick_note_threshold_days ?? prev.sick_note_threshold_days,
+          loan_enabled: policyRow.loan_enabled !== false,
+          loan_min_tenure_months: policyRow.loan_min_tenure_months ?? prev.loan_min_tenure_months,
+          advance_min_tenure_months: policyRow.advance_min_tenure_months ?? prev.advance_min_tenure_months,
+        }));
+      }
 
       let profLoaded = false;
       if (actorId) {
@@ -393,6 +422,57 @@ export function HrAndStaffPortalView({
       await loadAll();
     } catch (err) {
       setNotice(err.message || 'Could not update request');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const monthsBetween = (from, to = new Date()) => {
+    if (!from) return null;
+    const start = new Date(from);
+    if (Number.isNaN(start.getTime())) return null;
+    let months = (to.getFullYear() - start.getFullYear()) * 12 + (to.getMonth() - start.getMonth());
+    if (to.getDate() < start.getDate()) months -= 1;
+    return Math.max(0, months);
+  };
+
+  const saveHrPolicy = async (applyDefaultsToAll = false) => {
+    if (!restaurantId || !isAdminMode) return;
+    setSaving(true);
+    try {
+      const payload = {
+        restaurant_id: restaurantId,
+        annual_leave_days: Number(hrPolicy.annual_leave_days || 21),
+        sick_leave_days: Number(hrPolicy.sick_leave_days || 15),
+        require_doctor_note: Boolean(hrPolicy.require_doctor_note),
+        sick_note_threshold_days: Number(hrPolicy.sick_note_threshold_days || 0),
+        loan_enabled: Boolean(hrPolicy.loan_enabled),
+        loan_min_tenure_months: Number(hrPolicy.loan_min_tenure_months || 0),
+        advance_min_tenure_months: Number(hrPolicy.advance_min_tenure_months || 0),
+        updated_by: actorName,
+        updated_at: new Date().toISOString(),
+      };
+      const { error } = await supabase.from('hr_policies').upsert([payload], { onConflict: 'restaurant_id' });
+      if (error) throw error;
+      if (applyDefaultsToAll) {
+        const { error: updErr } = await supabase
+          .from('staff_access')
+          .update({
+            annual_leave_limit: payload.annual_leave_days,
+            sick_leave_limit: payload.sick_leave_days,
+          })
+          .eq('restaurant_id', restaurantId);
+        if (updErr) throw updErr;
+        await onStaffUpdated?.();
+      }
+      setNotice(
+        applyDefaultsToAll
+          ? 'Policies saved and leave defaults applied to all staff.'
+          : 'HR policies saved for this restaurant.'
+      );
+      await loadAll();
+    } catch (err) {
+      setNotice(err.message || 'Could not save HR policies. Apply migration 20261223 first.');
     } finally {
       setSaving(false);
     }
@@ -536,6 +616,17 @@ export function HrAndStaffPortalView({
     .reduce((acc, r) => acc + Number(r.days_count || 1), 0);
   const annualRemaining = Math.max(annualLimit - annualUsed, 0);
   const sickRemaining = Math.max(sickLimit - sickUsed, 0);
+  const myHireDate = selfProfile?.hire_date || staffUser?.hire_date || selfProfile?.created_at || null;
+  const tenureMonths = monthsBetween(myHireDate);
+  const loanTenureRequired = Number(hrPolicy.loan_min_tenure_months || 0);
+  const loanEligible =
+    hrPolicy.loan_enabled !== false && (tenureMonths === null || tenureMonths >= loanTenureRequired);
+  const advanceTenureRequired = Number(hrPolicy.advance_min_tenure_months || 0);
+  const advanceEligible = tenureMonths === null || tenureMonths >= advanceTenureRequired;
+  const sickNoteRequired =
+    Boolean(hrPolicy.require_doctor_note) &&
+    String(leaveForm.leave_type || '').toLowerCase().includes('sick') &&
+    Number(leaveForm.days_count || 0) > Number(hrPolicy.sick_note_threshold_days || 0);
 
   const unifiedRequests = useMemo(() => {
     const list = [
@@ -608,6 +699,7 @@ export function HrAndStaffPortalView({
     ? [
         { id: 'requests', label: `Staff Requests (${pendingCounts.total})`, icon: Users },
         { id: 'directory', label: `Staff Directory (${staffList.length})`, icon: UserCheck },
+        { id: 'policies', label: 'Leave & Loan Policies', icon: Shield },
         { id: 'shifts', label: 'Shift Scheduler', icon: Calendar },
         { id: 'overtime', label: `Overtime (${overtimes.reduce((a, b) => a + Number(b.hours || 0), 0).toFixed(1)}h)`, icon: Clock },
         { id: 'warnings', label: 'Issue Warnings', icon: AlertTriangle },
@@ -989,6 +1081,75 @@ export function HrAndStaffPortalView({
               </div>
             )}
           </div>
+        ) : subTab === 'policies' && isAdminMode ? (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              saveHrPolicy(false);
+            }}
+            className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4"
+          >
+            <div>
+              <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
+                <Shield size={16} className="text-amber-700" /> Leave &amp; Loan Policies — {restaurantName}
+              </h3>
+              <p className="text-xs text-slate-500 mt-1">
+                Set this restaurant’s rules. They apply to every staff account in the self-service portal immediately (sick-note uploads and loan eligibility are enforced on the forms).
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+              <label className="space-y-1.5">
+                <span className="font-bold text-slate-600">Default annual leave (days)</span>
+                <input type="number" min="0" value={hrPolicy.annual_leave_days} onChange={(e) => setHrPolicy((p) => ({ ...p, annual_leave_days: e.target.value }))} className="w-full border border-slate-200 rounded-xl px-3 py-2 font-bold" />
+              </label>
+              <label className="space-y-1.5">
+                <span className="font-bold text-slate-600">Default sick leave (days)</span>
+                <input type="number" min="0" value={hrPolicy.sick_leave_days} onChange={(e) => setHrPolicy((p) => ({ ...p, sick_leave_days: e.target.value }))} className="w-full border border-slate-200 rounded-xl px-3 py-2 font-bold" />
+              </label>
+              <label className="space-y-1.5">
+                <span className="font-bold text-slate-600">Doctor’s note required when sick leave exceeds (days)</span>
+                <input type="number" min="0" value={hrPolicy.sick_note_threshold_days} onChange={(e) => setHrPolicy((p) => ({ ...p, sick_note_threshold_days: e.target.value }))} className="w-full border border-slate-200 rounded-xl px-3 py-2 font-bold" />
+              </label>
+              <label className="space-y-1.5">
+                <span className="font-bold text-slate-600">Loan requires (months of service)</span>
+                <input type="number" min="0" value={hrPolicy.loan_min_tenure_months} onChange={(e) => setHrPolicy((p) => ({ ...p, loan_min_tenure_months: e.target.value }))} className="w-full border border-slate-200 rounded-xl px-3 py-2 font-bold" />
+              </label>
+              <label className="space-y-1.5">
+                <span className="font-bold text-slate-600">Salary advance requires (months of service)</span>
+                <input type="number" min="0" value={hrPolicy.advance_min_tenure_months} onChange={(e) => setHrPolicy((p) => ({ ...p, advance_min_tenure_months: e.target.value }))} className="w-full border border-slate-200 rounded-xl px-3 py-2 font-bold" />
+              </label>
+            </div>
+            <div className="flex flex-wrap gap-5 text-xs font-bold text-slate-700">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" checked={Boolean(hrPolicy.require_doctor_note)} onChange={(e) => setHrPolicy((p) => ({ ...p, require_doctor_note: e.target.checked }))} className="accent-amber-500 w-4 h-4" />
+                Require doctor’s note upload for longer sick leave
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" checked={Boolean(hrPolicy.loan_enabled)} onChange={(e) => setHrPolicy((p) => ({ ...p, loan_enabled: e.target.checked }))} className="accent-amber-500 w-4 h-4" />
+                Loans enabled for staff
+              </label>
+            </div>
+            <p className="text-[11px] text-slate-400">
+              Per-person annual/sick limits can still differ — edit them per staff member in the Directory. “Apply defaults to all staff” overwrites everyone’s limits with the defaults above.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button type="submit" disabled={saving} className="px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-black text-xs font-black disabled:opacity-50">
+                {saving ? 'Saving…' : 'Save policies'}
+              </button>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => {
+                  if (window.confirm('Apply the annual/sick defaults above to ALL staff accounts in this restaurant? Per-person limits will be overwritten.')) {
+                    saveHrPolicy(true);
+                  }
+                }}
+                className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-700 text-white text-xs font-black disabled:opacity-50"
+              >
+                Apply leave defaults to all staff
+              </button>
+            </div>
+          </form>
         ) : subTab === 'directory' && isAdminMode ? (
           <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1073,6 +1234,57 @@ export function HrAndStaffPortalView({
                         <span className="text-slate-500">
                           Annual: {s.annual_leave_limit || 21}d · Sick: {s.sick_leave_limit || 15}d
                         </span>
+                        <div className="flex flex-col gap-1.5 items-end">
+                          <label className="flex items-center gap-1.5 text-[10px] font-bold text-slate-500">
+                            Hired
+                            <input
+                              type="date"
+                              value={s.hire_date || ''}
+                              onChange={async (e) => {
+                                try {
+                                  const { error } = await supabase
+                                    .from('staff_access')
+                                    .update({ hire_date: e.target.value || null })
+                                    .eq('id', s.id)
+                                    .eq('restaurant_id', restaurantId);
+                                  if (error) throw error;
+                                  setNotice(`Hire date saved for ${s.name}.`);
+                                  await onStaffUpdated?.();
+                                } catch (err) {
+                                  setNotice(err.message || 'Could not save hire date.');
+                                }
+                              }}
+                              className="border border-slate-200 rounded-lg px-1.5 py-1 text-[11px] font-bold bg-white"
+                            />
+                          </label>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const annual = window.prompt(`Annual leave days for ${s.name}:`, String(s.annual_leave_limit || hrPolicy.annual_leave_days || 21));
+                              if (annual === null) return;
+                              const sick = window.prompt(`Sick leave days for ${s.name}:`, String(s.sick_leave_limit || hrPolicy.sick_leave_days || 15));
+                              if (sick === null) return;
+                              try {
+                                const { error } = await supabase
+                                  .from('staff_access')
+                                  .update({
+                                    annual_leave_limit: Number(annual) || 0,
+                                    sick_leave_limit: Number(sick) || 0,
+                                  })
+                                  .eq('id', s.id)
+                                  .eq('restaurant_id', restaurantId);
+                                if (error) throw error;
+                                setNotice(`Leave limits saved for ${s.name}.`);
+                                await onStaffUpdated?.();
+                              } catch (err) {
+                                setNotice(err.message || 'Could not save leave limits.');
+                              }
+                            }}
+                            className="text-[10px] font-bold text-amber-700 hover:text-amber-900 cursor-pointer"
+                          >
+                            Edit leave limits
+                          </button>
+                        </div>
                         <div className="flex items-center gap-3">
                           {isAdminMode && (
                             <button
@@ -1301,12 +1513,41 @@ export function HrAndStaffPortalView({
             <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
               {subTab === 'leave' && (
                 <form
-                  onSubmit={(e) => {
+                  onSubmit={async (e) => {
                     e.preventDefault();
+                    if (sickNoteRequired && !doctorNoteFile) {
+                      setNotice(`A doctor’s note is required for sick leave over ${hrPolicy.sick_note_threshold_days} day(s). Please upload it before submitting.`);
+                      return;
+                    }
+                    let noteUrl = null;
+                    if (doctorNoteFile) {
+                      setSaving(true);
+                      try {
+                        const safeName = String(doctorNoteFile.name || 'doctor-note').replace(/[^a-zA-Z0-9._-]/g, '-');
+                        const path = `hr-doctor-notes/${restaurantId || 'store'}/${Date.now()}-${safeName}`;
+                        const { error: upErr } = await supabase.storage.from('menu_images').upload(path, doctorNoteFile, { upsert: true });
+                        if (upErr) throw upErr;
+                        noteUrl = supabase.storage.from('menu_images').getPublicUrl(path).data.publicUrl;
+                      } catch (err) {
+                        setSaving(false);
+                        setNotice(err.message || 'Could not upload the doctor’s note. Please try again.');
+                        return;
+                      }
+                    }
                     insertRecord(
                       'leave_requests',
-                      { ...leaveForm, staff_id: actorId, staff_name: actorName, staff_email: actorEmail, status: 'Pending' },
-                      () => setLeaveForm({ leave_type: 'Annual Leave', start_date: '', end_date: '', days_count: 1, reason: '' }),
+                      {
+                        ...leaveForm,
+                        pdf_url: noteUrl,
+                        staff_id: actorId,
+                        staff_name: actorName,
+                        staff_email: actorEmail,
+                        status: 'Pending',
+                      },
+                      () => {
+                        setLeaveForm({ leave_type: 'Annual Leave', start_date: '', end_date: '', days_count: 1, reason: '' });
+                        setDoctorNoteFile(null);
+                      },
                       'Leave request submitted.'
                     );
                   }}
@@ -1355,6 +1596,20 @@ export function HrAndStaffPortalView({
                   </div>
                   <input type="number" min="0.5" step="0.5" value={leaveForm.days_count} onChange={(e) => setLeaveForm((p) => ({ ...p, days_count: Number(e.target.value) || 1 }))} placeholder="Days" className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold" />
                   <textarea rows={2} value={leaveForm.reason} onChange={(e) => setLeaveForm((p) => ({ ...p, reason: e.target.value }))} placeholder="Reason / Handover notes" className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs" />
+                  {String(leaveForm.leave_type || '').toLowerCase().includes('sick') && (
+                    <div className="space-y-1.5">
+                      <label className="text-[11px] font-bold text-slate-600">
+                        Doctor’s note {sickNoteRequired ? <span className="text-rose-600">(required — sick leave over {hrPolicy.sick_note_threshold_days} day(s))</span> : '(optional)'}
+                      </label>
+                      <input
+                        type="file"
+                        accept=".pdf,image/*"
+                        onChange={(e) => setDoctorNoteFile(e.target.files?.[0] || null)}
+                        className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold bg-slate-50"
+                      />
+                      {doctorNoteFile && <p className="text-[11px] text-emerald-700 font-bold">{doctorNoteFile.name}</p>}
+                    </div>
+                  )}
                   <button type="submit" disabled={saving} className="w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-black text-xs font-black cursor-pointer">
                     Submit Leave Request
                   </button>
@@ -1456,6 +1711,10 @@ export function HrAndStaffPortalView({
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
+                    if (!advanceEligible) {
+                      setNotice(`Salary advances open after ${advanceTenureRequired} month(s) of service. You have ${tenureMonths ?? 0} month(s). Please try again later.`);
+                      return;
+                    }
                     insertRecord(
                       'salary_advances',
                       { ...advForm, amount: Number(advForm.amount || 0), staff_id: actorId, staff_name: actorName, staff_email: actorEmail, status: 'Pending' },
@@ -1466,6 +1725,13 @@ export function HrAndStaffPortalView({
                   className="space-y-3"
                 >
                   <h3 className="text-sm font-black text-slate-900">Request Salary Advance (KES)</h3>
+                  {advanceTenureRequired > 0 && (
+                    <p className={`text-[11px] font-bold px-3 py-2 rounded-lg ${advanceEligible ? 'text-emerald-800 bg-emerald-50' : 'text-rose-700 bg-rose-50'}`}>
+                      {advanceEligible
+                        ? `Eligible — ${tenureMonths ?? 0} month(s) of service (minimum ${advanceTenureRequired}).`
+                        : `Not eligible yet — advances open after ${advanceTenureRequired} month(s) of service. You have ${tenureMonths ?? 0} month(s) since ${myHireDate || 'your start date'}. Please try again later.`}
+                    </p>
+                  )}
                   <input type="number" min="100" required value={advForm.amount} onChange={(e) => setAdvForm((p) => ({ ...p, amount: e.target.value }))} placeholder="Amount in KES" className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold" />
                   <input type="month" value={advForm.repayment_month} onChange={(e) => setAdvForm((p) => ({ ...p, repayment_month: e.target.value }))} className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold" />
                   <textarea rows={2} value={advForm.reason} onChange={(e) => setAdvForm((p) => ({ ...p, reason: e.target.value }))} placeholder="Reason" className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs" />
@@ -1479,6 +1745,14 @@ export function HrAndStaffPortalView({
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
+                    if (!loanEligible) {
+                      setNotice(
+                        hrPolicy.loan_enabled === false
+                          ? 'Staff loans are currently disabled for this restaurant.'
+                          : `Not eligible yet — staff loans open after ${loanTenureRequired} month(s) of service. You have ${tenureMonths ?? 0} month(s). Please try again later.`
+                      );
+                      return;
+                    }
                     insertRecord(
                       'loan_requests',
                       { ...loanForm, amount: Number(loanForm.amount || 0), staff_id: actorId, staff_name: actorName, staff_email: actorEmail, status: 'Pending' },
@@ -1489,6 +1763,17 @@ export function HrAndStaffPortalView({
                   className="space-y-3"
                 >
                   <h3 className="text-sm font-black text-slate-900">Apply for Staff Loan (KES)</h3>
+                  {hrPolicy.loan_enabled === false ? (
+                    <p className="text-[11px] font-bold px-3 py-2 rounded-lg text-slate-600 bg-slate-100">
+                      Staff loans are currently disabled for this restaurant. Please check with HR.
+                    </p>
+                  ) : (
+                    <p className={`text-[11px] font-bold px-3 py-2 rounded-lg ${loanEligible ? 'text-emerald-800 bg-emerald-50' : 'text-rose-700 bg-rose-50'}`}>
+                      {loanEligible
+                        ? `Eligible — ${tenureMonths ?? 0} month(s) of service (minimum ${loanTenureRequired} month(s)).`
+                        : `Not eligible yet — staff loans open after ${loanTenureRequired} month(s) of service. You have ${tenureMonths ?? 0} month(s) since ${myHireDate || 'your start date'}. Please try again later.`}
+                    </p>
+                  )}
                   <input type="number" min="500" required value={loanForm.amount} onChange={(e) => setLoanForm((p) => ({ ...p, amount: e.target.value }))} placeholder="Loan Amount (KES)" className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold" />
                   <input type="number" min="1" max="24" value={loanForm.installments_months} onChange={(e) => setLoanForm((p) => ({ ...p, installments_months: Number(e.target.value) || 3 }))} placeholder="Repayment Months" className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold" />
                   {Number(loanForm.amount) > 0 && (
@@ -1498,8 +1783,8 @@ export function HrAndStaffPortalView({
                   )}
                   <input type="text" value={loanForm.repayment_plan} onChange={(e) => setLoanForm((p) => ({ ...p, repayment_plan: e.target.value }))} placeholder="Repayment Plan" className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold" />
                   <textarea rows={2} value={loanForm.reason} onChange={(e) => setLoanForm((p) => ({ ...p, reason: e.target.value }))} placeholder="Reason for Loan" className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs" />
-                  <button type="submit" disabled={saving} className="w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-black text-xs font-black cursor-pointer">
-                    Submit Loan Application
+                  <button type="submit" disabled={saving || !loanEligible} className="w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-black text-xs font-black cursor-pointer disabled:opacity-50">
+                    {loanEligible ? 'Submit Loan Application' : 'Not Eligible Yet'}
                   </button>
                 </form>
               )}

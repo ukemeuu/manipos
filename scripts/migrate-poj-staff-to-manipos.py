@@ -154,7 +154,8 @@ def main():
         select id::text as id, lower(email) as email, encrypted_password,
                coalesce(raw_user_meta_data, '{}'::jsonb) as meta,
                email_confirmed_at is not null as confirmed,
-               deleted_at is not null as deleted
+               deleted_at is not null as deleted,
+               (created_at at time zone 'Africa/Nairobi')::date::text as created_date
         from auth.users order by email;
         """,
     )
@@ -227,6 +228,9 @@ def main():
                     "tenant_slug": restaurant["slug"],
                     "role": role,
                 },
+                # Fired/left staff (inactive in POJ) stay inactive in ManiPOS:
+                # ban their Auth user so password sign-in is refused outright.
+                "ban_duration": "none" if is_active else "876000h",
             }
             if existing_auth and existing_auth["id"] != user["id"]:
                 # GoTrue silently ignores password_hash on UPDATE for existing
@@ -276,6 +280,7 @@ def main():
             f"sick_leave_limit = coalesce({sick if isinstance(sick, int) else 'NULL'}, sick_leave_limit, 15)",
             f"source_poj_id = {sql_str(str(profile.get('id') or user['id']))}",
             f"source_poj_user_id = {sql_str(str(user['id']))}",
+            f"hire_date = least(coalesce({sql_str(user.get('created_date'))}::date, hire_date), coalesce(hire_date, {sql_str(user.get('created_date'))}::date))" if user.get("created_date") else "hire_date = hire_date",
         ]
         common_sets = [s for s in common_sets if s != "auth_uid = auth_uid" or mani_uid]
         if existing_staff:
@@ -284,7 +289,7 @@ def main():
             summary["staff_updated"] += 1
         else:
             cols = ["restaurant_id", "name", "email", "role", "active", "auth_uid", "job_title", "phone", "staff_code", "title", "gender",
-                    "emergency_contact_name", "emergency_contact_phone", "annual_leave_limit", "sick_leave_limit", "source_poj_id", "source_poj_user_id"]
+                    "emergency_contact_name", "emergency_contact_phone", "annual_leave_limit", "sick_leave_limit", "source_poj_id", "source_poj_user_id", "hire_date"]
             vals = [
                 sql_str(restaurant_id), sql_str(full_name), sql_str(staff_email), sql_str(role),
                 "true" if is_active else "false", sql_str(mani_uid) if mani_uid else "NULL",
@@ -293,6 +298,7 @@ def main():
                 sql_str(profile.get("emergency_contact_name")), sql_str(profile.get("emergency_contact_phone")),
                 str(annual) if isinstance(annual, int) else "21", str(sick) if isinstance(sick, int) else "15",
                 sql_str(str(profile.get("id") or user["id"])), sql_str(str(user["id"])),
+                sql_str(user.get("created_date")) if user.get("created_date") else "NULL",
             ]
             query(MANI_REF, f"insert into public.staff_access ({', '.join(cols)}) values ({', '.join(vals)});")
             summary["staff_inserted"] += 1
