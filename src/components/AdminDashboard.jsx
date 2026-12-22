@@ -1604,8 +1604,8 @@ export function AdminDashboard({
     { id: 'settings', label: 'Settings', icon: Settings, tab: 'settings', visible: canDo(TAB_PERMISSION.settings) || canDo(TAB_PERMISSION.staff) },
     { id: 'wallet', label: 'Wallet', icon: Wallet, tab: 'wallet' },
     { id: 'inventory', label: 'Inventory', icon: Boxes, tab: 'inventory', visible: canDo('manage_inventory') || canDo('manage_suppliers') },
-    { id: 'expenses', label: 'Expense Upload', icon: Receipt, tab: 'fpa-expenses', visible: canDo('upload_receipts') || canDo('manage_expenses') },
-    { id: 'hr', label: 'HR', icon: Users, tab: 'hr-admin', visible: canDo(TAB_PERMISSION.staff) },
+    { id: 'expenses', label: 'Expense Upload', icon: Receipt, tab: 'fpa-expenses', visible: isAdmin || canDo('upload_receipts') || canDo('manage_expenses') },
+    { id: 'hr', label: 'HR', icon: Users, tab: 'hr-admin', visible: isAdmin || canDo(TAB_PERMISSION.staff) || ['manager', 'admin'].includes(String(effectiveStaffUser?.role || '').toLowerCase()) },
     { id: 'account', label: 'Account', icon: Building2, tab: 'account' },
   ].filter((item) => item.visible !== false && visibleRailIds.includes(item.id));
 

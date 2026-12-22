@@ -171,6 +171,6 @@ export function getVisibleManiPosRailIds({ staffUser, permissions = [] }) {
   if (has('manage_settings') || has('manage_staff')) ids.push('settings');
   if (has('manage_inventory') || has('manage_suppliers')) ids.push('inventory');
   if (has('upload_receipts') || has('manage_expenses')) ids.push('expenses');
-  if (has('manage_staff')) ids.push('hr');
+  if (has('manage_staff') || ['manager', 'admin'].includes(String(staffUser?.role || '').toLowerCase())) ids.push('hr');
   return ids;
 }

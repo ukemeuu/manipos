@@ -54,7 +54,9 @@ export function roleDefaults(role) {
     case 'admin':
       return PERMISSION_KEYS;
     case 'manager':
-      return PERMISSION_KEYS.filter((k) => k !== 'manage_staff' && k !== 'view_previous_days');
+      // Managers run HR (approvals, policies, questionnaires), so they keep
+      // manage_staff; only previous-days analytics stays admin-only.
+      return PERMISSION_KEYS.filter((k) => k !== 'view_previous_days');
     case 'cashier':
       return ['view_orders', 'manage_menu', 'view_my_dashboard', 'reprint_receipts', 'close_shift', 'manage_feedback'];
     case 'waiter':
