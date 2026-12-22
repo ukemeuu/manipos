@@ -144,7 +144,8 @@ function computeInventory(items: Array<Record<string, any>>) {
   }));
   const closingValue = withValue.reduce((s, i) => s + i.value, 0);
   const reorder = withValue.filter((i) => i.quantity <= i.threshold);
-  return { lines: withValue.length, closingValue, reorder };
+  const rows = [...withValue].sort((a, b) => a.name.localeCompare(b.name));
+  return { lines: withValue.length, closingValue, reorder, rows };
 }
 
 function computeExpenses(expenses: Array<Record<string, any>>) {
@@ -338,6 +339,135 @@ function resolveLogoUrl(raw: unknown): string | null {
   return `https://manipos.com/${v.startsWith("/") ? v.slice(1) : v}`;
 }
 
+function hexToRgb(hex: string): [number, number, number] {
+  const m = /^#?([0-9a-fA-F]{6})$/.exec(hex || "");
+  if (!m) return [0.96, 0.62, 0.04];
+  const n = parseInt(m[1], 16);
+  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+}
+
+function pdfEscape(text: unknown): string {
+  return String(text ?? "")
+    .replace(/[^\x20-\x7E]/g, "-")
+    .replace(/\\/g, "\\\\")
+    .replace(/\(/g, "\\(")
+    .replace(/\)/g, "\\)");
+}
+
+function toBase64(ascii: string): string {
+  let bin = "";
+  for (let i = 0; i < ascii.length; i += 8192) {
+    const chunk = ascii.slice(i, i + 8192);
+    let codes = "";
+    for (let j = 0; j < chunk.length; j++) codes += String.fromCharCode(chunk.charCodeAt(j) & 0xff);
+    bin += codes;
+  }
+  return btoa(bin);
+}
+
+/** Minimal dependency-free PDF: the kitchen (closing-stock) report. */
+function buildKitchenPdf(opts: {
+  tenant: string;
+  periodTitle: string;
+  periodLabel: string;
+  inventory: ReturnType<typeof computeInventory>;
+  closing: Record<string, any> | null;
+  accent: string;
+}): string {
+  const { tenant, periodTitle, periodLabel, inventory, closing, accent } = opts;
+  const [ar, ag, ab] = hexToRgb(accent);
+  type Line = { text: string; size: number; bold?: boolean; color?: string; gapBefore?: number };
+  const lines: Line[] = [
+    { text: `Kitchen Report - Closing Stock`, size: 20, bold: true, gapBefore: 6 },
+    { text: `${tenant} | ${periodTitle} report | ${periodLabel}`, size: 11, color: "0.45 0.45 0.45" },
+    { text: `Generated ${new Date().toISOString().slice(0, 10)}`, size: 10, color: "0.45 0.45 0.45" },
+  ];
+  if (closing) {
+    lines.push({ text: "", size: 6 });
+    lines.push({ text: "CLOSING STOCK SUBMISSION", size: 12, bold: true, color: `${ar} ${ag} ${ab}` });
+    lines.push({ text: `Submitted by ${closing.submitted_by_name || "Staff"} on ${closing.business_date || ""}`, size: 11 });
+    lines.push({ text: `Submitted closing value: ${money(closing.closing_stock_value)} | Variance: ${money(closing.variance_value)}`, size: 11 });
+  }
+  lines.push({ text: "", size: 6 });
+  lines.push({ text: "SUMMARY", size: 12, bold: true, color: `${ar} ${ag} ${ab}` });
+  lines.push({ text: `Stock lines: ${inventory.lines}`, size: 11 });
+  lines.push({ text: `Current closing stock value: ${money(inventory.closingValue)}`, size: 11 });
+  lines.push({ text: `Items at/below reorder threshold: ${inventory.reorder.length}`, size: 11 });
+  lines.push({ text: "", size: 6 });
+  lines.push({ text: "ITEMS IN STORE (remaining quantities)", size: 12, bold: true, color: `${ar} ${ag} ${ab}` });
+  for (const r of inventory.rows) {
+    const text = `${r.name} - ${r.quantity} ${r.unit} (threshold ${r.threshold}) - ${money(r.value)}`;
+    lines.push({ text: text.length > 98 ? `${text.slice(0, 95)}...` : text, size: 10.5 });
+  }
+  lines.push({ text: "", size: 6 });
+  lines.push({ text: "REORDER NEXT", size: 12, bold: true, color: `${ar} ${ag} ${ab}` });
+  if (inventory.reorder.length) {
+    for (const r of inventory.reorder) {
+      lines.push({ text: `${r.name} - ${r.quantity} ${r.unit} remaining (threshold ${r.threshold})`, size: 10.5 });
+    }
+  } else {
+    lines.push({ text: "No items below the reorder threshold.", size: 10.5 });
+  }
+
+  const perPage = 46;
+  const pages: Line[][] = [];
+  for (let i = 0; i < lines.length; i += perPage) pages.push(lines.slice(i, i + perPage));
+  if (!pages.length) pages.push([]);
+
+  const objects: string[] = [];
+  const addObj = (body: string) => {
+    objects.push(body);
+    return objects.length;
+  };
+  objects.push("", ""); // reserve 1 = Catalog, 2 = Pages
+  const catalogId = 1;
+  const pagesId = 2;
+  const fontId = addObj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
+  const fontBoldId = addObj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>");
+  const pageIds: number[] = [];
+  const contentIds: number[] = [];
+  pages.forEach((pageLines, pageIdx) => {
+    let content = "";
+    if (pageIdx === 0) {
+      content += `${ar} ${ag} ${ab} rg 0 800 595 42 re f\n`;
+      content += `1 1 1 rg BT /F2 14 Tf 40 816 Td (${pdfEscape(tenant)}) Tj ET\n`;
+    }
+    let y = pageIdx === 0 ? 772 : 790;
+    for (const line of pageLines) {
+      y -= line.gapBefore ? 10 : 0;
+      if (line.text) {
+        const font = line.bold ? "F2" : "F1";
+        const color = line.color || "0.1 0.1 0.1";
+        content += `${color} BT /${font} ${line.size} Tf 40 ${Math.round(y)} Td (${pdfEscape(line.text)}) Tj ET\n`;
+      }
+      y -= line.size + 7;
+    }
+    content += `0.5 0.5 0.5 rg BT /F1 8 Tf 40 28 Td (${pdfEscape(`${tenant} - Kitchen Report - page ${pageIdx + 1}/${pages.length}`)}) Tj ET\n`;
+    const contentId = addObj(`<< /Length ${content.length} >>\nstream\n${content}endstream`);
+    const pageId = addObj(
+      `<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 595 842] /Contents ${contentId} 0 R /Resources << /Font << /F1 ${fontId} 0 R /F2 ${fontBoldId} 0 R >> >> >>`
+    );
+    contentIds.push(contentId);
+    pageIds.push(pageId);
+  });
+  objects[catalogId - 1] = "<< /Type /Catalog /Pages 2 0 R >>";
+  objects[pagesId - 1] = `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${pageIds.length} >>`;
+
+  let pdf = "%PDF-1.4\n";
+  const offsets: number[] = [0];
+  objects.forEach((body, idx) => {
+    offsets.push(pdf.length);
+    pdf += `${idx + 1} 0 obj\n${body}\nendobj\n`;
+  });
+  const xrefPos = pdf.length;
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (let i = 1; i <= objects.length; i++) {
+    pdf += `${String(offsets[i]).padStart(10, "0")} 00000 n \n`;
+  }
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root ${catalogId} 0 R >>\nstartxref\n${xrefPos}\n%%EOF`;
+  return pdf;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return jsonResponse({ ok: false, error: "Method not allowed" }, 405);
@@ -477,6 +607,15 @@ Deno.serve(async (req) => {
       const currentEatHour = String(nowEat.getUTCHours()).padStart(2, "0");
       const freqKey = `${range.period}_report`;
 
+      const sendResend = async (payload: Record<string, unknown>) => {
+        const resp = await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        return resp;
+      };
+
       for (const sub of subs) {
         if (!closingOnly && sub[freqKey] === false) continue;
         if (body?.respect_schedule === true && sub.report_send_time) {
@@ -492,37 +631,72 @@ Deno.serve(async (req) => {
               expenses: sub.expenses_report === true,
               deliveryFees: sub.delivery_fee_report === true,
             };
-        const reportOpts = { tenant: tenantName, logoUrl, accent, periodLabel: range.label, periodTitle, sales, commission, inventory, closing, expenses, deliveryFees, flags };
-        const html = buildHtmlReport(reportOpts);
-        const text = buildTextReport(reportOpts);
-        const subject = closingOnly
-          ? `Closing Stock Submitted — ${tenantName} (${closing?.business_date || range.endDay})`
-          : `${periodTitle} Report — ${tenantName} (${range.label})`;
+        const hasSales = flags.sales || flags.commission || flags.expenses || flags.deliveryFees;
+        const hasInventory = flags.inventory;
+        if (!hasSales && !hasInventory) continue;
 
         if (!resendKey) {
           failures.push(`${sub.email}: RESEND_API_KEY not configured`);
           continue;
         }
-        try {
-          const resp = await fetch("https://api.resend.com/emails", {
-            method: "POST",
-            headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
-            body: JSON.stringify({ from: fromEmail, to: [sub.email], subject, html, text }),
-          });
-          if (resp.ok) {
-            sent += 1;
-            if (closing && closing.id && closingOnly) {
-              await restPatch(
-                `/closing_stock_submissions?id=eq.${encodeURIComponent(String(closing.id))}`,
-                { email_sent_at: new Date().toISOString() }
-              ).catch(() => null);
+
+        const baseOpts = { tenant: tenantName, logoUrl, accent, periodLabel: range.label, periodTitle, sales, commission, inventory, closing, expenses, deliveryFees };
+
+        // 1) Sales report email (deck-style HTML) — sent first.
+        if (hasSales) {
+          const salesFlags = { ...flags, inventory: false };
+          const reportOpts = { ...baseOpts, flags: salesFlags };
+          try {
+            const resp = await sendResend({
+              from: fromEmail,
+              to: [sub.email],
+              subject: `${periodTitle} Sales Report — ${tenantName} (${range.label})`,
+              html: buildHtmlReport(reportOpts),
+              text: buildTextReport(reportOpts),
+            });
+            if (resp.ok) sent += 1;
+            else {
+              const detail = await resp.text().catch(() => "");
+              failures.push(`${sub.email} (sales): Resend ${resp.status} ${detail.slice(0, 200)}`);
             }
-          } else {
-            const detail = await resp.text().catch(() => "");
-            failures.push(`${sub.email}: Resend ${resp.status} ${detail.slice(0, 240)}`);
+          } catch (e) {
+            failures.push(`${sub.email} (sales): ${e instanceof Error ? e.message : "send failed"}`);
           }
-        } catch (e) {
-          failures.push(`${sub.email}: ${e instanceof Error ? e.message : "send failed"}`);
+        }
+
+        // 2) Kitchen / inventory report email immediately after, with the
+        //    full closing-stock listing attached as a PDF.
+        if (hasInventory) {
+          const invFlags = { sales: false, commission: false, inventory: true, expenses: false, deliveryFees: false };
+          const reportOpts = { ...baseOpts, flags: invFlags };
+          const pdfB64 = toBase64(buildKitchenPdf({ tenant: tenantName, periodTitle, periodLabel: range.label, inventory, closing, accent }));
+          const subject = closingOnly
+            ? `Closing Stock Submitted — ${tenantName} (${closing?.business_date || range.endDay})`
+            : `${periodTitle} Kitchen Report — Closing Stock (PDF) — ${tenantName} (${range.label})`;
+          try {
+            const resp = await sendResend({
+              from: fromEmail,
+              to: [sub.email],
+              subject,
+              html: buildHtmlReport(reportOpts),
+              text: buildTextReport(reportOpts),
+              attachments: [{ filename: `kitchen-report-${range.endDay}.pdf`, content: pdfB64 }],
+            });
+            if (resp.ok) {
+              sent += 1;
+              if (closing && closing.id && closingOnly) {
+                await restPatch(
+                  `/closing_stock_submissions?id=eq.${encodeURIComponent(String(closing.id))}`,
+                  { email_sent_at: new Date().toISOString() }
+                ).catch(() => null);
+              }
+            } else {
+              const detail = await resp.text().catch(() => "");
+              failures.push(`${sub.email} (kitchen): Resend ${resp.status} ${detail.slice(0, 200)}`);
+            }
+          } catch (e) {
+            failures.push(`${sub.email} (kitchen): ${e instanceof Error ? e.message : "send failed"}`);
+          }
         }
       }
     }
