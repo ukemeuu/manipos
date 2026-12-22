@@ -6,6 +6,81 @@ const money = (v) => `KES ${Math.round(Number(v) || 0).toLocaleString('en-KE')}`
 const todayEat = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Nairobi' });
 const isUuid = (v) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v || ''));
 
+export const STOCK_RIGHTS_MODES = {
+  none: { can_close_stock: false, can_usage_tracker: false, can_restock: false },
+  closing: { can_close_stock: true, can_usage_tracker: false, can_restock: false },
+  usage: { can_close_stock: false, can_usage_tracker: true, can_restock: false },
+  restock: { can_close_stock: false, can_usage_tracker: false, can_restock: true },
+  all: { can_close_stock: true, can_usage_tracker: true, can_restock: true },
+};
+
+export function stockRightsMode(row) {
+  const c = Boolean(row?.can_close_stock);
+  const u = Boolean(row?.can_usage_tracker);
+  const r = Boolean(row?.can_restock);
+  if (c && u && r) return 'all';
+  if (c && !u && !r) return 'closing';
+  if (!c && u && !r) return 'usage';
+  if (!c && !u && r) return 'restock';
+  if (!c && !u && !r) return 'none';
+  return 'custom';
+}
+
+export function stockRightsSummary(row) {
+  const parts = [];
+  if (row?.can_close_stock) parts.push('Closing stock');
+  if (row?.can_usage_tracker) parts.push('Usage tracker');
+  if (row?.can_restock) parts.push('Restock');
+  return parts.length ? parts.join(' + ') : 'No rights';
+}
+
+/**
+ * Admin rights picker shared by Closing Stock and Usage & Refill:
+ * per staff account, choose None / Closing stock / Usage tracker /
+ * Restock / All rights via dropdown.
+ */
+export function StockRightsPanel({ staffRows = [], saving = false, onSetRights, restaurantName = '' }) {
+  const activeRows = staffRows.filter((r) => r.active !== false);
+  return (
+    <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+      <h4 className="text-sm font-black text-slate-900 flex items-center gap-2">
+        <ShieldCheck size={16} className="text-amber-600" /> Grant stock rights
+      </h4>
+      <p className="text-xs text-slate-500 mt-1">
+        Pick what each staff account may do{restaurantName ? ` for ${restaurantName}` : ''}: closing-stock updates, usage tracking, restock (refills), or all of them. You can assign different tasks to different people.
+      </p>
+      <div className="mt-3 divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
+        {activeRows.map((row) => (
+          <div key={row.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5 bg-white">
+            <span className="flex-1 min-w-[170px]">
+              <span className="block text-sm font-bold text-slate-800 truncate">{row.name}</span>
+              <span className="block text-[11px] text-slate-400 truncate">{row.email || row.role}</span>
+            </span>
+            <span className="text-[11px] font-bold text-slate-500">{stockRightsSummary(row)}</span>
+            <select
+              value={stockRightsMode(row)}
+              disabled={saving}
+              onChange={(e) => onSetRights?.(row, e.target.value)}
+              className="border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold bg-white disabled:opacity-50"
+              title="Stock rights for this staff account"
+            >
+              <option value="none">No stock rights</option>
+              <option value="closing">Closing stock only</option>
+              <option value="usage">Usage tracker only</option>
+              <option value="restock">Restock / refill only</option>
+              <option value="all">All stock rights</option>
+              {stockRightsMode(row) === 'custom' && <option value="custom">Custom combination</option>}
+            </select>
+          </div>
+        ))}
+        {activeRows.length === 0 && (
+          <p className="text-xs text-slate-400 px-4 py-5 text-center">No active staff accounts found.</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function ClosingStockView({
   restaurantId,
   restaurantName = 'ManiPOS Store',
@@ -57,7 +132,7 @@ export function ClosingStockView({
           .limit(14),
         supabase
           .from('staff_access')
-          .select('id, name, email, role, active, can_close_stock')
+          .select('id, name, email, role, active, can_close_stock, can_usage_tracker, can_restock')
           .eq('restaurant_id', restaurantId)
           .order('name', { ascending: true }),
       ]);
@@ -153,23 +228,22 @@ export function ClosingStockView({
     setNotice('Counted quantities filled from system stock. Adjust the items that changed.');
   };
 
-  const toggleRight = async (row) => {
-    if (!restaurantId) return;
+  const setStaffRights = async (row, mode) => {
+    if (!restaurantId || mode === 'custom') return;
+    const flags = STOCK_RIGHTS_MODES[mode] || STOCK_RIGHTS_MODES.none;
     setSaving(true);
     try {
       setTenantContext(restaurantId);
       const { error } = await supabase
         .from('staff_access')
-        .update({ can_close_stock: !row.can_close_stock })
+        .update(flags)
         .eq('id', row.id)
         .eq('restaurant_id', restaurantId);
       if (error) throw error;
-      setStaffRows((prev) =>
-        prev.map((r) => (r.id === row.id ? { ...r, can_close_stock: !row.can_close_stock } : r))
-      );
-      setNotice(`${row.name} ${row.can_close_stock ? 'closing-stock right removed.' : 'can now do daily closing stock.'}`);
+      setStaffRows((prev) => prev.map((r) => (r.id === row.id ? { ...r, ...flags } : r)));
+      setNotice(`${row.name}: stock rights set to ${stockRightsSummary({ ...row, ...flags })}.`);
     } catch (err) {
-      setNotice(err.message || 'Could not update the closing-stock right.');
+      setNotice(err.message || 'Could not update stock rights.');
     } finally {
       setSaving(false);
     }
@@ -315,35 +389,7 @@ export function ClosingStockView({
       </div>
 
       {canGrant && (
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
-          <h4 className="text-sm font-black text-slate-900 flex items-center gap-2">
-            <ShieldCheck size={16} className="text-amber-600" /> Grant closing-stock rights
-          </h4>
-          <p className="text-xs text-slate-500 mt-1">Tick the staff accounts allowed to submit daily closing stock for {restaurantName}.</p>
-          <div className="mt-3 divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
-            {staffRows.filter((r) => r.active !== false).map((row) => (
-              <label key={row.id} className="flex items-center gap-3 px-4 py-2.5 bg-white cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={Boolean(row.can_close_stock)}
-                  onChange={() => toggleRight(row)}
-                  disabled={saving}
-                  className="accent-amber-500 w-4 h-4"
-                />
-                <span className="flex-1 min-w-0">
-                  <span className="block text-sm font-bold text-slate-800 truncate">{row.name}</span>
-                  <span className="block text-[11px] text-slate-400 truncate">{row.email || row.role}</span>
-                </span>
-                <span className={`text-[10px] font-black uppercase ${row.can_close_stock ? 'text-emerald-600' : 'text-slate-400'}`}>
-                  {row.can_close_stock ? 'Can close stock' : 'No right'}
-                </span>
-              </label>
-            ))}
-            {staffRows.filter((r) => r.active !== false).length === 0 && (
-              <p className="text-xs text-slate-400 px-4 py-5 text-center">No active staff accounts found.</p>
-            )}
-          </div>
-        </div>
+        <StockRightsPanel staffRows={staffRows} saving={saving} onSetRights={setStaffRights} restaurantName={restaurantName} />
       )}
 
       <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
