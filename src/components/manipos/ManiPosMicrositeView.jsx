@@ -71,6 +71,9 @@ export function ManiPosMicrositeView({
   const [subscriberForm, setSubscriberForm] = useState({
     email: '',
     report_send_time: '22:00',
+    daily_report: true,
+    weekly_report: true,
+    monthly_report: true,
     sales_report: true,
     commission_report: true,
     inventory_report: false,
@@ -179,6 +182,9 @@ export function ManiPosMicrositeView({
         restaurant_id: restaurantId,
         email,
         report_send_time: subscriberForm.report_send_time || '22:00',
+        daily_report: subscriberForm.daily_report !== false,
+        weekly_report: subscriberForm.weekly_report !== false,
+        monthly_report: subscriberForm.monthly_report !== false,
         sales_report: subscriberForm.sales_report,
         commission_report: subscriberForm.commission_report,
         inventory_report: subscriberForm.inventory_report,
@@ -190,6 +196,9 @@ export function ManiPosMicrositeView({
       setSubscriberForm({
         email: '',
         report_send_time: '22:00',
+        daily_report: true,
+        weekly_report: true,
+        monthly_report: true,
         sales_report: true,
         commission_report: true,
         inventory_report: false,
@@ -899,11 +908,11 @@ export function ManiPosMicrositeView({
         </div>
       </SectionCard>
 
-      {/* ── Daily report emails ── */}
+      {/* ── Scheduled report emails (daily / weekly / monthly) ── */}
       <SectionCard
         icon={Clock}
-        title="Scheduled Daily Report Emails"
-        description="Pick what time (Africa/Nairobi) each admin receives their automated report and tick which reports to include."
+        title="Scheduled Report Emails — Daily · Weekly · Monthly"
+        description="Each recipient gets your branded report (your logo and name, pitch-deck style) daily, weekly and/or monthly. Pick the send time (Africa/Nairobi) and tick which sections to include."
       >
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="space-y-1.5 sm:col-span-2">
@@ -925,6 +934,24 @@ export function ManiPosMicrositeView({
               onChange={(e) => setSubscriberForm((p) => ({ ...p, report_send_time: e.target.value }))}
             />
           </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1">
+          <span className="text-[11px] font-black uppercase tracking-wide text-slate-400">Send:</span>
+          {[
+            { key: 'daily_report', label: 'Daily' },
+            { key: 'weekly_report', label: 'Weekly' },
+            { key: 'monthly_report', label: 'Monthly' },
+          ].map((f) => (
+            <label key={f.key} className="flex items-center gap-1.5 text-xs font-bold text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={Boolean(subscriberForm[f.key])}
+                onChange={(e) => setSubscriberForm((p) => ({ ...p, [f.key]: e.target.checked }))}
+                className="accent-amber-500 w-4 h-4"
+              />
+              {f.label}
+            </label>
+          ))}
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-1">
           {[
@@ -973,6 +1000,23 @@ export function ManiPosMicrositeView({
               </div>
               <div className="flex flex-wrap items-center gap-3">
                 {[
+                  { key: 'daily_report', label: 'Daily' },
+                  { key: 'weekly_report', label: 'Weekly' },
+                  { key: 'monthly_report', label: 'Monthly' },
+                ].map((f) => (
+                  <label key={f.key} className="flex items-center gap-1.5 text-[11px] font-bold text-amber-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={row[f.key] !== false}
+                      onChange={() => toggleSubscriberFlag(row, f.key)}
+                      className="accent-amber-500 w-3.5 h-3.5"
+                    />
+                    {f.label}
+                  </label>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                {[
                   { key: 'sales_report', label: 'Sales' },
                   { key: 'commission_report', label: 'Commission' },
                   { key: 'inventory_report', label: 'Inventory' },
@@ -1003,7 +1047,7 @@ export function ManiPosMicrositeView({
         </div>
 
         <p className="text-[11px] text-slate-400 flex items-center gap-1.5">
-          <Clock size={12} /> Reports are emailed automatically at each recipient&apos;s chosen time (Africa/Nairobi, EAT).
+          <Clock size={12} /> Daily reports run nightly, weekly on Mondays and monthly on the 1st (Africa/Nairobi). Closing-stock submissions also email admins immediately.
         </p>
       </SectionCard>
 

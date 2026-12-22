@@ -95,6 +95,7 @@ const IntegrationsAndOmnichannelView = lazy(() => import('./manipos/Integrations
 const TeamRolesAndAccountView = lazy(() => import('./manipos/TeamRolesAndAccountView').then(m => ({ default: m.TeamRolesAndAccountView })));
 const TableManagementView = lazy(() => import('./manipos/TableManagementView').then(m => ({ default: m.TableManagementView })));
 const HrAndStaffPortalView = lazy(() => import('./manipos/HrAndStaffPortalView').then(m => ({ default: m.HrAndStaffPortalView })));
+const ClosingStockView = lazy(() => import('./manipos/ClosingStockView').then(m => ({ default: m.ClosingStockView })));
 const PojOperationsView = lazy(() => import('./manipos/PojOperationsView').then(m => ({ default: m.PojOperationsView })));
 const ManiPosMicrositeView = lazy(() => import('./manipos/ManiPosMicrositeView').then(m => ({ default: m.ManiPosMicrositeView })));
 import { getTenantInfo } from '../lib/tenant';
@@ -2108,6 +2109,7 @@ export function AdminDashboard({
               })}
               {[
                 { id: 'receiving', label: 'Receiving & Temp Logs', icon: Thermometer },
+                { id: 'closing-stock', label: 'Daily Closing Stock', icon: ClipboardList },
                 { id: 'store-ops', label: 'Stock Requisitions', icon: ClipboardList },
                 { id: 'waste', label: 'Kitchen Waste Log', icon: Trash2 },
                 { id: 'fpa-expenses', label: 'Expense & Receipt Upload', icon: Receipt },
@@ -2513,7 +2515,7 @@ export function AdminDashboard({
               canViewPreviousDays={canViewPreviousDays}
               canViewAllTodaySales={canViewAllTodaySales}
             />
-          ) : (activeTab === 'orders' || (!isAdmin && !['menu', 'feedback', 'reports', 'inventory', 'fpa-expenses', 'my-dashboard'].includes(activeTab))) ? (
+          ) : (activeTab === 'orders' || (!isAdmin && !['menu', 'feedback', 'reports', 'inventory', 'fpa-expenses', 'my-dashboard', 'closing-stock', 'hr-admin', 'staff-portal'].includes(activeTab))) ? (
             <LiveOrdersView
               orders={orders}
               restaurantId={activeRestaurantId}
@@ -2672,6 +2674,18 @@ export function AdminDashboard({
               }}
               staffList={staffList}
               onStaffUpdated={fetchDashboardData}
+            />
+          ) : activeTab === 'closing-stock' ? (
+            <ClosingStockView
+              restaurantId={activeRestaurantId}
+              restaurantName={profileName || restaurantName}
+              staffUser={{
+                id: JSON.parse(localStorage.getItem('pin_staff_user') || '{}').id || null,
+                name: pinStaffName,
+                role: JSON.parse(localStorage.getItem('pin_staff_user') || '{}').role || 'admin',
+                email: JSON.parse(localStorage.getItem('pin_staff_user') || '{}').email || '',
+              }}
+              canGrant={isAdmin}
             />
           ) : activeTab === 'fpa-expenses' || activeTab === 'receiving' || activeTab === 'waste' || activeTab === 'store-ops' || activeTab === 'qr-vault' ? (
             <PojOperationsView

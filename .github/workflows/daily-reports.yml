@@ -1,16 +1,22 @@
-name: Daily reports
+name: Scheduled reports
 
-# Emails each restaurant's daily sales, platform commission and closing-stock
-# reports to the addresses the owner registered in the Storefront editor.
-# Runs 21:17 UTC = 00:17 Africa/Nairobi.
+# Emails each restaurant's branded reports (daily / weekly / monthly) to the
+# addresses registered in the Storefront editor (plus the tenant admin email).
+# 21:17 UTC = 00:17 Africa/Nairobi.
+#  - Daily:   every night (yesterday's trading day)
+#  - Weekly:  Mondays 21:17 UTC (previous Mon–Sun week, sent Tue 00:17 EAT)
+#  - Monthly: on the 1st, 21:17 UTC (previous calendar month, sent 00:17 EAT)
 
 on:
   schedule:
-    - cron: '17 21 * * *'
+    - cron: '17 21 * * *'   # daily
+    - cron: '17 21 * * 1'   # weekly (Monday)
+    - cron: '17 21 1 * *'   # monthly (1st)
   workflow_dispatch:
 
 jobs:
-  send:
+  daily:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '17 21 * * *'
     runs-on: ubuntu-latest
     steps:
       - name: Send daily reports
@@ -21,4 +27,32 @@ jobs:
             "https://ptaqejtyhdbhmhrhuxcj.supabase.co/functions/v1/daily-reports" \
             -H "Authorization: Bearer ${CRON_SECRET}" \
             -H "Content-Type: application/json" \
-            -d '{}'
+            -d '{"period":"daily"}'
+
+  weekly:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '17 21 * * 1'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send weekly reports
+        env:
+          CRON_SECRET: ${{ secrets.DAILY_REPORTS_CRON_SECRET }}
+        run: |
+          curl -sS -X POST \
+            "https://ptaqejtyhdbhmhrhuxcj.supabase.co/functions/v1/daily-reports" \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            -H "Content-Type: application/json" \
+            -d '{"period":"weekly"}'
+
+  monthly:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '17 21 1 * *'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send monthly reports
+        env:
+          CRON_SECRET: ${{ secrets.DAILY_REPORTS_CRON_SECRET }}
+        run: |
+          curl -sS -X POST \
+            "https://ptaqejtyhdbhmhrhuxcj.supabase.co/functions/v1/daily-reports" \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            -H "Content-Type: application/json" \
+            -d '{"period":"monthly"}'
