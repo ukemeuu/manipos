@@ -14,7 +14,7 @@ import {
 } from './lib/tenant';
 import { loadTenant, getActiveTenantSlug, getMicrositeUrl } from './lib/tenantConfig';
 import { can } from './lib/permissions';
-import { isAdminAccount, buildAppUrl } from './lib/posRouting';
+import { isAdminAccount, isStaffPortalAccount, buildAppUrl } from './lib/posRouting';
 import {
   writeActivePortalCookie,
   readActivePortalCookie,
@@ -189,6 +189,8 @@ const POJ_PORTAL_ROUTES = new Set(['staff-portal', 'accountant', 'expenses', 're
 const ROLE_HOME_ROUTE = {
   kds: 'kds',
   staff: 'staff-portal',
+  employee: 'staff-portal',
+  hr: 'staff-portal',
   accountant: 'accountant',
   expense_clerk: 'expenses',
   chef: 'waste',
@@ -1006,6 +1008,22 @@ function App() {
           onSignOut={handleGlobalSignOut}
           onOpenDashboard={isAdmin ? () => setCurrentRoute('dashboard') : null}
           onOpenAppHome={() => setCurrentRoute('app')}
+        />
+      );
+    }
+
+    // Employee self-service accounts (staff/employee/hr) see ONLY the HR
+    // staff portal — the same experience as pojmanagement.com — never the
+    // POS terminal or the full ManiPOS admin infrastructure.
+    if (isStaffPortalAccount(staffUser)) {
+      return (
+        <HrAndStaffPortalView
+          mode="self-service"
+          restaurantId={staffUser.restaurantId || staffUser.restaurant_id || tenant?.id || null}
+          restaurantName={tenant?.name || staffUser.restaurantName || 'ManiPOS Store'}
+          staffUser={staffUser}
+          onSignOut={handleGlobalSignOut}
+          onOpenPos={null}
         />
       );
     }

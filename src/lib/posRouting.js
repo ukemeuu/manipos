@@ -8,6 +8,21 @@ export function isAdminAccount(staffUser) {
   return String(staffUser?.role || '').toLowerCase().trim() === 'admin';
 }
 
+/**
+ * Employee self-service accounts (pojmanagement.com-style staff logins):
+ * they land ONLY in the HR staff portal — never the POS terminal and never
+ * the full ManiPOS admin dashboard. Admins/managers/operational roles
+ * (cashier, chef, accountant, receiver…) keep their operational surfaces.
+ */
+const STAFF_PORTAL_ROLES = new Set(['staff', 'employee', 'hr', 'human_resources']);
+export function isStaffPortalAccount(staffUser) {
+  if (!staffUser || isAdminAccount(staffUser)) return false;
+  const role = String(staffUser.role || '').toLowerCase().trim();
+  if (STAFF_PORTAL_ROLES.has(role)) return true;
+  const jobTitle = String(staffUser.job_title || staffUser.jobTitle || '').toLowerCase();
+  return /\bhuman resources\b|\bhr officer\b|\bhr manager\b|\bhr executive\b/.test(jobTitle) && role !== 'manager';
+}
+
 const DASHBOARD_TABS = new Set(['reports', 'analytics', 'fpa-expenses', 'onboarding']);
 const CUSTOMER_TABS = new Set([
   'customers',
@@ -117,6 +132,11 @@ export function resolveManiPosEntryState({ staffUser, requestedRoute = '', tabPa
   const isAdmin = isAdminAccount(staffUser);
   const route = String(requestedRoute || '').toLowerCase().trim();
   const tab = String(tabParam || '').toLowerCase().trim();
+
+  // Employee self-service accounts land ONLY in the HR staff portal.
+  if (isStaffPortalAccount(staffUser)) {
+    return { isAdmin: false, activeModule: 'hr', activeTab: 'staff-portal', initialWebPos: false, staffPortalOnly: true };
+  }
 
   // Floor & cashier roles (or explicit ?page=pos / ?page=terminal) enter
   // straight into the ManiPos Web POS order-taking register, while permitting

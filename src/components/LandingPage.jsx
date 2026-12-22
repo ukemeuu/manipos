@@ -36,7 +36,7 @@ import { authenticateStaffLogin } from '../services/data/staffService';
 import { provisionTenant, slugify } from '../services/tenantProvisioning';
 import { getMicrositeUrl, getTenantPosUrl } from '../lib/tenantConfig';
 import { readActivePortalCookie, writeActivePortalCookie, writePendingSessionHandoffCookie } from '../lib/crossTabSession';
-import { isAdminAccount } from '../lib/posRouting';
+import { isAdminAccount, isStaffPortalAccount } from '../lib/posRouting';
 
 const fadeUp = {
   hidden: { opacity: 0, y: 32 },
@@ -1694,10 +1694,10 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
                           }
                         } catch (_) {}
                         writePendingSessionHandoffCookie(transferPayload);
-                        const targetPage = staffIsAdmin ? 'dashboard' : 'pos';
+                        const targetPage = staffIsAdmin ? 'dashboard' : isStaffPortalAccount(res.staffUser) ? 'staff-portal' : 'pos';
                         window.location.href = `https://pos.manipos.com/?tenant=${encodeURIComponent(slug)}&page=${targetPage}`;
                       } else {
-                        window.location.href = staffIsAdmin ? '/?page=dashboard' : '/?page=pos';
+                        window.location.href = staffIsAdmin ? '/?page=dashboard' : isStaffPortalAccount(res.staffUser) ? '/?page=staff-portal' : '/?page=pos';
                       }
                     } else {
                       setSignInError(res.error || 'Authentication error. Please check your credentials.');
