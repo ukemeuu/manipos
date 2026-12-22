@@ -70,6 +70,12 @@ export const generateRequestPDF = (request, userProfile) => {
             contentY += 10;
         }
 
+        if (request.details) {
+            const detailLines = doc.splitTextToSize(String(request.details), 170);
+            doc.text(detailLines, 20, contentY);
+            contentY += detailLines.length * 6 + 4;
+        }
+
         doc.text("Please retain this document for your records.", 20, contentY + 10);
 
     } else {

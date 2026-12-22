@@ -41,6 +41,7 @@ const HrAndStaffPortalView = lazy(() => import('./components/manipos/HrAndStaffP
 const PojOperationsView = lazy(() => import('./components/manipos/PojOperationsView').then(m => ({ default: m.PojOperationsView })));
 const TraderInvoicesApp = lazy(() => import('./components/invoices/TraderInvoicesApp').then(m => ({ default: m.TraderInvoicesApp })));
 const PublicTraderInvoiceView = lazy(() => import('./components/invoices/PublicTraderInvoiceView').then(m => ({ default: m.PublicTraderInvoiceView })));
+const QuestionnaireFormView = lazy(() => import('./components/QuestionnaireFormView').then(m => ({ default: m.QuestionnaireFormView })));
 
 const RouteFallback = ({ label = 'Opening workspace…' }) => (
   <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center gap-3 text-slate-400">
@@ -88,6 +89,9 @@ const PAGE_ROUTES = {
   waste: 'waste',
   'store-ops': 'store-ops',
   'qr-vault': 'qr-vault',
+  form: 'form',
+  questionnaire: 'form',
+  questionnaires: 'dashboard',
 };
 
 function resolveRoute() {
@@ -854,6 +858,16 @@ function App() {
   // ROUTE 0: Guest Feedback Form (e.g. potofjollof.manipos.com/feedback or manipos.com?page=feedback)
   if (currentRoute === 'feedback' || tenantInfo.isFeedbackDomain) {
     return <FeedbackForm />;
+  }
+
+  // ROUTE 0.1: Public questionnaire (Typeform-style) — manipos.com/?page=form&slug=<slug>
+  if (currentRoute === 'form') {
+    const slug = new URLSearchParams(window.location.search).get('slug') || '';
+    return (
+      <Suspense fallback={<RouteFallback label="Loading questionnaire…" />}>
+        <QuestionnaireFormView slug={slug} />
+      </Suspense>
+    );
   }
 
   // ROUTE 0.5: Restaurant Link Hub (e.g. potofjollof.manipos.com/links or manipos.com?page=links)

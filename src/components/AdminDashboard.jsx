@@ -96,6 +96,7 @@ const TeamRolesAndAccountView = lazy(() => import('./manipos/TeamRolesAndAccount
 const TableManagementView = lazy(() => import('./manipos/TableManagementView').then(m => ({ default: m.TableManagementView })));
 const HrAndStaffPortalView = lazy(() => import('./manipos/HrAndStaffPortalView').then(m => ({ default: m.HrAndStaffPortalView })));
 const ClosingStockView = lazy(() => import('./manipos/ClosingStockView').then(m => ({ default: m.ClosingStockView })));
+const QuestionnaireAdminView = lazy(() => import('./manipos/QuestionnaireAdminView').then(m => ({ default: m.QuestionnaireAdminView })));
 const PojOperationsView = lazy(() => import('./manipos/PojOperationsView').then(m => ({ default: m.PojOperationsView })));
 const ManiPosMicrositeView = lazy(() => import('./manipos/ManiPosMicrositeView').then(m => ({ default: m.ManiPosMicrositeView })));
 import { getTenantInfo } from '../lib/tenant';
@@ -2157,6 +2158,7 @@ export function AdminDashboard({
             <>
               {[
                 { id: 'hr-admin', label: 'HR Approvals & People', icon: Users },
+                { id: 'questionnaires', label: 'Questionnaires & Feedback', icon: ClipboardList },
                 { id: 'staff-portal', label: 'My Staff Self-Service', icon: Calendar },
               ].map((item) => {
                 const Icon = item.icon;
@@ -2515,7 +2517,7 @@ export function AdminDashboard({
               canViewPreviousDays={canViewPreviousDays}
               canViewAllTodaySales={canViewAllTodaySales}
             />
-          ) : (activeTab === 'orders' || (!isAdmin && !['menu', 'feedback', 'reports', 'inventory', 'fpa-expenses', 'my-dashboard', 'closing-stock', 'hr-admin', 'staff-portal'].includes(activeTab))) ? (
+          ) : (activeTab === 'orders' || (!isAdmin && !['menu', 'feedback', 'reports', 'inventory', 'fpa-expenses', 'my-dashboard', 'closing-stock', 'hr-admin', 'staff-portal', 'questionnaires'].includes(activeTab))) ? (
             <LiveOrdersView
               orders={orders}
               restaurantId={activeRestaurantId}
@@ -2660,6 +2662,19 @@ export function AdminDashboard({
               settings={settings}
               onOpenCloseStore={() => setCloseStoreOpen(true)}
               onStaffUpdated={fetchDashboardData}
+            />
+          ) : activeTab === 'questionnaires' ? (
+            <QuestionnaireAdminView
+              restaurantId={activeRestaurantId}
+              restaurantName={profileName || restaurantName}
+              staffList={staffList}
+              staffUser={{
+                id: JSON.parse(localStorage.getItem('pin_staff_user') || '{}').id || null,
+                name: pinStaffName,
+                role: JSON.parse(localStorage.getItem('pin_staff_user') || '{}').role || 'admin',
+                email: JSON.parse(localStorage.getItem('pin_staff_user') || '{}').email || '',
+              }}
+              settings={settings}
             />
           ) : activeTab === 'hr-admin' || activeTab === 'staff-portal' ? (
             <HrAndStaffPortalView

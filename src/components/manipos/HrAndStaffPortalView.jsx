@@ -418,7 +418,47 @@ export function HrAndStaffPortalView({
         .eq('id', id)
         .eq('restaurant_id', restaurantId);
       if (error) throw error;
-      setNotice(`Updated request status to ${nextStatus}.`);
+
+      // Notify staff + admin by email (with the decision PDF attached) on
+      // approval/decline. Notification failure never blocks the decision.
+      let notifyNote = '';
+      const statusKey = String(nextStatus || '').toLowerCase();
+      if (statusKey === 'approved' || statusKey === 'rejected') {
+        try {
+          const sourceRows =
+            table === 'leave_requests'
+              ? leaves
+              : table === 'salary_advances'
+                ? advances
+                : table === 'loan_requests'
+                  ? loans
+                  : overtimes;
+          const row = (sourceRows || []).find((r) => r.id === id);
+          let pdfBase64 = null;
+          let pdfFilename = null;
+          if (row) {
+            const mapped = buildPdfRequest(table, { ...row, status: nextStatus, reviewed_by: actorName });
+            pdfBase64 = generateRequestPDF(mapped, { ...(selfProfile || staffUser), returnBase64: true });
+            pdfFilename = `${mapped.type.replace(/\s+/g, '-')}-${nextStatus}-${String(id).slice(0, 8)}.pdf`;
+          }
+          const { data: notifyData, error: notifyErr } = await supabase.functions.invoke('notify-hr-request', {
+            body: {
+              restaurant_id: restaurantId,
+              kind: table,
+              request_id: id,
+              status: nextStatus,
+              admin_email: actorEmail,
+              pdf_base64: pdfBase64,
+              pdf_filename: pdfFilename,
+            },
+          });
+          if (notifyErr) throw notifyErr;
+          notifyNote = notifyData?.sent ? ` Staff and admin notified by email (PDF attached).` : ' Decision saved — email notification could not be sent.';
+        } catch (_) {
+          notifyNote = ' Decision saved — email notification could not be sent.';
+        }
+      }
+      setNotice(`Updated request status to ${nextStatus}.${notifyNote}`);
       await loadAll();
     } catch (err) {
       setNotice(err.message || 'Could not update request');
@@ -534,42 +574,60 @@ export function HrAndStaffPortalView({
     }
   };
 
-  const printRequestSlip = (kind, row) => {
+  const buildPdfRequest = (kind, row) => {
     const statusKey = String(row.status || 'Pending').toLowerCase();
     const kindKey = String(kind || '').toLowerCase();
-    // Approved / rejected requests download a formal PDF letter.
-    if ((statusKey === 'approved' || statusKey === 'rejected') && !kindKey.includes('overtime')) {
-      let dates = Array.isArray(row.dates) && row.dates.length ? row.dates : null;
-      if (!dates && row.start_date && row.end_date) {
-        dates = [];
-        const cursor = new Date(row.start_date);
-        const last = new Date(row.end_date);
-        let guard = 0;
-        while (cursor <= last && guard < 366) {
-          dates.push(cursor.toISOString().slice(0, 10));
-          cursor.setDate(cursor.getDate() + 1);
-          guard += 1;
-        }
+    let dates = Array.isArray(row.dates) && row.dates.length ? row.dates : null;
+    if (!dates && row.start_date && row.end_date) {
+      dates = [];
+      const cursor = new Date(row.start_date);
+      const last = new Date(row.end_date);
+      let guard = 0;
+      while (cursor <= last && guard < 366) {
+        dates.push(cursor.toISOString().slice(0, 10));
+        cursor.setDate(cursor.getDate() + 1);
+        guard += 1;
       }
-      const type = kindKey.includes('leave') || kindKey.includes('sick') || kindKey.includes('annual')
+    }
+    const type =
+      kindKey.includes('leave') || kindKey.includes('sick') || kindKey.includes('annual')
         ? 'Leave'
         : kindKey.includes('advance')
           ? 'Salary Advance'
-          : 'Loan Application';
-      generateRequestPDF(
-        {
-          id: row.id,
-          name: row.staff_name,
-          email: row.staff_email || actorEmail,
-          type,
-          leave_type: row.leave_type || kind,
-          dates,
-          amount: row.amount ? Number(row.amount) : undefined,
-          status: statusKey === 'approved' ? 'Approved' : 'Rejected',
-          restaurant_name: restaurantName,
-        },
-        selfProfile || staffUser
-      );
+          : kindKey.includes('loan')
+            ? 'Loan Application'
+            : 'Overtime';
+    const detailParts = [];
+    if (type === 'Overtime') {
+      detailParts.push(`Work date: ${row.work_date || '—'} · Hours: ${row.hours ?? '—'}${row.start_time && row.end_time ? ` (${row.start_time}–${row.end_time})` : ''}`);
+    }
+    if (type === 'Loan Application') {
+      detailParts.push(`Installments: ${row.installments_months || 3} · ${row.repayment_plan || 'Payroll Deduction'}`);
+    }
+    if (type === 'Salary Advance') {
+      detailParts.push(`Repayment month: ${row.repayment_month || 'Next Payroll'}`);
+    }
+    if (row.reason) detailParts.push(`Reason: ${row.reason}`);
+    if (row.reviewed_by) detailParts.push(`Reviewed by: ${row.reviewed_by}`);
+    return {
+      id: row.id,
+      name: row.staff_name,
+      email: row.staff_email || actorEmail,
+      type,
+      leave_type: row.leave_type || kind,
+      dates,
+      amount: row.amount ? Number(row.amount) : undefined,
+      details: detailParts.join('\n'),
+      status: statusKey === 'approved' ? 'Approved' : statusKey === 'rejected' ? 'Rejected' : row.status || 'Pending',
+      restaurant_name: restaurantName,
+    };
+  };
+
+  const printRequestSlip = (kind, row) => {
+    const statusKey = String(row.status || 'Pending').toLowerCase();
+    // Approved / rejected requests download a formal PDF letter.
+    if (statusKey === 'approved' || statusKey === 'rejected') {
+      generateRequestPDF(buildPdfRequest(kind, row), selfProfile || staffUser);
       return;
     }
     printHtmlDocument(
