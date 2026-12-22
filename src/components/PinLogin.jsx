@@ -424,6 +424,28 @@ export function PinLogin({ tenantSlug: initialTenantSlug, onLoginSuccess }) {
             ) : (
                 <form onSubmit={handleSubmit} className="space-y-4">
                     <div className="space-y-1.5">
+                        <label htmlFor="password-store-slug" className="text-xs font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
+                            <Store size={14} className="text-orange-500" />
+                            <span>Store Name</span>
+                        </label>
+                        <div className="relative">
+                            <input
+                                id="password-store-slug"
+                                type="text"
+                                required
+                                readOnly={Boolean(initialTenantSlug)}
+                                placeholder="e.g. potofjollof"
+                                value={storeSlug}
+                                onChange={(e) => setStoreSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
+                                className={`w-full px-4 py-3 bg-slate-950 border border-slate-800 rounded-2xl focus:border-orange-500 focus:outline-none text-white font-bold text-sm placeholder:text-slate-600 ${initialTenantSlug ? 'opacity-85 cursor-default' : ''}`}
+                            />
+                            <span className="absolute right-4 top-3.5 text-[11px] font-bold text-slate-500 pointer-events-none">
+                                .pos.manipos.com
+                            </span>
+                        </div>
+                    </div>
+
+                    <div className="space-y-1.5">
                         <label htmlFor="staff-email" className="text-xs font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
                             <Mail size={14} className="text-orange-500" />
                             <span>Staff or Admin Email</span>

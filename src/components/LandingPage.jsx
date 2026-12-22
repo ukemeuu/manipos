@@ -164,6 +164,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
   // Self-Service Store Onboarding State
   const [showOnboardModal, setShowOnboardModal] = useState(false);
   const [showSignInModal, setShowSignInModal] = useState(false);
+  const [signInStore, setSignInStore] = useState('');
   const [signInEmail, setSignInEmail] = useState('');
   const [signInPassword, setSignInPassword] = useState('');
   const [signInLoading, setSignInLoading] = useState(false);
@@ -1661,7 +1662,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
                   setSignInError('');
 
                   try {
-                    const res = await authenticateStaffLogin(signInEmail, signInPassword);
+                    const res = await authenticateStaffLogin(signInEmail, signInPassword, signInStore.trim().toLowerCase());
                     if (res.success) {
                       localStorage.setItem('pin_staff_user', JSON.stringify(res.staffUser));
                       const slug = res.staffUser?.tenantSlug;
@@ -1709,6 +1710,18 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
                 }}
                 className="space-y-4"
               >
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-slate-300 uppercase tracking-wider block">Store Name</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. potofjollof"
+                    value={signInStore}
+                    onChange={(e) => setSignInStore(e.target.value.toLowerCase().trim())}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-amber-400 font-medium"
+                  />
+                </div>
+
                 <div className="space-y-1">
                   <label className="text-xs font-bold text-slate-300 uppercase tracking-wider block">Email Address</label>
                   <input

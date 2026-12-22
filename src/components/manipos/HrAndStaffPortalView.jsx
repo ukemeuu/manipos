@@ -23,6 +23,7 @@ import {
   LayoutDashboard,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
+import { generateRequestPDF } from '../../lib/pdfGenerator';
 
 const DEFAULT_CHECKLIST_ITEMS = [
   'Sanitize prep counters & handwash stations',
@@ -284,9 +285,11 @@ export function HrAndStaffPortalView({
       setChecklists(ck.data || []);
       setShifts(sh.data || []);
 
+      let profLoaded = false;
       if (actorId) {
         const { data: prof } = await supabase.rpc('staff_self_profile_get', { p_actor_id: actorId });
         if (prof && typeof prof === 'object') {
+          profLoaded = true;
           setSelfProfile(prof);
           setProfileForm({
             title: prof.title || '',
@@ -302,6 +305,28 @@ export function HrAndStaffPortalView({
             next_of_kin_phone: prof.next_of_kin_phone || '',
             next_of_kin_address: prof.next_of_kin_address || '',
           });
+        }
+      }
+      if (!profLoaded && (actorEmail || actorId)) {
+        // Fallback: load the linked staff_access row (carries migrated leave
+        // limits) by email or id when the RPC key does not match sign-in id.
+        const lookups = [];
+        if (actorEmail) {
+          lookups.push(
+            supabase.from('staff_access').select('*').eq('restaurant_id', restaurantId).ilike('email', actorEmail).limit(1).maybeSingle()
+          );
+        }
+        if (actorId) {
+          lookups.push(
+            supabase.from('staff_access').select('*').eq('restaurant_id', restaurantId).eq('id', actorId).limit(1).maybeSingle()
+          );
+        }
+        for (const lookup of lookups) {
+          const { data: row } = await lookup;
+          if (row) {
+            setSelfProfile(row);
+            break;
+          }
         }
       }
     } catch (_) {
@@ -430,6 +455,43 @@ export function HrAndStaffPortalView({
   };
 
   const printRequestSlip = (kind, row) => {
+    const statusKey = String(row.status || 'Pending').toLowerCase();
+    const kindKey = String(kind || '').toLowerCase();
+    // Approved / rejected requests download a formal PDF letter.
+    if ((statusKey === 'approved' || statusKey === 'rejected') && !kindKey.includes('overtime')) {
+      let dates = Array.isArray(row.dates) && row.dates.length ? row.dates : null;
+      if (!dates && row.start_date && row.end_date) {
+        dates = [];
+        const cursor = new Date(row.start_date);
+        const last = new Date(row.end_date);
+        let guard = 0;
+        while (cursor <= last && guard < 366) {
+          dates.push(cursor.toISOString().slice(0, 10));
+          cursor.setDate(cursor.getDate() + 1);
+          guard += 1;
+        }
+      }
+      const type = kindKey.includes('leave') || kindKey.includes('sick') || kindKey.includes('annual')
+        ? 'Leave'
+        : kindKey.includes('advance')
+          ? 'Salary Advance'
+          : 'Loan Application';
+      generateRequestPDF(
+        {
+          id: row.id,
+          name: row.staff_name,
+          email: row.staff_email || actorEmail,
+          type,
+          leave_type: row.leave_type || kind,
+          dates,
+          amount: row.amount ? Number(row.amount) : undefined,
+          status: statusKey === 'approved' ? 'Approved' : 'Rejected',
+          restaurant_name: restaurantName,
+        },
+        selfProfile || staffUser
+      );
+      return;
+    }
     printHtmlDocument(
       `${kind} - ${row.staff_name}`,
       `<div class="meta"><h1>${restaurantName} — Official HR Request Record</h1>
@@ -472,6 +534,8 @@ export function HrAndStaffPortalView({
   const sickUsed = myLeaves
     .filter((r) => String(r.status).toLowerCase() === 'approved' && String(r.leave_type).toLowerCase().includes('sick'))
     .reduce((acc, r) => acc + Number(r.days_count || 1), 0);
+  const annualRemaining = Math.max(annualLimit - annualUsed, 0);
+  const sickRemaining = Math.max(sickLimit - sickUsed, 0);
 
   const unifiedRequests = useMemo(() => {
     const list = [
@@ -670,12 +734,14 @@ export function HrAndStaffPortalView({
                 <p className="text-2xl font-black text-amber-700 mt-1">
                   {annualUsed} / {annualLimit} <span className="text-xs font-bold text-slate-400">days</span>
                 </p>
+                <p className="text-[11px] font-bold text-emerald-600 mt-1">{annualRemaining} days remaining</p>
               </div>
               <div className="bg-white border border-slate-200 rounded-2xl p-4">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Sick Leave Used</p>
                 <p className="text-2xl font-black text-slate-900 mt-1">
                   {sickUsed} / {sickLimit} <span className="text-xs font-bold text-slate-400">days</span>
                 </p>
+                <p className="text-[11px] font-bold text-emerald-600 mt-1">{sickRemaining} days remaining</p>
               </div>
               <div className="bg-white border border-slate-200 rounded-2xl p-4">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Approved Requests</p>
@@ -1628,7 +1694,10 @@ export function HrAndStaffPortalView({
                           {r.work_date} {r.start_time && r.end_time ? `(${r.start_time}–${r.end_time})` : ''} {r.reason || r.notes ? `· ${r.reason || r.notes}` : ''}
                         </p>
                       </div>
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${badgeStyle(r.status)}`}>{r.status}</span>
+                      <div className="flex items-center gap-2">
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${badgeStyle(r.status)}`}>{r.status}</span>
+                        <button type="button" onClick={() => printRequestSlip('Overtime', r)} className="px-2 py-1 rounded-lg border border-slate-200 text-[11px] font-bold cursor-pointer">PDF</button>
+                      </div>
                     </div>
                   ))}
                 </div>
