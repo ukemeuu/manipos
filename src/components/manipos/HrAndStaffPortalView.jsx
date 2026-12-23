@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { generateRequestPDF } from '../../lib/pdfGenerator';
+import { StaffProfileEditor, docExpiryStatus } from './StaffProfileEditor';
 
 const DEFAULT_CHECKLIST_ITEMS = [
   'Sanitize prep counters & handwash stations',
@@ -215,6 +216,7 @@ export function HrAndStaffPortalView({
   const [weekMonday, setWeekMonday] = useState(() => getMonday(new Date()));
   const [rosterDept, setRosterDept] = useState('FOH');
   const [signingDoc, setSigningDoc] = useState(null);
+  const [profileStaff, setProfileStaff] = useState(null);
 
   const [leaveForm, setLeaveForm] = useState({
     leave_type: 'Annual Leave',
@@ -804,6 +806,19 @@ export function HrAndStaffPortalView({
         />
       )}
 
+      {profileStaff && (
+        <StaffProfileEditor
+          staff={profileStaff}
+          restaurantId={restaurantId}
+          onClose={() => setProfileStaff(null)}
+          onSaved={async () => {
+            setProfileStaff(null);
+            await loadAll();
+            await onStaffUpdated?.();
+          }}
+        />
+      )}
+
       {!isAdminMode && (
         <header className="bg-[#0d0d0d] text-white px-6 py-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
           <div>
@@ -1262,28 +1277,39 @@ export function HrAndStaffPortalView({
                 })
                 .map((s) => {
                   const docsMap = s.compliance_docs || {};
+                  const pillFor = (k, urlKey, expiryKey) => {
+                    const status = docExpiryStatus(docsMap[expiryKey], Boolean(docsMap[urlKey]));
+                    return { k, tone: status.tone, title: `${k}: ${status.label}` };
+                  };
                   const pills = [
-                    { k: 'ID', ok: Boolean(docsMap.id_front_url) },
-                    { k: 'NHIF', ok: Boolean(docsMap.nhif_url) },
-                    { k: 'NSSF', ok: Boolean(docsMap.nssf_url) },
-                    { k: 'Police', ok: Boolean(docsMap.police_clearance_url) },
-                    { k: 'Hygiene', ok: Boolean(docsMap.food_hygiene_url) },
+                    pillFor('ID', 'id_front_url', 'id_expiry'),
+                    pillFor('NHIF', 'nhif_url', 'nhif_expiry'),
+                    pillFor('NSSF', 'nssf_url', 'nssf_expiry'),
+                    pillFor('Police', 'police_clearance_url', 'police_clearance_expiry'),
+                    pillFor('Hygiene', 'food_hygiene_url', 'food_hygiene_expiry'),
                   ];
+                  const pillTone = {
+                    rose: 'bg-rose-50 text-rose-700 border-rose-200',
+                    amber: 'bg-amber-50 text-amber-700 border-amber-200',
+                    emerald: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                    slate: 'bg-white text-slate-400 border-slate-200',
+                  };
                   return (
                     <div key={s.id} className="border border-slate-200 rounded-2xl p-4 space-y-3 bg-slate-50/50">
                       <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <p className="text-sm font-black text-slate-900">{s.name}</p>
+                        <button type="button" onClick={() => setProfileStaff(s)} className="text-left cursor-pointer group" title="Open staff profile">
+                          <p className="text-sm font-black text-slate-900 group-hover:text-amber-700 group-hover:underline">{s.name}</p>
                           <p className="text-[11px] text-slate-500">{s.job_title || s.role}</p>
                           {s.email && <p className="text-[10px] text-slate-400">{s.email}</p>}
-                        </div>
+                          <p className="text-[10px] font-bold text-amber-700 mt-0.5">View / edit profile →</p>
+                        </button>
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase border ${s.active !== false ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-slate-100 text-slate-500 border-slate-200'}`}>
                           {s.role}
                         </span>
                       </div>
                       <div className="flex flex-wrap gap-1">
                         {pills.map((p) => (
-                          <span key={p.k} className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${p.ok ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-white text-slate-400 border-slate-200'}`}>
+                          <span key={p.k} title={p.title} className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${pillTone[p.tone]}`}>
                             {p.k}
                           </span>
                         ))}

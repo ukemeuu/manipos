@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { SlideOverDrawer } from './SlideOverDrawer';
+import { StaffProfileEditor } from './StaffProfileEditor';
 
 export const MANIPOS_8_MODULES = [
   { id: 'orders', label: 'Orders & Live Dispatch' },
@@ -80,6 +81,7 @@ export function TeamRolesAndAccountView({
     }
   });
   const [staffTypeFilter, setStaffTypeFilter] = useState('all');
+  const [profileStaff, setProfileStaff] = useState(null);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
 
@@ -406,7 +408,9 @@ export function TeamRolesAndAccountView({
                     <tr key={st.id}>
                       <td className="py-3 px-4 font-bold text-slate-900">
                         <div className="inline-flex items-center gap-2">
-                          <span>{st.name}</span>
+                          <button type="button" onClick={() => setProfileStaff(st)} className="cursor-pointer hover:text-amber-700 hover:underline text-left" title="Open staff profile">
+                            {st.name}
+                          </button>
                           <button
                             type="button"
                             onClick={async () => {
@@ -575,6 +579,18 @@ export function TeamRolesAndAccountView({
             </div>
           </div>
         </div>
+      )}
+
+      {profileStaff && (
+        <StaffProfileEditor
+          staff={profileStaff}
+          restaurantId={restaurantId}
+          onClose={() => setProfileStaff(null)}
+          onSaved={async () => {
+            setProfileStaff(null);
+            await onStaffUpdated?.();
+          }}
+        />
       )}
 
       {/* ROLE CREATE / EDIT DRAWER */}
