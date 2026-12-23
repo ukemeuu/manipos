@@ -714,19 +714,24 @@ export function HrAndStaffPortalView({
 
   const printStaffIdCard = async (member) => {
     let m = member || selfProfile || { name: actorName, role: staffUser?.role, staff_code: 'STF-MANI', job_title: 'Team Member' };
-    // Fetch the full staff row (photo, hire date) when only a list row is known.
+    // Fetch the full staff row (photo, hire date, staff code) — list rows
+    // from RPCs may not carry them. Try staff id, then auth_uid, then email.
     const memberId = m.id || (member ? null : actorId);
-    if (memberId && restaurantId) {
+    const memberEmail = m.email || actorEmail;
+    if (restaurantId && (memberId || memberEmail)) {
       try {
         setTenantContext(restaurantId);
-        const { data: fresh } = await supabase
-          .from('staff_access')
-          .select('name, avatar_url, hire_date, job_title, role, staff_code')
-          .eq('id', memberId)
-          .eq('restaurant_id', restaurantId)
-          .limit(1)
-          .maybeSingle();
-        if (fresh) m = { ...m, ...fresh };
+        const lookups = [];
+        if (memberId) lookups.push(supabase.from('staff_access').select('*').eq('restaurant_id', restaurantId).eq('id', memberId).limit(1).maybeSingle());
+        if (memberId) lookups.push(supabase.from('staff_access').select('*').eq('restaurant_id', restaurantId).eq('auth_uid', memberId).limit(1).maybeSingle());
+        if (memberEmail) lookups.push(supabase.from('staff_access').select('*').eq('restaurant_id', restaurantId).ilike('email', memberEmail).limit(1).maybeSingle());
+        for (const lookup of lookups) {
+          const { data: fresh } = await lookup;
+          if (fresh) {
+            m = { ...m, ...fresh };
+            break;
+          }
+        }
       } catch (_) {}
     }
     const resolvedName = m.name || m.full_name || selfProfile?.name || actorName || 'Staff Member';

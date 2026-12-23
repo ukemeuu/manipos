@@ -263,7 +263,15 @@ export function StaffProfileEditor({ staff, restaurantId, onClose, onSaved, onRe
           {onPrintIdCard && (
             <button
               type="button"
-              onClick={() => onPrintIdCard({ ...staff, ...form })}
+              onClick={() =>
+                onPrintIdCard({
+                  ...staff,
+                  ...form,
+                  hire_date: form.hire_date || staff.hire_date,
+                  avatar_url: form.avatar_url || staff.avatar_url,
+                  staff_code: form.staff_code || staff.staff_code,
+                })
+              }
               className="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-black text-[11px] font-black cursor-pointer shrink-0"
               title="Print this staff member's ID card"
             >

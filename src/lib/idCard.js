@@ -39,7 +39,13 @@ export function resolveIdCardDesign(settingsRow = {}, tenantName = '', tenantLog
 export function buildStaffIdCardHtml(member = {}, design = {}) {
   const name = String(member.name || member.full_name || 'Staff Member').trim() || 'Staff Member';
   const roleLabel = String(member.job_title || member.role || 'Staff').trim().toUpperCase();
-  const staffCode = String(member.staff_code || (member.id ? String(member.id).slice(0, 8).toUpperCase() : 'MANI-STAFF'));
+  const uuid8 = (v) => (/^[0-9a-f]{8}/i.test(String(v || '')) ? String(v).slice(0, 8).toUpperCase() : '');
+  const staffCode =
+    String(member.staff_code || '').trim().toUpperCase() ||
+    uuid8(member.source_poj_user_id) ||
+    uuid8(member.auth_uid) ||
+    uuid8(member.id) ||
+    'MANI-STAFF';
   const hireDateRaw = member.hire_date
     ? String(member.hire_date).slice(0, 10)
     : member.created_at
@@ -82,7 +88,7 @@ export function buildStaffIdCardHtml(member = {}, design = {}) {
         <div style="font-size:23px;font-weight:900;line-height:1.1;word-break:break-word;">${esc(name.toUpperCase())}</div>
         <div style="display:inline-block;margin-top:7px;background:#111111;color:#FBBF24;font-size:11px;font-weight:900;letter-spacing:1.5px;padding:5px 10px;border-radius:999px;-webkit-print-color-adjust:exact;print-color-adjust:exact;">${esc(roleLabel)}</div>
         <div style="font-size:11px;font-weight:700;opacity:.8;margin-top:10px;letter-spacing:.4px;">EMPLOYED SINCE: ${esc(hireDate)}</div>
-        <div style="font-size:11px;font-weight:700;opacity:.8;letter-spacing:.4px;">ID: ${esc(staffCode)}</div>
+        <div style="font-size:11px;font-weight:700;opacity:.8;letter-spacing:.4px;">STAFF · ID: ${esc(staffCode)}</div>
       </div>
     </div>
     ${address ? `<div style="padding:8px 20px 16px;font-size:9.5px;font-weight:800;letter-spacing:1.2px;opacity:.78;">${esc(address.toUpperCase())}</div>` : '<div style="height:10px;"></div>'}
