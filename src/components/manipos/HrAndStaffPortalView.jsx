@@ -25,6 +25,7 @@ import {
 import { supabase } from '../../lib/supabase';
 import { generateRequestPDF } from '../../lib/pdfGenerator';
 import { StaffProfileEditor, docExpiryStatus } from './StaffProfileEditor';
+import { resolveIdCardDesign, printStaffIdCard as printIdCardDoc, buildStaffIdCardHtml } from '../../lib/idCard';
 
 const DEFAULT_CHECKLIST_ITEMS = [
   'Sanitize prep counters & handwash stations',
@@ -237,6 +238,16 @@ export function HrAndStaffPortalView({
     advance_min_tenure_months: 0,
   });
   const [doctorNoteFile, setDoctorNoteFile] = useState(null);
+  const [idCardSettings, setIdCardSettings] = useState({
+    id_card_business_name: '',
+    id_card_address: '',
+    id_card_bg_color: '#FBBF24',
+    id_card_accent_color: '#F59E0B',
+    id_card_text_color: '#111111',
+    id_card_subtitle: '',
+    id_card_show_logo: true,
+  });
+  const [tenantLogoUrl, setTenantLogoUrl] = useState('');
   const [loanForm, setLoanForm] = useState({ amount: '', installments_months: 3, repayment_plan: 'Monthly Payroll Deduction', reason: '' });
   const [warnForm, setWarnForm] = useState({ staff_name: '', severity: '1st Written Warning', reason: '', details: '' });
   const [docForm, setDocForm] = useState({
@@ -314,6 +325,34 @@ export function HrAndStaffPortalView({
           loan_min_tenure_months: policyRow.loan_min_tenure_months ?? prev.loan_min_tenure_months,
           advance_min_tenure_months: policyRow.advance_min_tenure_months ?? prev.advance_min_tenure_months,
         }));
+      }
+
+      try {
+        const [{ data: settingsRow }, { data: restRow }] = await Promise.all([
+          supabase
+            .from('restaurant_settings')
+            .select('id_card_business_name, id_card_address, id_card_bg_color, id_card_accent_color, id_card_text_color, id_card_subtitle, id_card_show_logo, logo_url, address')
+            .eq('restaurant_id', restaurantId)
+            .limit(1)
+            .maybeSingle(),
+          supabase.from('restaurants').select('logo_url, name').eq('id', restaurantId).limit(1).maybeSingle(),
+        ]);
+        if (restRow?.logo_url) setTenantLogoUrl(restRow.logo_url);
+        if (settingsRow) {
+          setIdCardSettings((prev) => ({
+            ...prev,
+            id_card_business_name: settingsRow.id_card_business_name || prev.id_card_business_name,
+            id_card_address: settingsRow.id_card_address || settingsRow.address || prev.id_card_address,
+            id_card_bg_color: settingsRow.id_card_bg_color || prev.id_card_bg_color,
+            id_card_accent_color: settingsRow.id_card_accent_color || prev.id_card_accent_color,
+            id_card_text_color: settingsRow.id_card_text_color || prev.id_card_text_color,
+            id_card_subtitle: settingsRow.id_card_subtitle || prev.id_card_subtitle,
+            id_card_show_logo: settingsRow.id_card_show_logo !== false,
+            logo_url: settingsRow.logo_url || '',
+          }));
+        }
+      } catch (_) {
+        // ID card design settings are optional until migration 20261223 is applied.
       }
 
       let profLoaded = false;
@@ -520,6 +559,32 @@ export function HrAndStaffPortalView({
     }
   };
 
+  const saveIdCardDesign = async (e) => {
+    e.preventDefault();
+    if (!restaurantId || !isAdminMode) return;
+    setSaving(true);
+    try {
+      const payload = {
+        restaurant_id: restaurantId,
+        id_card_business_name: String(idCardSettings.id_card_business_name || '').trim() || null,
+        id_card_address: String(idCardSettings.id_card_address || '').trim() || null,
+        id_card_bg_color: idCardSettings.id_card_bg_color || '#FBBF24',
+        id_card_accent_color: idCardSettings.id_card_accent_color || '#F59E0B',
+        id_card_text_color: idCardSettings.id_card_text_color || '#111111',
+        id_card_subtitle: String(idCardSettings.id_card_subtitle || '').trim() || null,
+        id_card_show_logo: Boolean(idCardSettings.id_card_show_logo),
+      };
+      const { error } = await supabase.from('restaurant_settings').upsert([payload], { onConflict: 'restaurant_id' });
+      if (error) throw error;
+      setNotice('Staff ID card design saved for this restaurant.');
+      await loadAll();
+    } catch (err) {
+      setNotice(err.message || 'Could not save the ID card design. Apply migration 20261223 first.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleSaveSignature = async (signatureDataUrl) => {
     if (!signingDoc || !restaurantId) return;
     setSaving(true);
@@ -647,17 +712,38 @@ export function HrAndStaffPortalView({
     );
   };
 
-  const printStaffIdCard = (member) => {
-    const m = member || selfProfile || { name: actorName, role: staffUser?.role, staff_code: 'STF-MANI', job_title: 'Team Member' };
-    printHtmlDocument(
-      `ID Card - ${m.name}`,
-      `<div style="max-width:340px;margin:20px auto;border:2px solid #0b3b24;border-radius:18px;padding:24px;text-align:center">
-        <p style="font-size:11px;font-weight:900;letter-spacing:2px;color:#0b3b24;text-transform:uppercase">${restaurantName}</p>
-        <div style="width:76px;height:76px;border-radius:50%;background:#0b3b24;color:#fff;font-size:28px;font-weight:900;display:flex;align-items:center;justify-content:center;margin:14px auto">${String(m.name || 'S').slice(0, 1).toUpperCase()}</div>
-        <h2 style="margin:4px 0">${m.name}</h2>
-        <p style="margin:0;color:#475569;font-weight:700;font-size:13px">${m.job_title || String(m.role || 'Staff').toUpperCase()}</p>
-        <p style="margin:10px 0 0;font-family:monospace;font-size:12px;background:#f1f5f9;padding:6px;border-radius:8px">ID: ${m.staff_code || String(m.id || '').slice(0, 8).toUpperCase() || 'MANI-STAFF'}</p>
-      </div>`
+  const printStaffIdCard = async (member) => {
+    let m = member || selfProfile || { name: actorName, role: staffUser?.role, staff_code: 'STF-MANI', job_title: 'Team Member' };
+    // Fetch the full staff row (photo, hire date) when only a list row is known.
+    const memberId = m.id || (member ? null : actorId);
+    if (memberId && restaurantId) {
+      try {
+        const { data: fresh } = await supabase
+          .from('staff_access')
+          .select('name, avatar_url, hire_date, job_title, role, staff_code')
+          .eq('id', memberId)
+          .eq('restaurant_id', restaurantId)
+          .limit(1)
+          .maybeSingle();
+        if (fresh) m = { ...m, ...fresh };
+      } catch (_) {}
+    }
+    const resolvedName = m.name || m.full_name || selfProfile?.name || actorName || 'Staff Member';
+    const design = resolveIdCardDesign(
+      { ...idCardSettings, logo_url: idCardSettings.logo_url || tenantLogoUrl },
+      restaurantName,
+      tenantLogoUrl
+    );
+    printIdCardDoc(
+      {
+        ...m,
+        name: resolvedName,
+        job_title: m.job_title || selfProfile?.job_title || staffUser?.job_title || m.role,
+        staff_code: m.staff_code || selfProfile?.staff_code,
+        hire_date: m.hire_date || selfProfile?.hire_date,
+        avatar_url: m.avatar_url || selfProfile?.avatar_url || '',
+      },
+      design
     );
   };
 
@@ -810,6 +896,7 @@ export function HrAndStaffPortalView({
         <StaffProfileEditor
           staff={profileStaff}
           restaurantId={restaurantId}
+          onPrintIdCard={(m) => printStaffIdCard(m)}
           onClose={() => setProfileStaff(null)}
           onRefresh={async () => {
             await loadAll();
@@ -1159,6 +1246,7 @@ export function HrAndStaffPortalView({
             )}
           </div>
         ) : subTab === 'policies' && isAdminMode ? (
+          <>
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -1227,6 +1315,62 @@ export function HrAndStaffPortalView({
               </button>
             </div>
           </form>
+
+          <form onSubmit={saveIdCardDesign} className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
+            <div>
+              <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
+                <Shield size={16} className="text-amber-700" /> Staff ID Card Design — {restaurantName}
+              </h3>
+              <p className="text-xs text-slate-500 mt-1">
+                Customize how staff ID cards look when printed from a staff profile or the directory. Defaults to the ManiPOS orange-yellow style. The tenant logo (set in Storefront settings) appears on the card when “show logo” is on.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+              <label className="space-y-1.5">
+                <span className="font-bold text-slate-600">Business name on card</span>
+                <input type="text" value={idCardSettings.id_card_business_name} onChange={(e) => setIdCardSettings((p) => ({ ...p, id_card_business_name: e.target.value }))} placeholder="e.g. POT OF JOLLOF LTD" className="w-full border border-slate-200 rounded-xl px-3 py-2 font-bold" />
+              </label>
+              <label className="space-y-1.5">
+                <span className="font-bold text-slate-600">Subtitle (optional)</span>
+                <input type="text" value={idCardSettings.id_card_subtitle || ''} onChange={(e) => setIdCardSettings((p) => ({ ...p, id_card_subtitle: e.target.value }))} placeholder="e.g. STAFF IDENTIFICATION" className="w-full border border-slate-200 rounded-xl px-3 py-2 font-bold" />
+              </label>
+              <label className="space-y-1.5">
+                <span className="font-bold text-slate-600">Address on card</span>
+                <input type="text" value={idCardSettings.id_card_address} onChange={(e) => setIdCardSettings((p) => ({ ...p, id_card_address: e.target.value }))} placeholder="e.g. 1ST FLOOR MARALAL OASIS, HURLINGHAM, NAIROBI, KENYA" className="w-full border border-slate-200 rounded-xl px-3 py-2 font-bold" />
+              </label>
+              <label className="space-y-1.5">
+                <span className="font-bold text-slate-600">Background colour</span>
+                <input type="color" value={idCardSettings.id_card_bg_color || '#FBBF24'} onChange={(e) => setIdCardSettings((p) => ({ ...p, id_card_bg_color: e.target.value }))} className="w-full h-10 border border-slate-200 rounded-xl px-1 py-1 cursor-pointer bg-white" />
+              </label>
+              <label className="space-y-1.5">
+                <span className="font-bold text-slate-600">Accent / gradient colour</span>
+                <input type="color" value={idCardSettings.id_card_accent_color || '#F59E0B'} onChange={(e) => setIdCardSettings((p) => ({ ...p, id_card_accent_color: e.target.value }))} className="w-full h-10 border border-slate-200 rounded-xl px-1 py-1 cursor-pointer bg-white" />
+              </label>
+              <label className="space-y-1.5">
+                <span className="font-bold text-slate-600">Text colour</span>
+                <input type="color" value={idCardSettings.id_card_text_color || '#111111'} onChange={(e) => setIdCardSettings((p) => ({ ...p, id_card_text_color: e.target.value }))} className="w-full h-10 border border-slate-200 rounded-xl px-1 py-1 cursor-pointer bg-white" />
+              </label>
+            </div>
+            <label className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+              <input type="checkbox" checked={Boolean(idCardSettings.id_card_show_logo)} onChange={(e) => setIdCardSettings((p) => ({ ...p, id_card_show_logo: e.target.checked }))} className="accent-amber-500 w-4 h-4" />
+              Show tenant logo on ID cards
+            </label>
+            <div className="overflow-x-auto bg-slate-100 border border-slate-200 rounded-2xl p-2">
+              <div
+                style={{ transform: 'scale(0.72)', transformOrigin: 'top left', width: '640px', height: '210px' }}
+                dangerouslySetInnerHTML={{
+                  __html: buildStaffIdCardHtml(
+                    { name: 'Staff Name', job_title: 'Head Chef', staff_code: 'STAFF-001', hire_date: selfProfile?.hire_date || new Date().toISOString().slice(0, 10), avatar_url: '' },
+                    resolveIdCardDesign({ ...idCardSettings, logo_url: idCardSettings.logo_url || tenantLogoUrl }, restaurantName, tenantLogoUrl)
+                  ),
+                }}
+              />
+            </div>
+            <button type="submit" disabled={saving} className="px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-black text-xs font-black disabled:opacity-50">
+              {saving ? 'Saving…' : 'Save ID card design'}
+            </button>
+          </form>
+          </>
         ) : subTab === 'directory' && isAdminMode ? (
           <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">

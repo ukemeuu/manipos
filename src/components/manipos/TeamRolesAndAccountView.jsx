@@ -6,6 +6,7 @@ import {
 import { supabase } from '../../lib/supabase';
 import { SlideOverDrawer } from './SlideOverDrawer';
 import { StaffProfileEditor } from './StaffProfileEditor';
+import { resolveIdCardDesign, printStaffIdCard as printIdCardDoc } from '../../lib/idCard';
 
 export const MANIPOS_8_MODULES = [
   { id: 'orders', label: 'Orders & Live Dispatch' },
@@ -585,6 +586,7 @@ export function TeamRolesAndAccountView({
         <StaffProfileEditor
           staff={profileStaff}
           restaurantId={restaurantId}
+          onPrintIdCard={(m) => printIdCardDoc(m, resolveIdCardDesign(settings, restaurantName, settings?.logo_url || ''))}
           onClose={() => setProfileStaff(null)}
           onRefresh={async () => {
             await onStaffUpdated?.();

@@ -32,7 +32,7 @@ const STATUS_STYLES = {
 
 const ROLES = ['admin', 'manager', 'staff', 'employee', 'hr', 'cashier', 'waiter', 'chef', 'accountant', 'receiver', 'store_clerk', 'stock_controller', 'expense_clerk', 'kds'];
 
-export function StaffProfileEditor({ staff, restaurantId, onClose, onSaved, onRefresh }) {
+export function StaffProfileEditor({ staff, restaurantId, onClose, onSaved, onRefresh, onPrintIdCard }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploadingKey, setUploadingKey] = useState('');
@@ -59,6 +59,7 @@ export function StaffProfileEditor({ staff, restaurantId, onClose, onSaved, onRe
         const row = data || staff;
         if (cancelled) return;
         setForm({
+          avatar_url: row.avatar_url || '',
           name: row.name || '',
           email: row.email || '',
           phone: row.phone || '',
@@ -113,6 +114,26 @@ export function StaffProfileEditor({ staff, restaurantId, onClose, onSaved, onRe
     }
   };
 
+  const handlePhotoUpload = async (file) => {
+    if (!file || !staff?.id) return;
+    setUploadingKey('photo');
+    setNotice('');
+    try {
+      setTenantContext(restaurantId);
+      const safeName = String(file.name || 'photo').replace(/[^a-zA-Z0-9._-]/g, '-');
+      const path = `staff-photos/${restaurantId}/${staff.id}/avatar-${Date.now()}-${safeName}`;
+      const { error } = await supabase.storage.from('menu_images').upload(path, file, { upsert: true });
+      if (error) throw error;
+      const url = supabase.storage.from('menu_images').getPublicUrl(path).data.publicUrl;
+      setField('avatar_url', url);
+      setNotice('Photo uploaded — remember to Save profile to keep it on the ID card.');
+    } catch (err) {
+      setNotice(err.message || 'Photo upload failed.');
+    } finally {
+      setUploadingKey('');
+    }
+  };
+
   const handleSave = async (e) => {
     e.preventDefault();
     if (!String(form.name || '').trim()) {
@@ -131,6 +152,7 @@ export function StaffProfileEditor({ staff, restaurantId, onClose, onSaved, onRe
       // Preserve unrelated existing compliance keys (e.g. id_back_url).
       const mergedDocs = { ...docs, ...cleanDocs };
       const payload = {
+        avatar_url: String(form.avatar_url || '').trim() || null,
         name: String(form.name).trim(),
         email: String(form.email || '').trim().toLowerCase() || null,
         phone: String(form.phone || '').trim() || null,
@@ -238,6 +260,16 @@ export function StaffProfileEditor({ staff, restaurantId, onClose, onSaved, onRe
             <h3 className="text-base font-black text-slate-900">{loading ? 'Staff profile…' : form.name || 'Staff profile'}</h3>
             <p className="text-[11px] text-slate-400">{form.email || staff?.email || ''} · click a staff card in the directory to edit</p>
           </div>
+          {onPrintIdCard && (
+            <button
+              type="button"
+              onClick={() => onPrintIdCard({ ...staff, ...form })}
+              className="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-black text-[11px] font-black cursor-pointer shrink-0"
+              title="Print this staff member's ID card"
+            >
+              Print ID card
+            </button>
+          )}
           <button type="button" onClick={onClose} className="p-2 rounded-xl hover:bg-slate-100 text-slate-500 cursor-pointer" title="Close">
             <X size={18} />
           </button>
@@ -258,6 +290,29 @@ export function StaffProfileEditor({ staff, restaurantId, onClose, onSaved, onRe
 
             <div>
               <h4 className="text-xs font-black uppercase tracking-widest text-amber-700 mb-2.5">Personal &amp; role</h4>
+              <div className="flex flex-wrap items-center gap-3 mb-3 bg-slate-50 border border-slate-200 rounded-2xl p-3">
+                {form.avatar_url ? (
+                  <img src={form.avatar_url} alt="" className="w-16 h-16 rounded-2xl object-cover border border-slate-200 bg-white" />
+                ) : (
+                  <div className="w-16 h-16 rounded-2xl bg-slate-900 text-amber-400 flex items-center justify-center text-xl font-black">
+                    {String(form.name || 'S').slice(0, 1).toUpperCase()}
+                  </div>
+                )}
+                <div className="flex-1 min-w-[220px]">
+                  <label className={labelCls}>Staff photo (shown on ID card)</label>
+                  <input value={form.avatar_url || ''} onChange={(e) => setField('avatar_url', e.target.value)} placeholder="Paste photo URL…" className={inputCls} />
+                </div>
+                <label className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-900 text-white text-[11px] font-black cursor-pointer hover:bg-slate-700 shrink-0">
+                  {uploadingKey === 'photo' ? <Loader2 size={13} className="animate-spin" /> : <Upload size={13} />}
+                  Upload photo
+                  <input type="file" accept="image/*" className="hidden" onChange={(e) => handlePhotoUpload(e.target.files?.[0] || null)} />
+                </label>
+                {form.avatar_url && (
+                  <button type="button" onClick={() => setField('avatar_url', '')} className="px-3 py-2.5 rounded-xl border border-rose-200 text-rose-600 text-[11px] font-black cursor-pointer hover:bg-rose-50">
+                    Remove
+                  </button>
+                )}
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="sm:col-span-1">
                   <label className={labelCls}>Full name *</label>
