@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Boxes, Plus, Download, Upload, Search, AlertTriangle, Calendar, ArrowLeftRight,
   ClipboardCheck, ShoppingCart, Settings, ChefHat, BarChart3, Trash2, CheckCircle2,
-  X, Edit3, RefreshCw, PackageCheck, Receipt, MessageCircle, Eye, Palette, Archive, RotateCcw
+  X, Edit3, RefreshCw, PackageCheck, Receipt, MessageCircle, Eye, Palette, Archive, RotateCcw, Copy, Mail
 } from 'lucide-react';
 import jsPDF from 'jspdf';
 import { PojOperationsView } from './PojOperationsView';
@@ -111,6 +111,10 @@ export function ManiPosInventoryErpView({
   const [stockCounts, setStockCounts] = useState([]);
   const [transfers, setTransfers] = useState([]);
   const [purchaseOrders, setPurchaseOrders] = useState([]);
+  const [reorderTemplates, setReorderTemplates] = useState([]);
+  const [templateSupplier, setTemplateSupplier] = useState(null);
+  const [templateLines, setTemplateLines] = useState([]);
+  const [templateNotes, setTemplateNotes] = useState('');
   const [invSettings, setInvSettings] = useState({
     disable_menu_item_when_out_of_stock: false,
     auto_deduct_on_order: true,
@@ -535,6 +539,16 @@ export function ManiPosInventoryErpView({
       }
       if (!setRes.error && setRes.data) setInvSettings(setRes.data);
       if (!supRes.error && Array.isArray(supRes.data)) setLocalSuppliers(supRes.data);
+      try {
+        const tplRes = await supabase
+          .from('supplier_reorder_templates')
+          .select('*')
+          .eq('restaurant_id', restaurantId)
+          .order('supplier_name', { ascending: true });
+        if (!tplRes.error) setReorderTemplates(tplRes.data || []);
+      } catch (_) {
+        // Template table may not exist on older deployments yet.
+      }
     } catch (err) {
       console.warn('Inventory ERP load note:', err);
     } finally {
@@ -1361,6 +1375,267 @@ export function ManiPosInventoryErpView({
       await loadAll();
     } catch (err) {
       alert('Failed to delete Purchase Order: ' + (err?.message || err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const createPurchaseOrder = async ({ supplierName, lines, orderDate, expectedDate, notes, storeId, isTaxable, taxRate }) => {
+    const cleanLines = (lines || []).filter((l) => Number(l.ordered_qty || 0) > 0);
+    if (!cleanLines.length) throw new Error('No order lines to save.');
+    const itemsTotal = cleanLines.reduce((s, l) => s + Number(l.ordered_qty || 0) * Number(l.unit_cost || 0), 0);
+    const rate = isTaxable ? Number(taxRate || 0) : 0;
+    const taxAmount = rate ? Math.round(itemsTotal * (rate / 100) * 100) / 100 : 0;
+    const basePayload = {
+      restaurant_id: restaurantId,
+      po_number: `PO-${Date.now().toString().slice(-6)}`,
+      supplier_name: supplierName || 'General Supplier',
+      store_id: storeId || selectedStoreId || null,
+      status: 'ordered',
+      total_cost: itemsTotal + taxAmount,
+      order_date: orderDate,
+      created_at: new Date(`${orderDate}T12:00:00`).toISOString(),
+      expected_date: expectedDate || null,
+      notes: notes || null,
+      created_by: staffName,
+      is_taxable: Boolean(isTaxable),
+      tax_rate: rate,
+      tax_amount: taxAmount,
+    };
+    const optionalCols = ['order_date', 'notes', 'is_taxable', 'tax_rate', 'tax_amount'];
+    let working = { ...basePayload };
+    let poData = null;
+    let poErr = null;
+    for (let i = 0; i <= optionalCols.length; i += 1) {
+      const res = await supabase.from('purchase_orders').insert([working]).select('*').single();
+      poData = res.data;
+      poErr = res.error;
+      if (!poErr) break;
+      const msg = String(poErr.message || '').toLowerCase();
+      const missingCol = optionalCols.find((c) => c in working && msg.includes(c));
+      if (!missingCol) break;
+      const next = { ...working };
+      delete next[missingCol];
+      working = next;
+    }
+    if (poErr) throw poErr;
+    const itemsRows = cleanLines.map((l) => ({
+      purchase_order_id: poData.id,
+      inventory_item_id: l.inventory_item_id || null,
+      item_name: l.item_name,
+      unit: l.unit || '',
+      ordered_qty: Number(l.ordered_qty || 0),
+      received_qty: 0,
+      unit_cost: Number(l.unit_cost || 0),
+      line_total: Number(l.ordered_qty || 0) * Number(l.unit_cost || 0),
+    }));
+    const { error: itemsErr } = await supabase.from('purchase_order_items').insert(itemsRows);
+    if (itemsErr) throw itemsErr;
+    const { data: fullPo } = await supabase
+      .from('purchase_orders')
+      .select('*, purchase_order_items (*)')
+      .eq('id', poData.id)
+      .single();
+    return fullPo || { ...poData, purchase_order_items: itemsRows };
+  };
+
+  const sharePoByEmail = async (po) => {
+    if (!po?.id) return { ok: false, error: 'PO not found.' };
+    try {
+      const pdfResult = await downloadPoPdf(po, { download: false });
+      const pdfBase64 = pdfResult?.doc?.output ? String(pdfResult.doc.output('datauristring')).split(',')[1] : null;
+      const sup = localSuppliers.find(
+        (s) => String(s.name || '').trim().toLowerCase() === String(po.supplier_name || '').trim().toLowerCase()
+      );
+      const { data, error } = await supabase.functions.invoke('send-po-email', {
+        body: {
+          restaurant_id: restaurantId,
+          po_id: po.id,
+          supplier_email: sup?.email || undefined,
+          pdf_base64: pdfBase64,
+          pdf_filename: pdfResult?.fileName || undefined,
+        },
+      });
+      if (error) throw error;
+      if (data && data.ok === false) return { ok: false, error: data.error || 'Email failed.' };
+      return { ok: true, sent: data?.sent ?? 0 };
+    } catch (err) {
+      return { ok: false, error: err?.message || 'Email failed.' };
+    }
+  };
+
+  const handleDuplicatePo = async (po) => {
+    if (!po?.id || !restaurantId) return;
+    const lines = getPoLines(po);
+    if (!lines.length) {
+      setNotice('This PO has no lines to duplicate.');
+      return;
+    }
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const dateInput = window.prompt(`Duplicate PO ${po.po_number || ''} for which date? (YYYY-MM-DD)`, todayStr);
+    if (!dateInput) return;
+    const orderDate = dateInput.trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(orderDate)) {
+      setNotice('Please enter the date as YYYY-MM-DD (e.g. 2026-12-23).');
+      return;
+    }
+    const expectedDate = new Date(`${orderDate}T12:00:00`);
+    expectedDate.setDate(expectedDate.getDate() + 2);
+    if (!window.confirm(`Create a new PO for ${po.supplier_name} dated ${orderDate} with the same ${lines.length} line(s) and quantities?`)) return;
+    setSaving(true);
+    setTenantContext(restaurantId);
+    try {
+      const newPo = await createPurchaseOrder({
+        supplierName: po.supplier_name,
+        lines: lines.map((l) => ({
+          inventory_item_id: l.inventory_item_id || null,
+          item_name: l.item_name,
+          unit: l.unit,
+          ordered_qty: l.ordered_qty,
+          unit_cost: l.unit_cost,
+        })),
+        orderDate,
+        expectedDate: expectedDate.toISOString().slice(0, 10),
+        notes: po.notes || null,
+        storeId: po.store_id,
+        isTaxable: po.is_taxable,
+        taxRate: po.tax_rate,
+      });
+      setNotice(`Duplicated as Purchase Order ${newPo.po_number} dated ${orderDate}.`);
+      setViewingPo(newPo);
+      await loadAll();
+    } catch (err) {
+      setNotice(err.message || 'Could not duplicate the PO.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const findReorderTemplate = (supplierName) =>
+    reorderTemplates.find(
+      (t) => String(t.supplier_name || '').trim().toLowerCase() === String(supplierName || '').trim().toLowerCase()
+    ) || null;
+
+  const openTemplateEditor = (supplier) => {
+    if (!supplier) return;
+    const existing = findReorderTemplate(supplier.name);
+    if (existing && Array.isArray(existing.lines) && existing.lines.length) {
+      setTemplateLines(
+        existing.lines.map((l) => ({
+          inventory_item_id: l.inventory_item_id || '',
+          item_name: l.item_name || '',
+          unit: l.unit || '',
+          ordered_qty: l.ordered_qty ?? '',
+          unit_cost: l.unit_cost ?? '',
+        }))
+      );
+      setTemplateNotes(existing.notes || '');
+    } else {
+      const lastPo = purchaseOrders.find(
+        (p) => String(p.supplier_name || '').trim().toLowerCase() === String(supplier.name || '').trim().toLowerCase()
+      );
+      const seedLines = lastPo
+        ? getPoLines(lastPo).map((l) => ({
+            inventory_item_id: l.inventory_item_id || '',
+            item_name: l.item_name || '',
+            unit: l.unit || '',
+            ordered_qty: l.ordered_qty ?? '',
+            unit_cost: l.unit_cost ?? '',
+          }))
+        : [];
+      setTemplateLines(seedLines.length ? seedLines : [{ inventory_item_id: '', item_name: '', unit: '', ordered_qty: '', unit_cost: '' }]);
+      setTemplateNotes('');
+    }
+    setTemplateSupplier(supplier);
+  };
+
+  const saveReorderTemplate = async () => {
+    if (!templateSupplier || !restaurantId) return;
+    const cleanLines = templateLines
+      .filter((l) => String(l.item_name || '').trim() && Number(l.ordered_qty || 0) > 0)
+      .map((l) => ({
+        inventory_item_id: l.inventory_item_id || null,
+        item_name: String(l.item_name).trim(),
+        unit: l.unit || '',
+        ordered_qty: Number(l.ordered_qty || 0),
+        unit_cost: Number(l.unit_cost || 0),
+      }));
+    if (!cleanLines.length) {
+      setNotice('Add at least one recurring item with a quantity.');
+      return;
+    }
+    setSaving(true);
+    try {
+      setTenantContext(restaurantId);
+      const existing = findReorderTemplate(templateSupplier.name);
+      const payload = {
+        restaurant_id: restaurantId,
+        supplier_id: templateSupplier.id || null,
+        supplier_name: templateSupplier.name,
+        lines: cleanLines,
+        notes: templateNotes.trim() || null,
+        is_active: true,
+        created_by: staffName,
+        updated_at: new Date().toISOString(),
+      };
+      const res = existing
+        ? await supabase.from('supplier_reorder_templates').update(payload).eq('id', existing.id).eq('restaurant_id', restaurantId).select('*').single()
+        : await supabase.from('supplier_reorder_templates').insert([payload]).select('*').single();
+      if (res.error) throw res.error;
+      setReorderTemplates((prev) => {
+        const others = prev.filter((t) => t.id !== res.data.id);
+        return [...others, res.data].sort((a, b) => String(a.supplier_name).localeCompare(String(b.supplier_name)));
+      });
+      setNotice(`Recurring reorder quantities saved for ${templateSupplier.name}. Use “Reorder now” anytime to autogenerate the PO.`);
+    } catch (err) {
+      setNotice(err.message || 'Could not save the recurring reorder quantities.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleReorderNow = async (supplier) => {
+    if (!supplier || !restaurantId) return;
+    const template = findReorderTemplate(supplier.name);
+    if (!template || !Array.isArray(template.lines) || !template.lines.length) {
+      openTemplateEditor(supplier);
+      setNotice(`Set ${supplier.name}'s recurring quantities first, then hit Reorder now.`);
+      return;
+    }
+    const lines = template.lines.map((l) => ({
+      inventory_item_id: l.inventory_item_id || null,
+      item_name: l.item_name,
+      unit: l.unit || '',
+      ordered_qty: Number(l.ordered_qty || 0),
+      unit_cost: Number(l.unit_cost || 0),
+    }));
+    const estimated = lines.reduce((s, l) => s + l.ordered_qty * l.unit_cost, 0);
+    if (!window.confirm(`Reorder from ${supplier.name} now?\n\n${lines.length} recurring item(s) · est. KES ${estimated.toLocaleString()}\n\nA PO will be autogenerated and shared with the supplier by email${supplier.phone ? ' and WhatsApp' : ''}.`)) return;
+    setSaving(true);
+    setTenantContext(restaurantId);
+    try {
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const expected = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
+      const newPo = await createPurchaseOrder({
+        supplierName: supplier.name,
+        lines,
+        orderDate: todayStr,
+        expectedDate: expected,
+        notes: template.notes || null,
+        storeId: selectedStoreId || null,
+      });
+      setNotice(`Purchase Order ${newPo.po_number} generated for ${supplier.name}. Sharing with supplier…`);
+      await loadAll();
+      const emailResult = await sharePoByEmail(newPo);
+      if (supplier.phone) {
+        await sendPoViaWhatsApp(newPo).catch(() => {});
+      }
+      setNotice(
+        `Purchase Order ${newPo.po_number} created for ${supplier.name}. Email: ${emailResult.ok ? 'sent to supplier' : `failed (${emailResult.error})`}${supplier.phone ? ' · WhatsApp share opened' : ' · no supplier phone for WhatsApp'}.`
+      );
+      setViewingPo(newPo);
+    } catch (err) {
+      setNotice(err.message || 'Could not generate the reorder PO.');
     } finally {
       setSaving(false);
     }
@@ -2930,6 +3205,27 @@ export function ManiPosInventoryErpView({
                                 </button>
                                 <button
                                   type="button"
+                                  onClick={() => handleDuplicatePo(po)}
+                                  disabled={saving}
+                                  className="px-2 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                                  title="Duplicate this PO (same lines/quantities, new date)"
+                                >
+                                  <Copy size={12} /> Duplicate
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    const result = await sharePoByEmail(po);
+                                    setNotice(result.ok ? `Purchase Order ${po.po_number} emailed to supplier.` : `Could not email PO: ${result.error}`);
+                                  }}
+                                  disabled={saving}
+                                  className="px-2 py-1 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-700 font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                                  title="Email PO (PDF attached) to supplier"
+                                >
+                                  <Mail size={12} /> Email
+                                </button>
+                                <button
+                                  type="button"
                                   onClick={() => openEditPo(po)}
                                   className="px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold inline-flex items-center gap-1 cursor-pointer"
                                   title="Edit PO"
@@ -3062,7 +3358,24 @@ export function ManiPosInventoryErpView({
                       {s.address ? ` · ${s.address}` : ''}
                     </p>
                   </div>
-                  <div className="inline-flex items-center gap-1.5 shrink-0">
+                  <div className="inline-flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+                    <button
+                      type="button"
+                      onClick={() => openTemplateEditor(s)}
+                      className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold inline-flex items-center gap-1 cursor-pointer"
+                      title="Set recurring restock quantities for this supplier"
+                    >
+                      <RefreshCw size={12} /> Recurring qty
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleReorderNow(s)}
+                      disabled={saving}
+                      className={`px-2.5 py-1 rounded-lg font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 ${findReorderTemplate(s.name) ? 'bg-amber-400 hover:bg-amber-300 text-black' : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200'}`}
+                      title={findReorderTemplate(s.name) ? 'Autogenerate a PO from recurring quantities and share it with the supplier' : 'Set recurring quantities first'}
+                    >
+                      <ShoppingCart size={12} /> Reorder now
+                    </button>
                     <button
                       type="button"
                       onClick={() => openEditSupplier(s)}
@@ -3083,6 +3396,121 @@ export function ManiPosInventoryErpView({
               ))}
               {localSuppliers.length === 0 && (
                 <p className="text-center text-slate-400 py-4">No suppliers yet. Click &quot;+ Add Supplier&quot; above.</p>
+              )}
+
+              {templateSupplier && (
+                <div className="mt-4 p-4 rounded-2xl border-2 border-amber-300 bg-amber-50/50 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-black text-slate-900 text-sm">
+                      Recurring restock quantities — {templateSupplier.name}
+                    </p>
+                    <button type="button" onClick={() => setTemplateSupplier(null)} className="text-slate-400 hover:text-slate-700 cursor-pointer" title="Close">
+                      <X size={16} />
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-slate-500">
+                    Save the usual quantities once. Hit <strong>Reorder now</strong> and a PO is autogenerated and shared with the supplier by email{templateSupplier.phone ? ' and WhatsApp' : ''}.
+                  </p>
+                  <div className="space-y-2">
+                    {templateLines.map((line, idx) => (
+                      <div key={idx} className="flex flex-wrap items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-2">
+                        <select
+                          value={line.inventory_item_id || ''}
+                          onChange={(e) => {
+                            const item = ingredients.find((i) => i.id === e.target.value);
+                            setTemplateLines((prev) =>
+                              prev.map((l, i) =>
+                                i === idx
+                                  ? {
+                                      ...l,
+                                      inventory_item_id: e.target.value,
+                                      item_name: item?.name || l.item_name,
+                                      unit: item?.unit || l.unit,
+                                      unit_cost: item?.cost_price ?? l.unit_cost,
+                                    }
+                                  : l
+                              )
+                            );
+                          }}
+                          className="flex-1 min-w-[180px] border border-slate-200 rounded-lg px-2 py-1.5 font-bold bg-white"
+                        >
+                          <option value="">Select item…</option>
+                          {ingredients.map((i) => (
+                            <option key={i.id} value={i.id}>{i.name} ({i.unit})</option>
+                          ))}
+                        </select>
+                        {!line.inventory_item_id && (
+                          <input
+                            type="text"
+                            value={line.item_name}
+                            onChange={(e) => setTemplateLines((prev) => prev.map((l, i) => (i === idx ? { ...l, item_name: e.target.value } : l)))}
+                            placeholder="Item name"
+                            className="w-36 border border-slate-200 rounded-lg px-2 py-1.5 font-bold"
+                          />
+                        )}
+                        <input
+                          type="number"
+                          step="any"
+                          min="0"
+                          value={line.ordered_qty}
+                          onChange={(e) => setTemplateLines((prev) => prev.map((l, i) => (i === idx ? { ...l, ordered_qty: e.target.value } : l)))}
+                          placeholder="Qty"
+                          className="w-20 border border-slate-200 rounded-lg px-2 py-1.5 font-bold text-right"
+                        />
+                        <span className="text-[11px] text-slate-400 font-bold">{line.unit || ''}</span>
+                        <input
+                          type="number"
+                          step="any"
+                          min="0"
+                          value={line.unit_cost}
+                          onChange={(e) => setTemplateLines((prev) => prev.map((l, i) => (i === idx ? { ...l, unit_cost: e.target.value } : l)))}
+                          placeholder="Unit cost"
+                          className="w-24 border border-slate-200 rounded-lg px-2 py-1.5 font-bold text-right"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setTemplateLines((prev) => prev.filter((_, i) => i !== idx))}
+                          className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 cursor-pointer"
+                          title="Remove line"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setTemplateLines((prev) => [...prev, { inventory_item_id: '', item_name: '', unit: '', ordered_qty: '', unit_cost: '' }])}
+                      className="px-3 py-2 rounded-xl border border-dashed border-slate-300 bg-white text-xs font-black hover:bg-slate-50 cursor-pointer"
+                    >
+                      + Add item
+                    </button>
+                    <input
+                      type="text"
+                      value={templateNotes}
+                      onChange={(e) => setTemplateNotes(e.target.value)}
+                      placeholder="Note for orders (optional)"
+                      className="flex-1 min-w-[180px] border border-slate-200 rounded-xl px-3 py-2 bg-white font-bold"
+                    />
+                    <button
+                      type="button"
+                      onClick={saveReorderTemplate}
+                      disabled={saving}
+                      className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-black hover:bg-slate-700 disabled:opacity-50 cursor-pointer"
+                    >
+                      {saving ? 'Saving…' : 'Save recurring quantities'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleReorderNow(templateSupplier)}
+                      disabled={saving}
+                      className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-black text-xs font-black inline-flex items-center gap-1 disabled:opacity-50 cursor-pointer"
+                    >
+                      <ShoppingCart size={13} /> Reorder now
+                    </button>
+                  </div>
+                </div>
               )}
             </div>
           ) : (

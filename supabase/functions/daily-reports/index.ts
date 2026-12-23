@@ -137,6 +137,7 @@ function computeCommission(orders: Array<Record<string, any>>) {
 function computeInventory(items: Array<Record<string, any>>) {
   const withValue = items.map((i) => ({
     name: String(i.name || "Item"),
+    category: String(i.category || "Other"),
     unit: String(i.unit || "units"),
     quantity: num(i.quantity),
     threshold: num(i.reorder_threshold),
@@ -365,8 +366,8 @@ function toBase64(ascii: string): string {
   return btoa(bin);
 }
 
-/** Dependency-free PDF styled like the pitch deck: dark slides, accent bar,
- *  KPI cards, and a closing-stock table with the reorder list highlighted. */
+/** Dependency-free PDF styled like a pitch deck: a cover slide, then one
+ *  slide per stock category (continued pages when a category is long). */
 function buildKitchenPdf(opts: {
   tenant: string;
   periodTitle: string;
@@ -400,18 +401,21 @@ function buildKitchenPdf(opts: {
     textOp(rightX - approxWidth(text, size, bold), y, size, bold, color, text);
   const trunc = (text: string, maxChars: number) => (text.length > maxChars ? `${text.slice(0, maxChars - 3)}...` : text);
 
-  // ---- paginate item rows (page 1 has header + KPI cards + summary) ----
-  const itemsPerFirstPage = 22;
-  const itemsPerPage = 40;
-  const rowPages: Array<typeof inventory.rows> = [];
-  let rest = [...inventory.rows];
-  rowPages.push(rest.slice(0, itemsPerFirstPage));
-  rest = rest.slice(itemsPerFirstPage);
-  while (rest.length) {
-    rowPages.push(rest.slice(0, itemsPerPage));
-    rest = rest.slice(itemsPerPage);
+  // ---- group items by category -------------------------------------------
+  const byCategory = new Map<string, typeof inventory.rows>();
+  for (const r of inventory.rows) {
+    const cat = String((r as any).category || "Other") || "Other";
+    const arr = byCategory.get(cat) || [];
+    arr.push(r);
+    byCategory.set(cat, arr);
   }
-  if (!rowPages.length) rowPages.push([]);
+  const categories = Array.from(byCategory.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+  const catStats = categories.map(([name, rows]) => ({
+    name,
+    rows,
+    value: rows.reduce((s, r) => s + r.value, 0),
+    reorder: rows.filter((r) => r.quantity <= r.threshold).length,
+  }));
 
   const objects: string[] = [];
   const addObj = (body: string) => {
@@ -430,81 +434,131 @@ function buildKitchenPdf(opts: {
     textOp(x + 14, y + 32, 17, true, AMBER_LT, trunc(value, 20)) +
     textOp(x + 14, y + 13, 9, false, GREY, label);
 
-  rowPages.forEach((pageRows, pageIdx) => {
-    let c = "";
-    // dark slide background + accent top bar
-    c += rectOp(0, 0, 595, 842, "0.067 0.067 0.067", null);
+  const pageFrame = (pageNum: number, totalPages: number) => {
+    let c = rectOp(0, 0, 595, 842, "0.067 0.067 0.067", null);
     c += rectOp(0, 832, 595, 10, ACCENT, null);
-    // header
-    c += textOp(40, 796, 22, true, WHITE, trunc(tenant.toUpperCase(), 42));
-    c += textOp(40, 776, 12, true, ACCENT, "KITCHEN REPORT - CLOSING STOCK");
-    c += textOp(40, 758, 11, false, GREY, `${periodTitle} report | ${periodLabel} | Generated ${new Date().toISOString().slice(0, 10)}`);
+    c += textOp(40, 26, 8, false, DARKGREY, trunc(`${tenant} | Kitchen Report | ${periodLabel} | ${pageNum}/${totalPages}`, 92));
+    return c;
+  };
 
-    let y = 742;
-    if (pageIdx === 0) {
-      const cardW = 161;
-      c += card(40, y, cardW, String(inventory.lines), "Stock lines");
-      c += card(40 + cardW + 14, y, cardW, money(inventory.closingValue), "Closing stock value");
-      c += card(40 + (cardW + 14) * 2, y, cardW, String(inventory.reorder.length), "Items to reorder");
-      y -= 58;
-      if (closing) {
-        y -= 34;
-        c += rectOp(40, y, 515, 26, PANEL, STROKE);
-        c += textOp(54, y + 9, 10.5, true, WHITE, trunc(`Submitted by ${closing.submitted_by_name || "Staff"} on ${closing.business_date || ""} | Variance ${money(closing.variance_value)}`, 86));
-      }
-      y -= 30;
-    } else {
-      y -= 6;
-    }
+  const tableHead = (y: number) => {
+    let c = rectOp(40, y - 6, 515, 22, "0.15 0.15 0.15", null);
+    c += textOp(48, y + 1, 9, true, GREY, "ITEM");
+    c += rightText(352, y + 1, 9, true, GREY, "REMAINING");
+    c += rightText(432, y + 1, 9, true, GREY, "THRESHOLD");
+    c += rightText(547, y + 1, 9, true, GREY, "VALUE");
+    return c;
+  };
 
-    // table header
-    const colItem = 40;
-    const colQtyR = 352;
-    const colThrR = 432;
-    const colValR = 555;
-    c += rectOp(40, y - 6, 515, 22, "0.15 0.15 0.15", null);
-    c += textOp(colItem + 8, y + 1, 9, true, GREY, "ITEM IN STORE");
-    c += rightText(colQtyR, y + 1, 9, true, GREY, "REMAINING");
-    c += rightText(colThrR, y + 1, 9, true, GREY, "THRESHOLD");
-    c += rightText(colValR - 8, y + 1, 9, true, GREY, "VALUE");
-    y -= 22;
-
-    pageRows.forEach((r, idx) => {
+  const itemRows = (rows: typeof inventory.rows, startY: number) => {
+    let c = "";
+    let y = startY;
+    rows.forEach((r, idx) => {
       const rowH = 17;
       y -= rowH;
       if (idx % 2 === 0) c += rectOp(40, y, 515, rowH, PANEL, null);
       const below = r.quantity <= r.threshold;
-      c += textOp(colItem + 8, y + 5, 9.5, false, below ? RED : WHITE, trunc(r.name, 46));
-      c += rightText(colQtyR, y + 5, 9.5, false, below ? RED : WHITE, `${r.quantity} ${r.unit}`);
-      c += rightText(colThrR, y + 5, 9.5, false, DARKGREY, String(r.threshold));
-      c += rightText(colValR - 8, y + 5, 9.5, false, WHITE, money(r.value));
+      c += textOp(48, y + 5, 9.5, false, below ? RED : WHITE, trunc(r.name, 44));
+      c += rightText(352, y + 5, 9.5, below, below ? RED : WHITE, `${r.quantity} ${r.unit}`);
+      c += rightText(432, y + 5, 9.5, false, DARKGREY, String(r.threshold));
+      c += rightText(547, y + 5, 9.5, false, WHITE, money(r.value));
+      if (below) c += textOp(372, y + 5, 7.5, true, RED, "REORDER");
     });
+    return { c, y };
+  };
 
-    // reorder section on the last page
-    if (pageIdx === rowPages.length - 1) {
-      y -= 26;
-      c += textOp(40, y, 13, true, ACCENT, "REORDER NEXT");
-      y -= 8;
-      c += rectOp(40, y - 2, 515, 1.5, STROKE, null);
+  // ---- build page content streams (know total count upfront) -------------
+  const ROWS_FIRST = 20;
+  const ROWS_NEXT = 36;
+  let totalPages = 1;
+  for (const cs of catStats) {
+    let remaining = cs.rows.length;
+    totalPages += 1;
+    remaining -= ROWS_FIRST;
+    while (remaining > 0) {
+      totalPages += 1;
+      remaining -= ROWS_NEXT;
+    }
+    if (cs.rows.length === 0) totalPages += 0;
+  }
+  if (!catStats.length) totalPages = 1;
+
+  const streams: string[] = [];
+  // Cover slide
+  {
+    let c = pageFrame(1, totalPages);
+    c += textOp(40, 770, 13, true, ACCENT, "CLOSING STOCK REPORT");
+    c += textOp(40, 724, 30, true, WHITE, trunc(tenant.toUpperCase(), 34));
+    c += textOp(40, 696, 13, false, GREY, `${periodTitle} report | ${periodLabel} | Generated ${new Date().toISOString().slice(0, 10)}`);
+    const cardW = 161;
+    c += card(40, 620, cardW, String(inventory.lines), "Stock lines");
+    c += card(40 + cardW + 14, 620, cardW, money(inventory.closingValue), "Closing stock value");
+    c += card(40 + (cardW + 14) * 2, 620, cardW, String(inventory.reorder.length), "Items to reorder");
+    let y = 592;
+    if (closing) {
+      y -= 34;
+      c += rectOp(40, y, 515, 26, PANEL, STROKE);
+      c += textOp(54, y + 9, 10.5, true, WHITE, trunc(`Submitted by ${closing.submitted_by_name || "Staff"} on ${closing.business_date || ""} | Variance ${money(closing.variance_value)}`, 86));
+    }
+    y -= 36;
+    c += textOp(40, y, 13, true, ACCENT, "CATEGORIES IN THIS REPORT");
+    y -= 14;
+    c += rectOp(40, y - 2, 515, 1.5, STROKE, null);
+    y -= 26;
+    for (const cs of catStats.slice(0, 22)) {
+      c += textOp(48, y, 11, false, WHITE, trunc(cs.name, 40));
+      c += rightText(547, y, 11, false, GREY, `${cs.rows.length} items | ${money(cs.value)}${cs.reorder ? ` | ${cs.reorder} reorder` : ""}`);
       y -= 18;
-      if (inventory.reorder.length) {
-        for (const r of inventory.reorder.slice(0, 18)) {
+    }
+    if (catStats.length > 22) {
+      c += textOp(48, y, 10, false, DARKGREY, `...and ${catStats.length - 22} more categories`);
+    }
+    streams.push(c);
+  }
+
+  // Category slides
+  let pageNum = 1;
+  for (const cs of catStats) {
+    let remainingRows = [...cs.rows];
+    let firstChunk = true;
+    while (remainingRows.length || firstChunk) {
+      pageNum += 1;
+      const capacity = firstChunk ? ROWS_FIRST : ROWS_NEXT;
+      const chunk = remainingRows.slice(0, capacity);
+      remainingRows = remainingRows.slice(capacity);
+      let c = pageFrame(pageNum, totalPages);
+      c += textOp(40, 796, 24, true, WHITE, trunc(cs.name.toUpperCase(), 38));
+      c += textOp(40, 773, 11, true, ACCENT, firstChunk ? "CATEGORY" : "CATEGORY (CONTINUED)");
+      c += textOp(40, 752, 11, false, GREY, `${cs.rows.length} items | ${money(cs.value)} | ${cs.reorder} to reorder`);
+      c += rectOp(40, 738, 515, 1.5, STROKE, null);
+      c += tableHead(722);
+      const rendered = itemRows(chunk, 716);
+      c += rendered.c;
+      let y = rendered.y;
+      if (!chunk.length) {
+        c += textOp(48, y - 18, 10.5, false, GREY, "No items in this category.");
+      }
+      const catReorder = cs.rows.filter((r) => r.quantity <= r.threshold);
+      if (!remainingRows.length && catReorder.length) {
+        y -= 30;
+        c += textOp(40, y, 12, true, RED, "REORDER FROM THIS CATEGORY");
+        y -= 20;
+        for (const r of catReorder.slice(0, 10)) {
           c += textOp(48, y, 10.5, true, RED, trunc(`! ${r.name} - ${r.quantity} ${r.unit} remaining (threshold ${r.threshold})`, 88));
           y -= 16;
         }
-        if (inventory.reorder.length > 18) {
-          c += textOp(48, y, 10.5, false, GREY, `...and ${inventory.reorder.length - 18} more item(s) at/below reorder level`);
-          y -= 16;
+        if (catReorder.length > 10) {
+          c += textOp(48, y, 10.5, false, GREY, `...and ${catReorder.length - 10} more below reorder level`);
         }
-      } else {
-        c += textOp(48, y, 10.5, false, GREY, "No items are below their reorder threshold.");
-        y -= 16;
       }
+      streams.push(c);
+      firstChunk = false;
+      if (!remainingRows.length) break;
     }
+  }
 
-    c += textOp(40, 26, 8, false, DARKGREY, trunc(`${tenant} | Kitchen Report | ${periodLabel} | Page ${pageIdx + 1}/${rowPages.length}`, 92));
-
-    const contentId = addObj(`<< /Length ${c.length} >>\nstream\n${c}endstream`);
+  streams.forEach((content) => {
+    const contentId = addObj(`<< /Length ${content.length} >>\nstream\n${content}endstream`);
     const pageId = addObj(
       `<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 595 842] /Contents ${contentId} 0 R /Resources << /Font << /F1 ${fontId} 0 R /F2 ${fontBoldId} 0 R >> >> >>`
     );
