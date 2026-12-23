@@ -14,7 +14,7 @@ import {
 } from './lib/tenant';
 import { loadTenant, getActiveTenantSlug, getMicrositeUrl } from './lib/tenantConfig';
 import { can } from './lib/permissions';
-import { isAdminAccount, isStaffPortalAccount, buildAppUrl } from './lib/posRouting';
+import { isAdminAccount, isStaffPortalAccount, canProcessOrders, buildAppUrl } from './lib/posRouting';
 import {
   writeActivePortalCookie,
   readActivePortalCookie,
@@ -1357,6 +1357,7 @@ function App() {
   })();
   const alarmRestaurantId =
     session &&
+    canProcessOrders(activeStaff) &&
     !tenantInfo.isGuestMicrosite &&
     currentRoute !== 'microsite' &&
     currentRoute !== 'feedback' &&

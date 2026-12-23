@@ -811,6 +811,10 @@ export function HrAndStaffPortalView({
           staff={profileStaff}
           restaurantId={restaurantId}
           onClose={() => setProfileStaff(null)}
+          onRefresh={async () => {
+            await loadAll();
+            await onStaffUpdated?.();
+          }}
           onSaved={async () => {
             setProfileStaff(null);
             await loadAll();

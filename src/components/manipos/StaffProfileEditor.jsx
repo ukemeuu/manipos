@@ -32,13 +32,16 @@ const STATUS_STYLES = {
 
 const ROLES = ['admin', 'manager', 'staff', 'employee', 'hr', 'cashier', 'waiter', 'chef', 'accountant', 'receiver', 'store_clerk', 'stock_controller', 'expense_clerk', 'kds'];
 
-export function StaffProfileEditor({ staff, restaurantId, onClose, onSaved }) {
+export function StaffProfileEditor({ staff, restaurantId, onClose, onSaved, onRefresh }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploadingKey, setUploadingKey] = useState('');
   const [notice, setNotice] = useState('');
   const [form, setForm] = useState({});
   const [docs, setDocs] = useState({});
+  const [showManualLeave, setShowManualLeave] = useState(false);
+  const [manualSaving, setManualSaving] = useState(false);
+  const [manualForm, setManualForm] = useState({ leave_type: 'Annual Leave', start_date: '', end_date: '', reason: '' });
 
   useEffect(() => {
     let cancelled = false;
@@ -161,6 +164,66 @@ export function StaffProfileEditor({ staff, restaurantId, onClose, onSaved }) {
       setNotice(err.message || 'Could not save the staff profile.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const manualDays = (() => {
+    if (!manualForm.start_date || !manualForm.end_date) return 0;
+    const diff = Math.round((new Date(manualForm.end_date) - new Date(manualForm.start_date)) / 86400000) + 1;
+    return diff > 0 ? diff : 0;
+  })();
+
+  const saveManualLeave = async (e) => {
+    e.preventDefault();
+    if (!staff?.id || !restaurantId) return;
+    if (!manualForm.start_date || !manualForm.end_date || manualDays <= 0) {
+      setNotice('Pick valid start and end dates for the manual leave.');
+      return;
+    }
+    setManualSaving(true);
+    setNotice('');
+    try {
+      setTenantContext(restaurantId);
+      let actor = 'Admin';
+      try {
+        actor = JSON.parse(localStorage.getItem('pin_staff_user') || '{}').name || actor;
+      } catch (_) {}
+      const dates = [];
+      const cursor = new Date(manualForm.start_date);
+      const last = new Date(manualForm.end_date);
+      let guard = 0;
+      while (cursor <= last && guard < 366) {
+        dates.push(cursor.toISOString().slice(0, 10));
+        cursor.setDate(cursor.getDate() + 1);
+        guard += 1;
+      }
+      const { error } = await supabase.from('leave_requests').insert([
+        {
+          restaurant_id: restaurantId,
+          staff_id: staff.id,
+          staff_name: form.name || staff.name || 'Staff',
+          staff_email: form.email || staff.email || null,
+          leave_type: manualForm.leave_type,
+          start_date: manualForm.start_date,
+          end_date: manualForm.end_date,
+          days_count: manualDays,
+          dates,
+          reason: manualForm.reason.trim()
+            ? `[Manual/offline entry] ${manualForm.reason.trim()}`
+            : '[Manual/offline entry] Leave taken offline, recorded by admin.',
+          status: 'Approved',
+          reviewed_by: `${actor} (manual entry)`,
+        },
+      ]);
+      if (error) throw error;
+      setManualForm({ leave_type: 'Annual Leave', start_date: '', end_date: '', reason: '' });
+      setShowManualLeave(false);
+      setNotice(`Manual leave recorded: ${manualDays} day(s) of ${manualForm.leave_type} approved — balances updated.`);
+      if (onRefresh) await onRefresh();
+    } catch (err) {
+      setNotice(err.message || 'Could not record the manual leave.');
+    } finally {
+      setManualSaving(false);
     }
   };
 
@@ -348,6 +411,54 @@ export function StaffProfileEditor({ staff, restaurantId, onClose, onSaved }) {
             </div>
           </div>
         )}
+
+        <div className="px-5 pb-5">
+          <div className="border border-dashed border-amber-300 rounded-2xl p-4 bg-amber-50/50 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-black text-slate-900">Manual / offline leave</p>
+                <p className="text-[11px] text-slate-500">Record leave this staff member already took offline. It saves as Approved and deducts from their balance immediately.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowManualLeave((v) => !v)}
+                className="px-3 py-2 rounded-xl bg-slate-900 text-white text-[11px] font-black cursor-pointer hover:bg-slate-700"
+              >
+                {showManualLeave ? 'Hide form' : 'Add manual leave'}
+              </button>
+            </div>
+            {showManualLeave && (
+              <form onSubmit={saveManualLeave} className="space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                  <select value={manualForm.leave_type} onChange={(e) => setManualForm((p) => ({ ...p, leave_type: e.target.value }))} className="border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold bg-white">
+                    <option>Annual Leave</option>
+                    <option>Sick Leave</option>
+                    <option>Compassionate Leave</option>
+                    <option>Maternity / Paternity</option>
+                    <option>Unpaid Leave</option>
+                  </select>
+                  <input type="date" required value={manualForm.start_date} onChange={(e) => setManualForm((p) => ({ ...p, start_date: e.target.value }))} className="border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold bg-white" />
+                  <input type="date" required value={manualForm.end_date} onChange={(e) => setManualForm((p) => ({ ...p, end_date: e.target.value }))} className="border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold bg-white" />
+                  <p className="text-xs font-bold text-slate-600 flex items-center">
+                    {manualDays > 0 ? `${manualDays} day(s)` : 'Pick dates'}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="text"
+                    value={manualForm.reason}
+                    onChange={(e) => setManualForm((p) => ({ ...p, reason: e.target.value }))}
+                    placeholder="Reason / note (optional)"
+                    className="flex-1 min-w-[200px] border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold bg-white"
+                  />
+                  <button type="submit" disabled={manualSaving || manualDays <= 0} className="px-4 py-2 rounded-xl bg-amber-400 text-black text-xs font-black disabled:opacity-50 cursor-pointer">
+                    {manualSaving ? 'Saving…' : 'Record as taken (Approved)'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
 
         <div className="flex items-center justify-end gap-2 px-5 py-4 border-t border-slate-100 sticky bottom-0 bg-white rounded-b-2xl">
           <button type="button" onClick={onClose} className="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-black hover:bg-slate-50 cursor-pointer">

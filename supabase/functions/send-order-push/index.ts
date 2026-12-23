@@ -161,9 +161,15 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: 'Invalid FIREBASE_SERVICE_ACCOUNT_JSON secret' }, 500);
     }
 
-    // Fetch all active device push tokens for this restaurant
-    const tokensRes = await fetch(
-      `${supabaseUrl}/rest/v1/device_push_tokens?restaurant_id=eq.${encodeURIComponent(restaurantId)}&is_active=eq.true&select=id,token,platform`,
+    // Only accounts granted order-processing rights receive order alerts:
+    // operational roles (cashier/waiter/manager/chef/kds…) or an explicit
+    // `view_orders` permission. HR/staff-portal accounts are excluded.
+    const ORDER_PROCESSOR_ROLES = new Set([
+      'admin', 'manager', 'supervisor', 'shift_supervisor', 'lead_cashier',
+      'cashier', 'waiter', 'front_desk', 'chef', 'kds',
+    ]);
+    const staffRes = await fetch(
+      `${supabaseUrl}/rest/v1/staff_access?restaurant_id=eq.${encodeURIComponent(restaurantId)}&active=eq.true&select=id,role,permissions`,
       {
         headers: {
           apikey: serviceKey,
@@ -171,9 +177,45 @@ Deno.serve(async (req) => {
         },
       }
     );
-    const tokens = (await tokensRes.json()) as Array<{ id: string; token: string; platform: string }>;
+    const staffRows = (await staffRes.json().catch(() => [])) as Array<Record<string, any>>;
+    const hasViewOrders = (perms: unknown): boolean => {
+      if (Array.isArray(perms)) return perms.map(String).includes('view_orders');
+      if (typeof perms === 'string') {
+        try {
+          const parsed = JSON.parse(perms);
+          return Array.isArray(parsed) && parsed.map(String).includes('view_orders');
+        } catch {
+          return perms.includes('view_orders');
+        }
+      }
+      return false;
+    };
+    const eligibleStaffIds = new Set(
+      (Array.isArray(staffRows) ? staffRows : [])
+        .filter(
+          (s) =>
+            ORDER_PROCESSOR_ROLES.has(String(s.role || '').toLowerCase().trim()) || hasViewOrders(s.permissions)
+        )
+        .map((s) => String(s.id))
+    );
+
+    // Fetch active device push tokens for this restaurant, then keep only
+    // devices belonging to order-processing accounts.
+    const tokensRes = await fetch(
+      `${supabaseUrl}/rest/v1/device_push_tokens?restaurant_id=eq.${encodeURIComponent(restaurantId)}&is_active=eq.true&select=id,token,platform,staff_id`,
+      {
+        headers: {
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`,
+        },
+      }
+    );
+    const allTokens = (await tokensRes.json()) as Array<{ id: string; token: string; platform: string; staff_id?: string }>;
+    const tokens = (Array.isArray(allTokens) ? allTokens : []).filter(
+      (t) => t.staff_id && eligibleStaffIds.has(String(t.staff_id))
+    );
     if (!Array.isArray(tokens) || tokens.length === 0) {
-      return jsonResponse({ success: true, sent: 0, reason: 'No active registered devices' });
+      return jsonResponse({ success: true, sent: 0, reason: 'No order-processing devices registered' });
     }
 
     const accessToken = await getFirebaseAccessToken(serviceAccount);

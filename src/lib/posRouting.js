@@ -110,6 +110,34 @@ export function resolveModuleForManiPosTab(tabParam = '') {
   return 'orders';
 }
 
+const ORDER_PROCESSOR_ROLES = new Set([
+  'manager',
+  'supervisor',
+  'shift_supervisor',
+  'lead_cashier',
+  'cashier',
+  'waiter',
+  'front_desk',
+  'chef',
+  'kds',
+]);
+
+/**
+ * Who may receive new-order notifications (alarm overlay + push): only
+ * accounts granted order-processing rights — front-of-house/kitchen
+ * operational roles, admins, or anyone explicitly granted `view_orders`.
+ * HR/staff-portal accounts (staff/employee/hr, accountants, stock clerks…)
+ * never receive order alerts.
+ */
+export function canProcessOrders(staffUser, permissions = []) {
+  if (!staffUser) return false;
+  if (isAdminAccount(staffUser)) return true;
+  const role = String(staffUser.role || '').toLowerCase().trim();
+  if (ORDER_PROCESSOR_ROLES.has(role)) return true;
+  const perms = Array.isArray(permissions) && permissions.length ? permissions : staffUser.permissions;
+  return Array.isArray(perms) && perms.includes('view_orders');
+}
+
 const MENU_ENABLED_STAFF_ROLES = new Set([
   'cashier',
   'waiter',
