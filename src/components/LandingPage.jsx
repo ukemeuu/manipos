@@ -31,6 +31,9 @@ import {
   Printer,
   ArrowUpRight,
   BadgeCheck,
+  Bike,
+  QrCode,
+  Share2,
 } from 'lucide-react';
 import { authenticateStaffLogin } from '../services/data/staffService';
 import { provisionTenant, slugify } from '../services/tenantProvisioning';
@@ -149,7 +152,10 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
   });
 
   useEffect(() => {
-    const openOnboarding = () => setShowOnboardModal(true);
+    const openOnboarding = () => {
+      setOnboardIntent('pos');
+      setShowOnboardModal(true);
+    };
     window.addEventListener('manipos:open-onboarding', openOnboarding);
     return () => window.removeEventListener('manipos:open-onboarding', openOnboarding);
   }, []);
@@ -163,6 +169,11 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
 
   // Self-Service Store Onboarding State
   const [showOnboardModal, setShowOnboardModal] = useState(false);
+  const [onboardIntent, setOnboardIntent] = useState('pos'); // 'pos' | 'delivery'
+  const openDeliveryOnboarding = () => {
+    setOnboardIntent('delivery');
+    setShowOnboardModal(true);
+  };
   const [showSignInModal, setShowSignInModal] = useState(false);
   const [signInStore, setSignInStore] = useState('');
   const [signInEmail, setSignInEmail] = useState('');
@@ -227,7 +238,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
         locations: onboardData.locationsCount,
         brands: onboardData.brandsCount,
         phone: onboardData.phone,
-        plan: onboardData.plan || 'growth',
+        plan: onboardIntent === 'delivery' ? 'delivery_only' : onboardData.plan || 'growth',
         cuisine: onboardData.cuisine || null,
         seedDemoData: true,
       });
@@ -1012,6 +1023,77 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
         </div>
       </section>
 
+      {/* ── DELIVERY ONLY (zero-commission) ── */}
+      <section id="delivery-only" className="py-24 px-6 border-t border-white/[0.05] bg-gradient-to-b from-amber-400/[0.06] to-transparent">
+        <div className="max-w-7xl mx-auto space-y-12">
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            className="text-center space-y-3"
+          >
+            <div className="inline-block bg-amber-400/10 text-amber-400 font-bold text-xs px-4 py-1.5 rounded-full uppercase tracking-wider border border-amber-400/20">
+              No POS? No problem
+            </div>
+            <h2 className="text-4xl sm:text-5xl font-black tracking-tight">Not interested in getting a POS right now?</h2>
+            <p className="text-white/50 text-lg max-w-3xl mx-auto font-medium">
+              Sign up for <span className="text-amber-400 font-bold">zero-commission delivery</span> instead. Onboard your menu, share your ordering link or QR code with customers to order from home, and process every order from your ManiPOS dashboard — no hardware, no commissions on your own channel.
+            </p>
+          </motion.div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {[
+              {
+                icon: <Utensils size={22} />,
+                step: 'Step 1',
+                title: 'Onboard your menu',
+                desc: 'Add your dishes, prices and photos in minutes. Your restaurant gets its own ordering page instantly — no POS terminal needed.',
+              },
+              {
+                icon: <QrCode size={22} />,
+                step: 'Step 2',
+                title: 'Share your QR code / link',
+                desc: 'Get a shareable QR code and URL for tables, packaging, WhatsApp and socials. Customers scan, browse and order from home.',
+              },
+              {
+                icon: <Bike size={22} />,
+                step: 'Step 3',
+                title: 'Process orders & Deliver Now',
+                desc: 'Orders land in your dashboard in real time. Tap “Deliver Now” and a Glovo On-Demand rider is automatically called for pickup.',
+              },
+            ].map((step, index) => (
+              <motion.div
+                key={step.title}
+                initial={{ opacity: 0, y: 24 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ delay: index * 0.08 }}
+                className="rounded-3xl border border-white/[0.08] bg-white/[0.03] p-7 space-y-4"
+              >
+                <div className="w-12 h-12 rounded-2xl bg-amber-400/15 text-amber-400 border border-amber-400/25 flex items-center justify-center">
+                  {step.icon}
+                </div>
+                <p className="text-[11px] font-black uppercase tracking-widest text-amber-400">{step.step}</p>
+                <h3 className="text-lg font-black text-white">{step.title}</h3>
+                <p className="text-sm font-medium text-white/45 leading-relaxed">{step.desc}</p>
+              </motion.div>
+            ))}
+          </div>
+
+          <div className="text-center space-y-3">
+            <button
+              onClick={openDeliveryOnboarding}
+              className="inline-flex items-center gap-2 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-sm px-8 py-4 rounded-2xl transition-all cursor-pointer shadow-lg shadow-amber-400/20"
+            >
+              <Share2 size={17} /> Sign up for zero-commission delivery
+            </button>
+            <p className="text-[11px] text-white/35 font-semibold">
+              No POS hardware · No commission on your own channel · Rider fees apply per Glovo On-Demand delivery
+            </p>
+          </div>
+        </div>
+      </section>
+
       {/* ── HARDWARE ── */}
       <section id="hardware" className="py-24 px-6 bg-white/[0.015] border-y border-white/[0.05]">
         <div className="max-w-7xl mx-auto space-y-10">
@@ -1394,9 +1476,13 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
               </button>
 
               <div className="space-y-1.5 mb-6">
-                <h3 className="text-2xl font-bold text-white tracking-tight">Set Up Your Restaurant Account</h3>
+                <h3 className="text-2xl font-bold text-white tracking-tight">
+                  {onboardIntent === 'delivery' ? 'Start Zero-Commission Delivery' : 'Set Up Your Restaurant Account'}
+                </h3>
                 <p className="text-slate-400 text-xs font-medium">
-                  Create your store profile, admin credentials, and initial register configuration.
+                  {onboardIntent === 'delivery'
+                    ? 'Create your restaurant account, add your menu, then share your ordering link/QR and process delivery orders from your dashboard. No POS hardware needed.'
+                    : 'Create your store profile, admin credentials, and initial register configuration.'}
                 </p>
               </div>
 
@@ -1423,7 +1509,9 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
                       <ArrowRight size={13} className="shrink-0" />
                     </a>
                     <p className="text-slate-500 leading-relaxed pt-1 border-t border-slate-800">
-                      Your 14-day free trial is active immediately. Next: sign in, add your menu items, connect your M-Pesa Paybill/Till, and ring orders live from POS or the ManiPOS Android app.
+                      {onboardIntent === 'delivery'
+                        ? 'Your 14-day free trial is active immediately. Next: sign in, add your menu items, share your guest ordering link/QR code, and process delivery orders from your dashboard — tap “Deliver Now” on an order to call a Glovo rider for pickup.'
+                        : 'Your 14-day free trial is active immediately. Next: sign in, add your menu items, connect your M-Pesa Paybill/Till, and ring orders live from POS or the ManiPOS Android app.'}
                     </p>
                   </div>
 
