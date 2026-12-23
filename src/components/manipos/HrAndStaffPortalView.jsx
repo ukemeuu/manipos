@@ -22,7 +22,7 @@ import {
   Lock,
   LayoutDashboard,
 } from 'lucide-react';
-import { supabase } from '../../lib/supabase';
+import { supabase, setTenantContext } from '../../lib/supabase';
 import { generateRequestPDF } from '../../lib/pdfGenerator';
 import { StaffProfileEditor, docExpiryStatus } from './StaffProfileEditor';
 import { resolveIdCardDesign, printStaffIdCard as printIdCardDoc, buildStaffIdCardHtml } from '../../lib/idCard';
@@ -718,6 +718,7 @@ export function HrAndStaffPortalView({
     const memberId = m.id || (member ? null : actorId);
     if (memberId && restaurantId) {
       try {
+        setTenantContext(restaurantId);
         const { data: fresh } = await supabase
           .from('staff_access')
           .select('name, avatar_url, hire_date, job_title, role, staff_code')

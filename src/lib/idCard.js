@@ -40,7 +40,11 @@ export function buildStaffIdCardHtml(member = {}, design = {}) {
   const name = String(member.name || member.full_name || 'Staff Member').trim() || 'Staff Member';
   const roleLabel = String(member.job_title || member.role || 'Staff').trim().toUpperCase();
   const staffCode = String(member.staff_code || (member.id ? String(member.id).slice(0, 8).toUpperCase() : 'MANI-STAFF'));
-  const hireDateRaw = member.hire_date ? String(member.hire_date).slice(0, 10) : '';
+  const hireDateRaw = member.hire_date
+    ? String(member.hire_date).slice(0, 10)
+    : member.created_at
+      ? String(member.created_at).slice(0, 10)
+      : '';
   const hireDate = hireDateRaw && !Number.isNaN(new Date(hireDateRaw).getTime())
     ? new Date(`${hireDateRaw}T00:00:00`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
     : '—';
@@ -60,11 +64,11 @@ export function buildStaffIdCardHtml(member = {}, design = {}) {
     .join('') || 'S';
 
   const photoHtml = avatarUrl
-    ? `<img src="${esc(avatarUrl)}" alt="" style="width:112px;height:112px;object-fit:cover;border-radius:14px;border:3px solid rgba(255,255,255,.85);background:#fff;display:block;" />`
-    : `<div style="width:112px;height:112px;border-radius:14px;border:3px solid rgba(255,255,255,.85);background:rgba(17,17,17,.88);color:${accent};display:flex;align-items:center;justify-content:center;font-size:38px;font-weight:900;">${esc(initials)}</div>`;
+    ? `<img src="${esc(avatarUrl)}" alt="" style="width:112px;height:112px;object-fit:cover;border-radius:14px;border:3px solid rgba(255,255,255,.85);background:#fff;display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact;" />`
+    : `<div style="width:112px;height:112px;border-radius:14px;border:3px solid rgba(255,255,255,.85);background:rgba(17,17,17,.88);color:${accent};display:flex;align-items:center;justify-content:center;font-size:38px;font-weight:900;-webkit-print-color-adjust:exact;print-color-adjust:exact;">${esc(initials)}</div>`;
 
   return `
-  <div style="width:460px;margin:24px auto;border-radius:20px;overflow:hidden;background:linear-gradient(135deg,${accent},${bg});color:${text};font-family:Inter,system-ui,-apple-system,sans-serif;box-shadow:0 12px 32px rgba(0,0,0,.25);">
+  <div style="width:460px;margin:24px auto;border-radius:20px;overflow:hidden;background:linear-gradient(135deg,${accent},${bg}) !important;-webkit-print-color-adjust:exact;print-color-adjust:exact;color:${text};font-family:Inter,system-ui,-apple-system,sans-serif;box-shadow:0 12px 32px rgba(0,0,0,.25);">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px 6px;">
       <div style="min-width:0;">
         <div style="font-size:19px;font-weight:900;letter-spacing:.5px;line-height:1.15;">${esc(businessName.toUpperCase())}</div>
@@ -76,8 +80,8 @@ export function buildStaffIdCardHtml(member = {}, design = {}) {
       ${photoHtml}
       <div style="min-width:0;flex:1;">
         <div style="font-size:23px;font-weight:900;line-height:1.1;word-break:break-word;">${esc(name.toUpperCase())}</div>
-        <div style="display:inline-block;margin-top:7px;background:#111111;color:#FBBF24;font-size:11px;font-weight:900;letter-spacing:1.5px;padding:5px 10px;border-radius:999px;">${esc(roleLabel)}</div>
-        <div style="font-size:11px;font-weight:700;opacity:.8;margin-top:10px;letter-spacing:.4px;">EMPLOYED: ${esc(hireDate)}</div>
+        <div style="display:inline-block;margin-top:7px;background:#111111;color:#FBBF24;font-size:11px;font-weight:900;letter-spacing:1.5px;padding:5px 10px;border-radius:999px;-webkit-print-color-adjust:exact;print-color-adjust:exact;">${esc(roleLabel)}</div>
+        <div style="font-size:11px;font-weight:700;opacity:.8;margin-top:10px;letter-spacing:.4px;">EMPLOYED SINCE: ${esc(hireDate)}</div>
         <div style="font-size:11px;font-weight:700;opacity:.8;letter-spacing:.4px;">ID: ${esc(staffCode)}</div>
       </div>
     </div>
@@ -92,7 +96,9 @@ export function printStaffIdCard(member = {}, design = {}) {
   win.document.write(`<!doctype html><html><head><title>ID Card - ${esc(name)}</title>
     <style>
       @page { size: A4; margin: 12mm; }
-      body{font-family:Inter,system-ui,-apple-system,sans-serif;padding:24px;color:#0f172a;background:#fff}
+      * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      body{font-family:Inter,system-ui,-apple-system,sans-serif;padding:24px;color:#0f172a;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+      @media print { body { background:#fff !important; } }
     </style></head><body>${buildStaffIdCardHtml(member, design)}</body></html>`);
   win.document.close();
   win.focus();
