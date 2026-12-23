@@ -48,8 +48,8 @@ PROJECT_REF = os.environ.get("SUPABASE_PROJECT_REF", "ptaqejtyhdbhmhrhuxcj")
 TOKEN = os.environ.get("SUPABASE_ACCESS_TOKEN", "")
 API = "https://api.supabase.com/v1"
 
-FUNCTIONS = ["mpesa-stk", "mpesa-callback", "mpesa-query", "daily-reports"]
-PUBLIC_FUNCTIONS = {"mpesa-callback", "daily-reports"}
+FUNCTIONS = ["mpesa-stk", "mpesa-callback", "mpesa-query", "daily-reports", "glovo-dispatch"]
+PUBLIC_FUNCTIONS = {"mpesa-callback", "daily-reports", "glovo-dispatch"}
 
 
 def request(method, path, payload=None):

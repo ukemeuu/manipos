@@ -1,43 +1,45 @@
 /**
  * Courier provider abstraction for managed delivery.
  *
- * UI (Live Orders "Request rider") talks to this module, never to a courier
+ * UI (Live Orders "Deliver Now") talks to this module, never to a courier
  * API directly. Providers:
- *   - "glovo"    Glovo On-Demand via the `glovo-dispatch` Supabase edge
- *                function (API key/secret stay server-side).
- *   - "internal" ManiPOS-managed rider pool (Phase 1–3 of the pilot plan):
- *                assignment is a DB write, no external API.
+ *   - "glovo"    Glovo On-Demand (Delivery Hero ODR API, Kenya) via the
+ *                `glovo-dispatch` Supabase edge function. Auth is RSA JWT
+ *                assertion (see the edge function header); credentials stay
+ *                server-side. Flow: quoteRider -> confirmRider (creates the
+ *                ODR order, rider dispatched for pickup).
  *   - "whatsapp" Manual fallback: wa.me deep link to a boda rider/partner.
  *
- * Glovo contract/onboarding (user action, outside the codebase):
- *   1. Sign a Glovo On-Demand / LaaS contract for Kenya (Glovo commercial POC).
- *   2. In the Glovo Web App: Settings > API Credentials -> API key + secret.
- *   3. Set Supabase secrets: GLOVO_API_KEY, GLOVO_API_SECRET,
- *      GLOVO_ENVIRONMENT=stage (then production after stage certification).
- *   4. Register each restaurant as an Address Book pickup address
- *      (createAddress action) and store its UUID on the tenant settings.
+ * Onboarding (per James Githiri, Glovo On-Demand Kenya):
+ *   1. Glovo issues ClientID / KeyID / Scope for the ManiPOS platform brand.
+ *   2. Supabase secrets: GLOVO_CLIENT_ID, GLOVO_KEY_ID,
+ *      GLOVO_PRIVATE_KEY_PEM, GLOVO_SCOPE (default glovo.api.ke.*),
+ *      GLOVO_ENVIRONMENT=stage (then production after certification).
+ *   3. Register the restaurant outlet (createOutlet) — client_vendor_id is
+ *      stored on restaurant_settings.glovo_outlet_id.
  */
 import { supabase } from './supabase';
 
 export const DELIVERY_PROVIDERS = {
   glovo: { id: 'glovo', label: 'Glovo On-Demand' },
-  internal: { id: 'internal', label: 'Our riders' },
   whatsapp: { id: 'whatsapp', label: 'WhatsApp dispatch' },
 };
 
-/** Glovo ParcelState -> ManiPOS delivery_status (mirrors the edge function). */
+/** ODR order status -> ManiPOS courier_status (mirrors the edge function). */
 export const GLOVO_STATUS_MAP = {
-  CREATED: 'assigned',
-  SCHEDULED: 'assigned',
-  ACTIVATED: 'assigned',
-  ACCEPTED: 'assigned',
-  WAITING_FOR_PICKUP: 'assigned',
-  PICKED: 'picked_up',
-  WAITING_FOR_DELIVERY: 'picked_up',
+  NEW: 'requested',
+  RECEIVED: 'requested',
+  WAITING_FOR_TRANSPORT: 'requested',
+  ASSIGNED_TO_TRANSPORT: 'assigned',
+  COURIER_ACCEPTED_DELIVERY: 'assigned',
+  NEAR_VENDOR: 'assigned',
+  PICKED_UP: 'picked_up',
+  COURIER_LEFT_VENDOR: 'picked_up',
+  NEAR_CUSTOMER: 'out_for_delivery',
   DELIVERED: 'delivered',
-  CANCELLED: 'failed',
-  REJECTED: 'failed',
-  RETURNED: 'failed',
+  DELAYED: 'delayed',
+  CANCELLED: 'cancelled',
+  RETURNED_TO_VENDOR: 'returned',
 };
 
 async function invokeGlovo(action, params = {}) {
@@ -45,43 +47,42 @@ async function invokeGlovo(action, params = {}) {
     body: { action, ...params },
   });
   if (error) throw new Error(error.message || 'Glovo dispatch request failed');
-  if (data?.error) throw new Error(data.message || data.error);
+  if (data?.error) throw new Error(data.message || data.detail || data.error);
   return data;
 }
 
-/**
- * Price a Glovo delivery before committing. Quotes expire in 10 minutes.
- * pickupAddressBookId: Glovo Address Book UUID for the restaurant outlet.
- * deliveryAddress: { rawAddress, latitude?, longitude?, details? }
- */
-export function glovoQuote({ pickupAddressBookId, deliveryAddress, pickupTime }) {
-  return invokeGlovo('quote', { pickupAddressBookId, deliveryAddress, pickupTime });
+/** Is the Glovo ODR integration configured (credentials set server-side)? */
+export function glovoConfig() {
+  return invokeGlovo('config');
 }
 
-/**
- * Confirm a quote (or create directly) and dispatch a Glovo courier.
- * contact: { name, phone, email? } — the end customer.
- * pickupOrderCode: short code the rider quotes at pickup (use order ticket no).
- */
-export function glovoCreateDelivery({ quoteId, contact, pickupOrderCode, packageDetails }) {
-  return invokeGlovo('confirmQuote', { quoteId, contact, pickupOrderCode, packageDetails });
+/** Price a Glovo rider for a POS order: pickup = tenant outlet/settings, dropoff = order address (geocoded server-side when needed). Quotes expire in 10 minutes. */
+export function glovoQuoteRider(orderId) {
+  return invokeGlovo('quoteRider', { order_id: orderId });
 }
 
-/** Poll after dispatch: normalised { deliveryStatus, glovoStatus, fee, courier... } */
-export function glovoStatus(trackingNumber) {
-  return invokeGlovo('status', { trackingNumber });
+/** Confirm a quote and dispatch the rider. Returns courier status incl. tracking link. */
+export function glovoConfirmRider(orderId, quoteId) {
+  return invokeGlovo('confirmRider', { order_id: orderId, quote_id: quoteId });
 }
 
-export function glovoCourier(trackingNumber) {
-  return invokeGlovo('courier', { trackingNumber });
+/** Direct dispatch without a prior quote. */
+export function glovoCreateOrder(orderId) {
+  return invokeGlovo('createOrder', { order_id: orderId });
 }
 
-export function glovoCancel(trackingNumber) {
-  return invokeGlovo('cancel', { trackingNumber });
+/** Refresh courier status from Glovo and sync it onto the order. */
+export function glovoRiderStatus(orderId) {
+  return invokeGlovo('status', { order_id: orderId });
 }
 
-export function glovoRegisterPickupAddress(address) {
-  return invokeGlovo('createAddress', { address });
+export function glovoCancelRider(orderId, reason) {
+  return invokeGlovo('cancelRider', { order_id: orderId, ...(reason ? { reason } : {}) });
+}
+
+/** Register/update this restaurant as a Glovo outlet (client_vendor_id). */
+export function glovoRegisterOutlet(details = {}) {
+  return invokeGlovo('createOutlet', details);
 }
 
 /** Manual fallback: WhatsApp deep link dispatch message to a rider/partner. */

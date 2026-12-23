@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Search, Clock, User, Package, MapPin, Truck, Store, UtensilsCrossed,
-  Check, X, XCircle, CheckCircle2, Ban, Printer, RefreshCw, ExternalLink, AlertCircle, Calendar, CreditCard
+  Check, X, XCircle, CheckCircle2, Ban, Printer, RefreshCw, ExternalLink, AlertCircle, Calendar, CreditCard, Bike
 } from 'lucide-react';
+import { glovoQuoteRider, glovoConfirmRider, glovoRiderStatus } from '../../lib/deliveryProviders';
 import { supabase, setTenantContext } from '../../lib/supabase';
 import { logAuditEvent } from '../../lib/auditLogger';
 import { SlideOverDrawer } from './SlideOverDrawer';
@@ -271,6 +272,49 @@ export function LiveOrdersView({
   const [voidCustomReason, setVoidCustomReason] = useState('');
   const [voidLineDisposition, setVoidLineDisposition] = useState({});
   const [voidSubmitting, setVoidSubmitting] = useState(false);
+  const [riderBusyId, setRiderBusyId] = useState(null);
+  const [riderQuote, setRiderQuote] = useState(null); // { order, quote }
+
+  const handleQuoteRider = async (order) => {
+    if (!order?.id) return;
+    setRiderBusyId(order.id);
+    try {
+      const quote = await glovoQuoteRider(order.id);
+      setRiderQuote({ order, quote });
+    } catch (err) {
+      alert(err?.message || 'Could not price a Glovo rider for this order. Check the delivery address/coords and Glovo configuration.');
+    } finally {
+      setRiderBusyId(null);
+    }
+  };
+
+  const handleConfirmRider = async () => {
+    if (!riderQuote?.order?.id) return;
+    const { order, quote } = riderQuote;
+    setRiderBusyId(order.id);
+    try {
+      await glovoConfirmRider(order.id, quote.quoteId || quote.quote_id);
+      setRiderQuote(null);
+      await onRefresh?.();
+    } catch (err) {
+      alert(err?.message || 'Could not dispatch the Glovo rider. The quote may have expired — please try again.');
+    } finally {
+      setRiderBusyId(null);
+    }
+  };
+
+  const handleRefreshRider = async (order) => {
+    if (!order?.id) return;
+    setRiderBusyId(order.id);
+    try {
+      await glovoRiderStatus(order.id);
+      await onRefresh?.();
+    } catch (err) {
+      alert(err?.message || 'Could not refresh rider status.');
+    } finally {
+      setRiderBusyId(null);
+    }
+  };
 
   // Change Payment Mode state inside Order Details drawer
   const [paymentEditOpen, setPaymentEditOpen] = useState(false);
@@ -1391,6 +1435,47 @@ export function LiveOrdersView({
                       </span>
                     </div>
                   )}
+
+                  {String(order.dining_option || '').toLowerCase() === 'delivery' && (
+                    <div className="flex flex-wrap items-center gap-2 pt-1.5" onClick={(e) => e.stopPropagation()}>
+                      {order.courier_order_id ? (
+                        <>
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-black uppercase">
+                            Glovo rider: {order.courier_status || 'assigned'}
+                          </span>
+                          {order.rider_name && (
+                            <span className="text-[11px] font-semibold text-slate-600">
+                              {order.rider_name}{order.rider_phone ? ` · ${order.rider_phone}` : ''}
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            disabled={riderBusyId === order.id}
+                            onClick={() => handleRefreshRider(order)}
+                            className="px-2 py-1 rounded-lg border border-slate-200 bg-white text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                            title="Refresh rider status from Glovo"
+                          >
+                            <RefreshCw size={11} /> Refresh
+                          </button>
+                          {order.tracking_url && (
+                            <a href={order.tracking_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[11px] font-bold text-sky-700 hover:underline">
+                              Track <ExternalLink size={11} />
+                            </a>
+                          )}
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={riderBusyId === order.id}
+                          onClick={() => handleQuoteRider(order)}
+                          className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-black inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                          title="Request a Glovo On-Demand rider for pickup"
+                        >
+                          <Bike size={13} /> {riderBusyId === order.id ? 'Pricing rider…' : 'Deliver Now — Glovo rider'}
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 {/* ManiPos-style Full-Height Action Buttons */}
@@ -1585,6 +1670,60 @@ export function LiveOrdersView({
       )}
 
       {/* Slide-Over Order & Receipt Details Drawer */}
+      {riderQuote && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
+                  <Bike size={18} className="text-emerald-600" /> Glovo rider quote
+                </h3>
+                <p className="text-xs text-slate-500 mt-1">
+                  Order #{riderQuote.order.ticket_number || ''} · {riderQuote.order.customer_name || 'Guest Customer'}
+                </p>
+              </div>
+              <button type="button" onClick={() => setRiderQuote(null)} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer" title="Close">
+                <X size={16} />
+              </button>
+            </div>
+            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2 text-sm">
+              <div className="flex justify-between">
+                <span className="text-slate-500 font-bold">Delivery fee</span>
+                <span className="font-black text-slate-900">
+                  {riderQuote.quote.currencyCode || 'KES'} {Number(riderQuote.quote.fee ?? 0).toLocaleString()}
+                </span>
+              </div>
+              {riderQuote.quote.pickupEta && (
+                <div className="flex justify-between">
+                  <span className="text-slate-500 font-bold">Rider pickup ETA</span>
+                  <span className="font-bold text-slate-800">{new Date(riderQuote.quote.pickupEta).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                </div>
+              )}
+              {riderQuote.quote.eta && (
+                <div className="flex justify-between">
+                  <span className="text-slate-500 font-bold">Estimated delivery</span>
+                  <span className="font-bold text-slate-800">{new Date(riderQuote.quote.eta).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                </div>
+              )}
+              <p className="text-[11px] text-slate-400 pt-1">Quotes expire in 10 minutes. The rider will be dispatched to your outlet for pickup once confirmed.</p>
+            </div>
+            <div className="flex gap-2 justify-end">
+              <button type="button" onClick={() => setRiderQuote(null)} className="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-black cursor-pointer hover:bg-slate-50">
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={riderBusyId === riderQuote.order.id}
+                onClick={handleConfirmRider}
+                className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+              >
+                <Bike size={14} /> {riderBusyId === riderQuote.order.id ? 'Dispatching…' : 'Confirm — dispatch rider'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <SlideOverDrawer
         open={Boolean(selectedOrder)}
         onClose={() => {
