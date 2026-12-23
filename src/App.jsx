@@ -1036,9 +1036,11 @@ function App() {
 
     if (POJ_PORTAL_ROUTES.has(currentRoute) && (isAdmin || roleHome === currentRoute || currentRoute === 'staff-portal')) {
       if (currentRoute === 'staff-portal') {
+        // Admin accounts have no staff self-service portal; send them to the
+        // HR admin view instead. Regular staff keep the self-service portal.
         return (
           <HrAndStaffPortalView
-            mode="self-service"
+            mode={isAdmin ? 'hr-admin' : 'self-service'}
             restaurantId={resolvedRestId}
             restaurantName={resolvedRestName}
             staffUser={staffUser}
