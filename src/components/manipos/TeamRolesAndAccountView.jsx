@@ -72,6 +72,13 @@ export function TeamRolesAndAccountView({
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [supportPins, setSupportPins] = useState({});
+  const [accountName, setAccountName] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('pin_staff_user') || '{}').name || '';
+    } catch (_) {
+      return '';
+    }
+  });
   const [staffTypeFilter, setStaffTypeFilter] = useState('all');
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
@@ -163,6 +170,46 @@ export function TeamRolesAndAccountView({
       await onStaffUpdated?.();
     } catch (err) {
       alert('Staff update note: ' + (err.message || err));
+    }
+  };
+
+  const handleChangeAccountName = async (e) => {
+    e.preventDefault();
+    const trimmed = accountName.trim();
+    if (!trimmed) {
+      setNotice('Enter a name to save.');
+      return;
+    }
+    setSaving(true);
+    try {
+      let sessionUser = {};
+      try {
+        sessionUser = JSON.parse(localStorage.getItem('pin_staff_user') || '{}');
+      } catch (_) {}
+      const target =
+        staffList.find((s) => s.id && sessionUser.id && s.id === sessionUser.id) ||
+        staffList.find(
+          (s) => sessionUser.email && String(s.email || '').toLowerCase() === String(sessionUser.email).toLowerCase()
+        );
+      if (target?.id && restaurantId) {
+        const { error } = await supabase
+          .from('staff_access')
+          .update({ name: trimmed })
+          .eq('id', target.id)
+          .eq('restaurant_id', restaurantId);
+        if (error) throw error;
+      }
+      // Keep the Auth profile profile in sync when signed in with email/password.
+      await supabase.auth.updateUser({ data: { full_name: trimmed, name: trimmed } }).catch(() => {});
+      try {
+        localStorage.setItem('pin_staff_user', JSON.stringify({ ...sessionUser, name: trimmed }));
+      } catch (_) {}
+      setNotice(`Account name changed to ${trimmed}.`);
+      await onStaffUpdated?.();
+    } catch (err) {
+      setNotice(err.message || 'Could not change the account name.');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -437,6 +484,28 @@ export function TeamRolesAndAccountView({
       {/* TAB 2: ACCOUNT DETAILS, PASSWORD, SIGN OUT OTHER DEVICES, SUPPORT PIN */}
       {subTab === 'account' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 text-xs">
+          <form onSubmit={handleChangeAccountName} className="lg:col-span-2 bg-white border border-slate-200 rounded-2xl p-5 space-y-3 shadow-sm">
+            <div>
+              <h3 className="text-sm font-black text-slate-900 flex items-center gap-2"><Edit3 size={15} className="text-amber-700" /> Change Account Name</h3>
+              <p className="text-slate-500 mt-0.5">
+                Update the display name for your signed-in account at {restaurantName}. To rename a different staff member, use the pencil icon next to their name in Team Roles.
+              </p>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="text"
+                value={accountName}
+                onChange={(e) => setAccountName(e.target.value)}
+                placeholder="e.g. POJ MANAGEMENT"
+                maxLength={80}
+                className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 font-bold"
+              />
+              <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl bg-amber-400 text-black font-black disabled:opacity-50">
+                Save Name
+              </button>
+            </div>
+          </form>
+
           <form onSubmit={handleChangePassword} className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4 shadow-sm">
             <div>
               <h3 className="text-sm font-black text-slate-900 flex items-center gap-2"><Lock size={15} className="text-amber-700" /> Account Security & Password</h3>
