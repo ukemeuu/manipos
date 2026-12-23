@@ -358,7 +358,7 @@ export function HrAndStaffPortalView({
       let profLoaded = false;
       if (actorId) {
         const { data: prof } = await supabase.rpc('staff_self_profile_get', { p_actor_id: actorId });
-        if (prof && typeof prof === 'object') {
+        if (prof && typeof prof === 'object' && Object.keys(prof).length > 0) {
           profLoaded = true;
           setSelfProfile(prof);
           setProfileForm({
