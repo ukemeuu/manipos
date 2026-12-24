@@ -42,6 +42,7 @@ const PojOperationsView = lazy(() => import('./components/manipos/PojOperationsV
 const TraderInvoicesApp = lazy(() => import('./components/invoices/TraderInvoicesApp').then(m => ({ default: m.TraderInvoicesApp })));
 const PublicTraderInvoiceView = lazy(() => import('./components/invoices/PublicTraderInvoiceView').then(m => ({ default: m.PublicTraderInvoiceView })));
 const QuestionnaireFormView = lazy(() => import('./components/QuestionnaireFormView').then(m => ({ default: m.QuestionnaireFormView })));
+const ResetPasswordView = lazy(() => import('./components/ResetPasswordView').then(m => ({ default: m.ResetPasswordView })));
 
 const RouteFallback = ({ label = 'Opening workspace…' }) => (
   <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center gap-3 text-slate-400">
@@ -91,6 +92,8 @@ const PAGE_ROUTES = {
   'qr-vault': 'qr-vault',
   form: 'form',
   questionnaire: 'form',
+  'reset-password': 'reset-password',
+  reset: 'reset-password',
   questionnaires: 'dashboard',
 };
 
@@ -622,6 +625,17 @@ function App() {
 
     // Listen for auth changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, activeSession) => {
+      // Password-recovery links (incl. ones sent before the reset page existed)
+      // must land on the set-new-password screen, never the plain login page.
+      if (_event === 'PASSWORD_RECOVERY' && currentRoute !== 'reset-password') {
+        try {
+          const tenantParam = new URLSearchParams(window.location.search).get('tenant') || '';
+          window.location.href = `/?page=reset-password${tenantParam ? `&tenant=${encodeURIComponent(tenantParam)}` : ''}`;
+        } catch (_) {
+          window.location.href = '/?page=reset-password';
+        }
+        return;
+      }
       if (isGenericPosHost()) return;
       if (currentRoute === 'trader-invoices' || currentRoute === 'trader-invoice-public') return;
       if (isNeutralMarketingHost() && currentRoute !== 'superadmin') return;
@@ -860,6 +874,15 @@ function App() {
   // ROUTE 0: Guest Feedback Form (e.g. potofjollof.manipos.com/feedback or manipos.com?page=feedback)
   if (currentRoute === 'feedback' || tenantInfo.isFeedbackDomain) {
     return <FeedbackForm />;
+  }
+
+  // ROUTE 0.05: Password reset (recovery link / OTP code -> set new password)
+  if (currentRoute === 'reset-password') {
+    return (
+      <Suspense fallback={<RouteFallback label="Loading password reset…" />}>
+        <ResetPasswordView />
+      </Suspense>
+    );
   }
 
   // ROUTE 0.1: Public questionnaire (Typeform-style) — manipos.com/?page=form&slug=<slug>

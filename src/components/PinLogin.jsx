@@ -19,7 +19,13 @@ export function PinLogin({ tenantSlug: initialTenantSlug, onLoginSuccess }) {
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
     const [loading, setLoading] = useState(false);
-    const [mode, setMode] = useState('login'); // 'login' | 'forgot' | 'verify'
+    const [mode, setMode] = useState(() => {
+        try {
+            return new URLSearchParams(window.location.search).get('mode') === 'forgot' ? 'forgot' : 'login';
+        } catch (_) {
+            return 'login';
+        }
+    }); // 'login' | 'forgot' | 'verify'
     const [otpCode, setOtpCode] = useState('');
     const [newPassword, setNewPassword] = useState('');
 
@@ -36,9 +42,11 @@ export function PinLogin({ tenantSlug: initialTenantSlug, onLoginSuccess }) {
         setError('');
         setNotice('');
         try {
-            const { error: resetErr } = await supabase.auth.resetPasswordForEmail(email.toLowerCase().trim());
+            const cleanSlug = String(initialTenantSlug || storeSlug || '').toLowerCase().trim();
+            const redirectTo = `${window.location.origin}/?page=reset-password${cleanSlug ? `&tenant=${encodeURIComponent(cleanSlug)}` : ''}`;
+            const { error: resetErr } = await supabase.auth.resetPasswordForEmail(email.toLowerCase().trim(), { redirectTo });
             if (resetErr) throw resetErr;
-            setNotice('Password reset code sent to your email.');
+            setNotice('Password reset email sent. Click the link in the email to set a new password — or enter the emailed code below.');
             setMode('verify');
         } catch (err) {
             setError(err.message || 'Could not send reset code. Contact your store manager if using a legacy PIN.');

@@ -1851,7 +1851,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
 
                 <div className="flex items-center justify-between pt-2 text-[11px]">
                   <a
-                    href="/?page=login"
+                    href="/?page=login&mode=forgot"
                     className="text-amber-400 hover:text-amber-300 font-bold"
                   >
                     Forgot password / Reset OTP →
