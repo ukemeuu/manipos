@@ -910,6 +910,54 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
     const [calculatedDeliveryFee, setCalculatedDeliveryFee] = useState(0);
     const [isGeocoding, setIsGeocoding] = useState(false);
     const [geocodingError, setGeocodingError] = useState('');
+    const [geoCoords, setGeoCoords] = useState(null);
+    const [glovoPricingEnabled, setGlovoPricingEnabled] = useState(false);
+    const [glovoBreakdown, setGlovoBreakdown] = useState(null);
+
+    // Tenant Glovo-pricing opt-in (fee = Glovo fee + VAT + ManiPOS markup).
+    useEffect(() => {
+        if (!tenant?.id) return;
+        let cancelled = false;
+        supabase
+            .from('restaurant_settings')
+            .select('use_glovo_pricing')
+            .eq('restaurant_id', tenant.id)
+            .limit(1)
+            .maybeSingle()
+            .then(({ data }) => {
+                if (!cancelled) setGlovoPricingEnabled(Boolean(data?.use_glovo_pricing));
+            })
+            .catch(() => {});
+        return () => { cancelled = true; };
+    }, [tenant?.id]);
+
+    // When Glovo pricing is on, price the delivery from the Glovo On-Demand
+    // API for the entered address and use fee + VAT + ManiPOS markup.
+    // Any failure falls back silently to the zone/base fee calculated above.
+    useEffect(() => {
+        if (!glovoPricingEnabled || diningMode !== 'delivery' || tenant?.id == null) return;
+        if (!deliveryAddress || deliveryAddress.trim().length < 8 || !geoCoords) return;
+        let cancelled = false;
+        const timer = setTimeout(async () => {
+            try {
+                const { data, error } = await supabase.functions.invoke('glovo-dispatch', {
+                    body: {
+                        action: 'quoteAddress',
+                        restaurant_id: tenant.id,
+                        dropoffAddress: deliveryAddress,
+                        dropoffCoords: { latitude: geoCoords.lat, longitude: geoCoords.lng },
+                    },
+                    headers: { 'x-tenant-id': tenant.id },
+                });
+                if (cancelled || error || !data || data.error || data.customerFee == null) return;
+                setCalculatedDeliveryFee(Math.round(Number(data.customerFee)));
+                setGlovoBreakdown(data);
+            } catch (_) {
+                // Keep the zone/base fee fallback.
+            }
+        }, 900);
+        return () => { cancelled = true; clearTimeout(timer); };
+    }, [glovoPricingEnabled, diningMode, deliveryAddress, geoCoords, tenant?.id]);
 
     // Load the Google Maps JS SDK once so the geocoder is available.
     useEffect(() => {
@@ -986,6 +1034,8 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
             setCalculatedDistance(null);
             setCalculatedDeliveryFee(0);
             setGeocodingError('');
+            setGeoCoords(null);
+            setGlovoBreakdown(null);
             return;
         }
 
@@ -1025,17 +1075,23 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                     });
                     setMatchedPolygonZone(zoneMatch.matchedType === 'polygon' ? zoneMatch : null);
                     setCalculatedDistance(distance);
+                    setGeoCoords({ lat: geo.lat, lng: geo.lng });
+                    setGlovoBreakdown(null);
                     setCalculatedDeliveryFee(zoneMatch.fee);
                     setGeocodingError('');
                 } else {
                     // Unknown location: charge the base fee rather than giving it away free.
                     setCalculatedDistance(null);
+                    setGeoCoords(null);
+                    setGlovoBreakdown(null);
                     setCalculatedDeliveryFee(whatsappSettings.base_delivery_fee || 0);
                     setGeocodingError('We could not locate this address automatically. The delivery fee may need confirmation.');
                 }
             } catch (e) {
                 console.error('Delivery distance calculation failed:', e);
                 setCalculatedDistance(null);
+                setGeoCoords(null);
+                setGlovoBreakdown(null);
                 setCalculatedDeliveryFee(whatsappSettings.base_delivery_fee || 0);
                 setGeocodingError('We could not calculate the delivery distance. Please confirm the fee.');
             } finally {
@@ -3299,6 +3355,11 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                                                         : calculatedDistance !== null
                                                             ? `${calculatedDistance.toFixed(1)} km from store • free within ${freeDeliveryRadius} km`
                                                             : (geocodingError || 'Enter your address to calculate the delivery fee.')}
+                                                    {glovoBreakdown && (
+                                                        <div className="text-[#047857] font-semibold mt-0.5">
+                                                            via Glovo: KES {Number(glovoBreakdown.glovoFee || 0).toLocaleString()} + VAT ({glovoBreakdown.vatPercent ?? 16}%) KES {Number(glovoBreakdown.vatAmount || 0).toLocaleString()} + ManiPOS KES {Number(glovoBreakdown.markup ?? 50).toLocaleString()}
+                                                        </div>
+                                                    )}
                                                 </div>
                                             )}
                                             {chargesComputation.lines.map((chg, idx) => (

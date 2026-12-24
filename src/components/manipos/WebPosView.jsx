@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft, Search, ShoppingBag, Plus, Minus, Trash2, User, Phone,
   MapPin, Tag, CreditCard, Banknote, Smartphone, CheckCircle2, Loader2,
-  Gift, Layers, Store, UtensilsCrossed, Truck, Clock, X, Bookmark, Sparkles, Printer
+  Gift, Layers, Store, UtensilsCrossed, Truck, Clock, X, Bookmark, Sparkles, Printer, Bike, Calculator
 } from 'lucide-react';
 import { supabase, setTenantContext } from '../../lib/supabase';
 import { resolveEffectivePrice } from '../../lib/tenantConfig';
@@ -230,6 +230,40 @@ export function WebPosView({
   });
   const [deliveryAddress, setDeliveryAddress] = useState('');
   const [deliveryFee, setDeliveryFee] = useState(Number(initialOrder?.delivery_fee || 0));
+  const [glovoQuoteBusy, setGlovoQuoteBusy] = useState(false);
+  const [glovoBreakdown, setGlovoBreakdown] = useState(null);
+
+  const handleCalculateGlovoFee = async () => {
+    const address = String(deliveryAddress || '').trim();
+    if (!address) {
+      alert('Enter the delivery address first — the Glovo fee is calculated from the dropoff location.');
+      return;
+    }
+    if (!restaurantId) return;
+    setGlovoQuoteBusy(true);
+    try {
+      const subtotalNow = cart.reduce((s, l) => s + Number(l.price || 0) * Number(l.quantity || 1), 0);
+      const { data, error } = await supabase.functions.invoke('glovo-dispatch', {
+        body: {
+          action: 'quoteAddress',
+          restaurant_id: restaurantId,
+          dropoffAddress: address,
+          amount: subtotalNow,
+        },
+        headers: { 'x-tenant-id': restaurantId },
+      });
+      if (error) throw error;
+      if (!data || data.error || data.customerFee == null) {
+        throw new Error(data?.message || data?.error || 'Glovo quote unavailable — enter the fee manually.');
+      }
+      setDeliveryFee(Math.round(Number(data.customerFee)));
+      setGlovoBreakdown(data);
+    } catch (err) {
+      alert(err?.message || 'Could not calculate the Glovo delivery fee. Enter it manually.');
+    } finally {
+      setGlovoQuoteBusy(false);
+    }
+  };
   const [packagingFee, setPackagingFee] = useState(Number(initialOrder?.packaging_fee || 0));
   const [staffId] = useState(() => {
     try {
@@ -1660,6 +1694,24 @@ export function WebPosView({
                     onChange={(e) => setDeliveryFee(Math.max(0, Number(e.target.value || 0)))}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 disabled:opacity-60"
                   />
+                  {diningMode === 'Delivery' && (
+                    <div className="mt-1.5 space-y-1">
+                      <button
+                        type="button"
+                        disabled={glovoQuoteBusy}
+                        onClick={handleCalculateGlovoFee}
+                        className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-black inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                        title="Price this delivery from the address via Glovo On-Demand (fee + VAT + ManiPOS margin)"
+                      >
+                        <Bike size={12} /> <Calculator size={12} /> {glovoQuoteBusy ? 'Calculating…' : 'Calculate with Glovo'}
+                      </button>
+                      {glovoBreakdown && (
+                        <p className="text-[10px] font-bold text-emerald-700">
+                          Glovo KES {Number(glovoBreakdown.glovoFee || 0).toLocaleString()} + VAT ({glovoBreakdown.vatPercent ?? 16}%) KES {Number(glovoBreakdown.vatAmount || 0).toLocaleString()} + ManiPOS KES {Number(glovoBreakdown.markup ?? 50).toLocaleString()}
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">Packaging Fee (KES)</label>
@@ -3188,6 +3240,23 @@ export function WebPosView({
                   onChange={(e) => setDeliveryFee(e.target.value === '' ? '' : Math.max(0, Number(e.target.value)))}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-900 disabled:opacity-60"
                 />
+                {diningMode === 'Delivery' && (
+                  <div className="mt-1.5 space-y-1">
+                    <button
+                      type="button"
+                      disabled={glovoQuoteBusy}
+                      onClick={handleCalculateGlovoFee}
+                      className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-black inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                    >
+                      <Bike size={12} /> <Calculator size={12} /> {glovoQuoteBusy ? 'Calculating…' : 'Calculate with Glovo'}
+                    </button>
+                    {glovoBreakdown && (
+                      <p className="text-[10px] font-bold text-emerald-700">
+                        Glovo KES {Number(glovoBreakdown.glovoFee || 0).toLocaleString()} + VAT ({glovoBreakdown.vatPercent ?? 16}%) KES {Number(glovoBreakdown.vatAmount || 0).toLocaleString()} + ManiPOS KES {Number(glovoBreakdown.markup ?? 50).toLocaleString()}
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
               <div>
                 <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">Packaging Fee (KES)</label>

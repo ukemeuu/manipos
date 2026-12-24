@@ -61,6 +61,9 @@ export function OrderAndPaymentSettingsView({
     void_completed_allowed: true,
     void_window_hours: 168,
     delivery_fee_brackets: [],
+    use_glovo_pricing: false,
+    glovo_markup_kes: 50,
+    glovo_vat_percent: 16,
   });
 
   // Payment Tenders + Payout State
@@ -94,6 +97,9 @@ export function OrderAndPaymentSettingsView({
       void_completed_allowed: settings.void_completed_allowed !== false,
       void_window_hours: Number(settings.void_window_hours ?? 168),
       delivery_fee_brackets: Array.isArray(settings.delivery_fee_brackets) ? settings.delivery_fee_brackets : [],
+      use_glovo_pricing: Boolean(settings.use_glovo_pricing),
+      glovo_markup_kes: Number(settings.glovo_markup_kes ?? 50),
+      glovo_vat_percent: Number(settings.glovo_vat_percent ?? 16),
     });
 
     if (Array.isArray(settings.payment_tenders_config) && settings.payment_tenders_config.length > 0) {
@@ -363,6 +369,47 @@ export function OrderAndPaymentSettingsView({
                 ))}
               </div>
             )}
+          </div>
+
+          <div className="pt-4 border-t border-slate-100 space-y-3">
+            <h3 className="text-sm font-black text-slate-900 flex items-center gap-1.5">
+              <Truck size={15} className="text-emerald-600" /> Glovo On-Demand Pricing
+            </h3>
+            <p className="text-[11px] text-slate-500">
+              When on, the microsite checkout and the POS “Calculate with Glovo” button price delivery from the Glovo On-Demand API for the customer’s address: <span className="font-bold text-slate-700">customer fee = Glovo fee + VAT% + ManiPOS margin</span>. When off, your distance brackets above apply. Requires Glovo credentials configured by ManiPOS.
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
+              <label className="flex items-center justify-between p-3 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
+                <span className="text-xs font-bold text-slate-800">Use Glovo pricing</span>
+                <input
+                  type="checkbox"
+                  checked={Boolean(orderCfg.use_glovo_pricing)}
+                  onChange={(e) => setOrderCfg((p) => ({ ...p, use_glovo_pricing: e.target.checked }))}
+                  className="rounded text-emerald-600"
+                />
+              </label>
+              <div>
+                <label className={labelCls}>ManiPOS margin (KES, default 50)</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={orderCfg.glovo_markup_kes}
+                  onChange={(e) => setOrderCfg((p) => ({ ...p, glovo_markup_kes: Number(e.target.value || 0) }))}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>VAT on Glovo fee (%)</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.5"
+                  value={orderCfg.glovo_vat_percent}
+                  onChange={(e) => setOrderCfg((p) => ({ ...p, glovo_vat_percent: Number(e.target.value || 0) }))}
+                  className={inputCls}
+                />
+              </div>
+            </div>
           </div>
 
           <div className="pt-4 border-t border-slate-100 space-y-3">

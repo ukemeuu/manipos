@@ -16,6 +16,7 @@ import {
   Printer,
   PenTool,
   UserCheck,
+  UserPlus,
   Shield,
   ChevronLeft,
   ChevronRight,
@@ -218,6 +219,8 @@ export function HrAndStaffPortalView({
   const [rosterDept, setRosterDept] = useState('FOH');
   const [signingDoc, setSigningDoc] = useState(null);
   const [profileStaff, setProfileStaff] = useState(null);
+  const [showAddStaff, setShowAddStaff] = useState(false);
+  const [addStaffForm, setAddStaffForm] = useState({ name: '', email: '', password: '', role: 'staff', job_title: '', phone: '' });
 
   const [leaveForm, setLeaveForm] = useState({
     leave_type: 'Annual Leave',
@@ -585,6 +588,29 @@ export function HrAndStaffPortalView({
     }
   };
 
+  const handleAddStaff = async (e) => {
+    e.preventDefault();
+    if (!restaurantId || !isAdminMode) return;
+    setSaving(true);
+    setNotice('');
+    try {
+      const { data, error } = await supabase.functions.invoke('admin-create-staff', {
+        body: { restaurant_id: restaurantId, ...addStaffForm },
+      });
+      if (error) throw error;
+      if (data && data.ok === false) throw new Error(data.error || 'Could not create the staff account.');
+      setNotice(`Staff account created for ${addStaffForm.name} (${addStaffForm.email.toLowerCase()}) — they can now sign in with the password you set.`);
+      setShowAddStaff(false);
+      setAddStaffForm({ name: '', email: '', password: '', role: 'staff', job_title: '', phone: '' });
+      await loadAll();
+      await onStaffUpdated?.();
+    } catch (err) {
+      setNotice(err?.message || 'Could not create the staff account. Admins must be signed in with email/password (not PIN) to add staff.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleSaveSignature = async (signatureDataUrl) => {
     if (!signingDoc || !restaurantId) return;
     setSaving(true);
@@ -914,6 +940,72 @@ export function HrAndStaffPortalView({
             await onStaffUpdated?.();
           }}
         />
+      )}
+
+      {showAddStaff && isAdminMode && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <form onSubmit={handleAddStaff} className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
+                  <UserPlus size={18} className="text-amber-600" /> Add new staff account
+                </h3>
+                <p className="text-xs text-slate-500 mt-1">
+                  Creates a login for {restaurantName}. The staff member signs in with the Store Name + this email and the password you set here — share it with them securely and ask them to change it after first login.
+                </p>
+              </div>
+              <button type="button" onClick={() => setShowAddStaff(false)} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer" title="Close">
+                <X size={16} />
+              </button>
+            </div>
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">Full name *</label>
+                <input required value={addStaffForm.name} onChange={(e) => setAddStaffForm((p) => ({ ...p, name: e.target.value }))} placeholder="e.g. Amina Otieno" className="w-full border border-slate-200 rounded-xl px-3 py-2.5 font-bold" />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">Email address *</label>
+                <input required type="email" value={addStaffForm.email} onChange={(e) => setAddStaffForm((p) => ({ ...p, email: e.target.value }))} placeholder="staff@restaurant.com" className="w-full border border-slate-200 rounded-xl px-3 py-2.5 font-bold" />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">Set password * (min 8 characters)</label>
+                <input required type="password" minLength={8} value={addStaffForm.password} onChange={(e) => setAddStaffForm((p) => ({ ...p, password: e.target.value }))} placeholder="Temporary password" className="w-full border border-slate-200 rounded-xl px-3 py-2.5 font-bold" />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-600 mb-1">Role</label>
+                  <select value={addStaffForm.role} onChange={(e) => setAddStaffForm((p) => ({ ...p, role: e.target.value }))} className="w-full border border-slate-200 rounded-xl px-3 py-2.5 font-bold bg-white">
+                    <option value="staff">Staff (portal only)</option>
+                    <option value="employee">Employee (portal only)</option>
+                    <option value="hr">HR (portal only)</option>
+                    <option value="cashier">Cashier</option>
+                    <option value="waiter">Waiter</option>
+                    <option value="chef">Chef</option>
+                    <option value="accountant">Accountant</option>
+                    <option value="manager">Manager</option>
+                    <option value="admin">Admin</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-600 mb-1">Phone</label>
+                  <input value={addStaffForm.phone} onChange={(e) => setAddStaffForm((p) => ({ ...p, phone: e.target.value }))} placeholder="+254…" className="w-full border border-slate-200 rounded-xl px-3 py-2.5 font-bold" />
+                </div>
+              </div>
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">Job title</label>
+                <input value={addStaffForm.job_title} onChange={(e) => setAddStaffForm((p) => ({ ...p, job_title: e.target.value }))} placeholder="e.g. Head Chef" className="w-full border border-slate-200 rounded-xl px-3 py-2.5 font-bold" />
+              </div>
+            </div>
+            <div className="flex gap-2 justify-end pt-1">
+              <button type="button" onClick={() => setShowAddStaff(false)} className="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-black cursor-pointer hover:bg-slate-50">
+                Cancel
+              </button>
+              <button type="submit" disabled={saving} className="px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-black text-xs font-black disabled:opacity-50 cursor-pointer">
+                {saving ? 'Creating…' : 'Create staff account'}
+              </button>
+            </div>
+          </form>
+        </div>
       )}
 
       {!isAdminMode && (
@@ -1381,7 +1473,14 @@ export function HrAndStaffPortalView({
           <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h3 className="text-sm font-black text-slate-900">Staff Directory &amp; Compliance</h3>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-2 items-center">
+                <button
+                  type="button"
+                  onClick={() => setShowAddStaff(true)}
+                  className="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-black text-xs font-black inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <UserPlus size={14} /> Add staff
+                </button>
                 <div className="flex gap-1.5">
                   {[
                     { id: 'all', label: `All (${staffList.length})` },

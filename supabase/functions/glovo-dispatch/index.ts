@@ -239,12 +239,7 @@ function normaliseOrder(body: any) {
   };
 }
 
-async function loadOrderContext(orderId: string, tenantId: string) {
-  const orderRes = await restGet(
-    `/pos_orders?id=eq.${encodeURIComponent(orderId)}&restaurant_id=eq.${encodeURIComponent(tenantId)}&select=*,items:pos_order_items(*)&limit=1`
-  );
-  const order = orderRes.ok && Array.isArray(orderRes.body) && orderRes.body[0] ? orderRes.body[0] : null;
-  if (!order) return null;
+async function loadTenantPickup(tenantId: string) {
   const [settingsRes, channelsRes, restRes] = await Promise.all([
     restGet(`/restaurant_settings?restaurant_id=eq.${encodeURIComponent(tenantId)}&select=*&limit=1`),
     restGet(`/pos_channels?restaurant_id=eq.${encodeURIComponent(tenantId)}&select=store_lat,store_lng&limit=5`),
@@ -254,12 +249,33 @@ async function loadOrderContext(orderId: string, tenantId: string) {
   const channels = channelsRes.ok && Array.isArray(channelsRes.body) ? channelsRes.body : [];
   const channelWithCoords = channels.find((c: any) => c.store_lat != null && c.store_lng != null);
   const restaurant = restRes.ok && Array.isArray(restRes.body) && restRes.body[0] ? restRes.body[0] : {};
-
   const pickupAddress = String(settings.address || restaurant.address || '').trim();
   let pickupCoords: { latitude: number; longitude: number } | null = channelWithCoords
     ? { latitude: Number(channelWithCoords.store_lat), longitude: Number(channelWithCoords.store_lng) }
     : null;
   if (!pickupCoords && pickupAddress) pickupCoords = await geocode(pickupAddress);
+  return {
+    settings,
+    restaurantName: String(restaurant.name || 'ManiPOS Restaurant'),
+    pickup: {
+      name: String(restaurant.name || 'ManiPOS Restaurant'),
+      phone_number: String(settings.phone || restaurant.phone || '').trim() || '+254700000000',
+      address: pickupAddress,
+      coords: pickupCoords,
+      outletId: String(settings.glovo_outlet_id || '').trim() || null,
+    },
+  };
+}
+
+async function loadOrderContext(orderId: string, tenantId: string) {
+  const orderRes = await restGet(
+    `/pos_orders?id=eq.${encodeURIComponent(orderId)}&restaurant_id=eq.${encodeURIComponent(tenantId)}&select=*,items:pos_order_items(*)&limit=1`
+  );
+  const order = orderRes.ok && Array.isArray(orderRes.body) && orderRes.body[0] ? orderRes.body[0] : null;
+  if (!order) return null;
+  const pickupCtx = await loadTenantPickup(tenantId);
+  const settings = pickupCtx.settings;
+  const restaurant = { name: pickupCtx.restaurantName };
 
   const dropoffAddress = extractAddress(order);
   let dropoffCoords: { latitude: number; longitude: number } | null = null;
@@ -275,14 +291,9 @@ async function loadOrderContext(orderId: string, tenantId: string) {
   return {
     order,
     items,
-    restaurantName: String(restaurant.name || 'ManiPOS Restaurant'),
-    pickup: {
-      name: String(restaurant.name || 'ManiPOS Restaurant'),
-      phone_number: String(settings.phone || restaurant.phone || '').trim() || '+254700000000',
-      address: pickupAddress,
-      coords: pickupCoords,
-      outletId: String(settings.glovo_outlet_id || '').trim() || null,
-    },
+    restaurantName: pickupCtx.restaurantName,
+    settings,
+    pickup: pickupCtx.pickup,
     dropoffAddress,
     dropoffCoords,
   };
@@ -366,7 +377,8 @@ Deno.serve(async (req) => {
     return json({ ok: true, courierStatus: norm.courierStatus });
   }
 
-  const tenantId = decodeJwtTenantId(req) || req.headers.get('x-tenant-id') || '';
+  const tenantId =
+    decodeJwtTenantId(req) || req.headers.get('x-tenant-id') || String(payload.restaurant_id || payload.tenant_id || '').trim();
   if (!tenantId) return json({ error: 'unauthorized' }, 401);
 
   if (action === 'config') {
@@ -385,6 +397,70 @@ Deno.serve(async (req) => {
 
   try {
     switch (action) {
+      case 'quoteAddress': {
+        // Pre-order pricing for microsite checkout / POS keying: Glovo fee
+        // from ODR /orders/fee, plus VAT% on the fee, plus tenant markup
+        // (default KES 50 ManiPOS margin). Caller supplies dropoffAddress
+        // and optionally dropoffCoords {latitude, longitude}.
+        const pickupCtx = await loadTenantPickup(tenantId);
+        const dropoffAddress = String(payload.dropoffAddress || payload.delivery_address || payload.address || '').trim();
+        let dropoffCoords: { latitude: number; longitude: number } | null = null;
+        const dc = payload.dropoffCoords || payload.coords || null;
+        if (dc && Number.isFinite(Number(dc.latitude)) && Number.isFinite(Number(dc.longitude))) {
+          dropoffCoords = { latitude: Number(dc.latitude), longitude: Number(dc.longitude) };
+        } else if (payload.latitude != null && payload.longitude != null) {
+          dropoffCoords = { latitude: Number(payload.latitude), longitude: Number(payload.longitude) };
+        } else if (dropoffAddress) {
+          dropoffCoords = await geocode(dropoffAddress);
+        }
+        if (!dropoffCoords) {
+          return json(
+            { error: 'missing_dropoff_location', message: 'Could not locate that delivery address. Please add a landmark or more detail.' },
+            422
+          );
+        }
+        const sender = pickupCtx.pickup.outletId
+          ? { client_vendor_id: pickupCtx.pickup.outletId }
+          : {
+              name: pickupCtx.pickup.name,
+              phone_number: pickupCtx.pickup.phone_number,
+              location: {
+                address: pickupCtx.pickup.address,
+                latitude: pickupCtx.pickup.coords?.latitude,
+                longitude: pickupCtx.pickup.coords?.longitude,
+              },
+            };
+        const res = await odrCall('/orders/fee', {
+          method: 'POST',
+          body: JSON.stringify({
+            sender,
+            recipient: { location: { address: dropoffAddress, latitude: dropoffCoords.latitude, longitude: dropoffCoords.longitude } },
+            amount: Number(payload.amount || 0),
+            payment_method: 'PAID',
+            description: 'Delivery fee quote',
+          }),
+        });
+        if (!res.ok) return json({ error: 'glovo_error', status: res.status, detail: res.body }, res.status >= 400 ? res.status : 502);
+        const b: any = res.body;
+        const glovoFee = Number(b?.estimated_delivery_fee ?? b?.delivery_fee ?? 0);
+        const vatPercent = Number(pickupCtx.settings?.glovo_vat_percent ?? 16);
+        const markup = Number(pickupCtx.settings?.glovo_markup_kes ?? 50);
+        const vatAmount = Math.round(glovoFee * (vatPercent / 100) * 100) / 100;
+        const customerFee = Math.ceil(glovoFee + vatAmount) + markup;
+        return json({
+          provider: 'glovo',
+          glovoFee,
+          vatPercent,
+          vatAmount,
+          markup,
+          customerFee,
+          customer_fee: customerFee,
+          currencyCode: b?.currency_code ?? 'KES',
+          currency_code: b?.currency_code ?? 'KES',
+          dropoffCoords,
+        });
+      }
+
       case 'quoteRider': {
         const ctx = await loadOrderContext(String(payload.order_id || ''), tenantId);
         if (!ctx) return json({ error: 'order_not_found' }, 404);
