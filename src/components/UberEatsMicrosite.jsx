@@ -2220,7 +2220,7 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
         }
     };
 
-    if (tenant?.status === 'pending' && String(tenant?.plan || '').toLowerCase() === 'delivery_only') {
+    if (tenant?.status === 'pending' && ['delivery_only', 'feedback_only'].includes(String(tenant?.plan || '').toLowerCase())) {
         return (
             <div className="min-h-screen bg-[#111111] text-white flex items-center justify-center p-6">
                 <div className="max-w-md text-center space-y-4">
