@@ -110,8 +110,8 @@ doc.setTextColor(51, 65, 85);
 const details = [
   ['Bank Name:', 'Kingdom Bank'],
   ['Account Name:', 'Pepper Tribe Ltd'],
-  ['Account Number:', '01300007469001'],
   ['Paybill Number:', '529901'],
+  ['Account Number:', '01300007469001'],
 ];
 details.forEach((d, i) => {
   doc.setFont('helvetica', 'bold');
