@@ -349,6 +349,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
     {
       name: 'Starter',
       price: '7,500',
+      setup: '20,000',
       period: '/month',
       tagline: 'Simple POS for one outlet getting started.',
       features: ['1 outlet & 1 brand', 'Simple Cloud POS + offline mode', 'Digital QR menu & microsite ordering', 'M-Pesa Paybill, Till & cash billing', 'Thermal receipt printing', 'Daily sales & shift reports'],
@@ -358,6 +359,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
     {
       name: 'Growth',
       price: '12,500',
+      setup: '45,000',
       period: '/month',
       tagline: 'For busy restaurants scaling service & margins.',
       features: ['Up to 3 outlets & 5 brands', 'Everything in Starter', 'Kitchen Display System (KDS)', 'Table management & floor plan', 'Inventory, recipes & COGS tracking', 'Channel commissions & profitability P&L', 'Guest CRM, loyalty & feedback dashboard', 'Staff roles, permissions & return approvals'],
@@ -367,6 +369,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
     {
       name: 'Enterprise',
       price: '25,000',
+      setup: '95,000',
       period: '/month',
       tagline: 'For multi-branch groups and cloud kitchens.',
       features: ['Unlimited outlets & brands', 'Everything in Growth', 'Full Inventory ERP, suppliers & stock counts', 'HR, staff advances & accountant expenses', 'Uber Eats, Glovo & Bolt Food intake', 'Native mobile push order ringing', 'Dedicated onboarding & priority SLA'],
@@ -1003,6 +1006,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
                   <span className="text-4xl font-black text-amber-400">KSh {plan.price}</span>
                   <span className="text-xs font-bold text-white/40 mb-1">{plan.period}</span>
                 </div>
+                <p className="text-[11px] font-bold text-white/40 -mt-3">+ KSh {plan.setup} one-time setup</p>
                 <ul className="space-y-2.5 flex-1">
                   {plan.features.map((feature) => (
                     <li key={feature} className="flex items-start gap-2 text-xs font-semibold text-white/70">
@@ -1022,7 +1026,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
           </div>
 
           <p className="text-center text-[11px] text-white/35 font-semibold">
-            Plus a one-time onboarding fee of KSh 45,000. Prices exclude VAT. Restaurant groups above 10 outlets: custom pricing & SLA. All plans include a 14-day free trial.
+            Plus one-time onboarding: Starter KSh 20,000 · Growth KSh 45,000 · Enterprise KSh 95,000. Prices exclude VAT. Restaurant groups above 10 outlets: custom pricing & SLA. All plans include a 14-day free trial.
           </p>
         </div>
       </section>
@@ -1092,7 +1096,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
               <Share2 size={17} /> Sign up for zero-commission delivery
             </button>
             <p className="text-[11px] text-white/35 font-semibold">
-              No POS hardware · No commission on your own channel · We handle delivery logistics for you
+              KSh 15,000 one-time setup · KSh 2,500/month · + KSh 50 per dispatched delivery · No commission on your own channel — bundle with Feedback for KSh 20,000 setup + KSh 4,000/month combined
             </p>
           </div>
         </div>
@@ -1235,7 +1239,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
               <Sparkles size={17} /> Start with feedback only
             </button>
             <p className="text-[11px] text-white/35 font-semibold">
-              KSh 15,000 one-time subscription · then KSh 1,500/month (60 responses) or KSh 2,500/month unlimited · No POS required
+              KSh 15,000 one-time setup · then KSh 1,500/month (60 responses) or KSh 2,500/month unlimited · Bundle with Delivery for KSh 20,000 setup + KSh 4,000/month combined
             </p>
           </div>
         </div>

@@ -518,7 +518,7 @@ export function PojOperationsView({
                     />
                   </label>
                 )}
-                <button type="submit" disabled={saving || !expForm.po_id} className="w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-50 disabled:cursor-not-allowed text-black text-xs font-black flex items-center justify-center gap-1 cursor-pointer">
+                <button type="submit" disabled={saving || (expPoMode === 'with_po' && !expForm.po_id)} className="w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-50 disabled:cursor-not-allowed text-black text-xs font-black flex items-center justify-center gap-1 cursor-pointer">
                   <Plus size={14} /> Save Expense
                 </button>
               </form>
