@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { supabase, setTenantContext } from '../lib/supabase';
 import { initiateStkPush } from '../lib/mpesa';
+import { BACHS_ENABLED, createBachsOrderCheckout } from '../lib/bachs';
 import { fetchActiveOrderCharges, computeOrderCharges, recordOrderChargeLines } from '../lib/orderCharges';
 import {
     fetchDeliveryZones,
@@ -585,7 +586,7 @@ const MicrositeOrderSuccessModal = ({ orderSuccess, setOrderSuccess, whatsappSet
                 )}
 
                 {/* STAGE 2: Verifying Payment + Share Confirmation Code to WhatsApp */}
-                {stage === 'verifying' && (
+                {(stage === 'verifying' || stage === 'stk_pending') && (
                     <div className="space-y-5">
                         <div className="relative w-20 h-20 mx-auto flex items-center justify-center my-2">
                             <div className="absolute inset-0 bg-amber-400/20 rounded-full animate-ping"></div>
@@ -880,6 +881,8 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
     const [promoError, setPromoError] = useState('');
     const [promoLoading, setPromoLoading] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
+    // 'bachs' (secure M-Pesa checkout) | 'paybill' (manual till) | 'cod'
+    const [paymentChoice, setPaymentChoice] = useState(() => (BACHS_ENABLED && tenant?.bachsPaymentsEnabled ? 'bachs' : 'paybill'));
     const submitInFlightRef = useRef(false);
     const draftIdempotencyKeyRef = useRef(null);
     const createdOrderRef = useRef(null);
@@ -891,6 +894,52 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
         }
     }, [cart.length]);
     const [orderSuccess, setOrderSuccess] = useState(null);
+
+    // Returning from the Bachs hosted checkout: reopen the verification
+    // modal for the order. The webhook (not this redirect) marks it paid;
+    // the modal's polling/realtime flips it to confirmed once it lands.
+    useEffect(() => {
+        let cancelled = false;
+        (async () => {
+            try {
+                const params = new URLSearchParams(window.location.search);
+                const bachsReturn = params.get('bachs_return');
+                const returnOrderId = params.get('order_id');
+                if (!bachsReturn || !returnOrderId) return;
+                const clean = new URL(window.location.href);
+                clean.searchParams.delete('bachs_return');
+                clean.searchParams.delete('order_id');
+                clean.searchParams.delete('checkout_id');
+                window.history.replaceState({}, '', clean.toString());
+                const { data } = await supabase
+                    .from('pos_orders')
+                    .select('id,ticket_number,total_amount,payment_status,status,notes,customer_name,customer_phone,delivery_address,dining_option')
+                    .eq('id', returnOrderId)
+                    .maybeSingle();
+                if (cancelled || !data) return;
+                const paid = String(data.payment_status || '').toLowerCase() === 'paid';
+                setOrderSuccess({
+                    orderId: data.id,
+                    ticketNumber: data.ticket_number,
+                    total: Number(data.total_amount || 0),
+                    brand: (tenant?.name || 'ManiPOS').toUpperCase(),
+                    items: '',
+                    diningOption: data.dining_option || '',
+                    deliveryAddress: data.delivery_address || '',
+                    notes: data.notes || '',
+                    customerName: data.customer_name || '',
+                    customerPhone: data.customer_phone || '',
+                    stage: paid ? 'confirmed' : 'verifying',
+                    bachsReturn,
+                    mpesaCode: '',
+                });
+            } catch (e) {
+                console.warn('Bachs return handling:', e);
+            }
+        })();
+        return () => { cancelled = true; };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
     const [whatsappSettings, setWhatsappSettings] = useState({
         paybill_number: tenant?.paybill || '',
         account_number: tenant?.account || '',
@@ -1895,6 +1944,9 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
     });
 
     const handleSubmitOrder = async (isWhatsApp = false) => {
+        const payViaBachs = isWhatsApp === 'bachs';
+        const payOnDelivery = isWhatsApp === 'cod';
+        const viaWhatsApp = isWhatsApp === true;
         if (!storeStatus.isOpen) {
             alert(`Store is currently closed and not accepting orders.${storeStatus.nextOpenLabel ? ` (${storeStatus.nextOpenLabel})` : ''}`);
             return;
@@ -1972,7 +2024,8 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                 delivery_fee: diningMode === 'delivery' ? deliveryFee : 0,
                 delivery_address: diningMode === 'delivery' ? deliveryAddress.trim() : null,
                 table_number: diningMode === 'dine_in' && tableNumber.trim() ? tableNumber.trim() : null,
-                payment_method: 'Mpesa Paybill',
+                payment_method: payViaBachs ? 'M-Pesa via Bachs' : payOnDelivery ? 'Cash on Delivery' : 'Mpesa Paybill',
+                ...(payViaBachs ? { payment_provider: 'bachs' } : {}),
                 payment_status: 'Pending',
                 status: 'Pending',
                 total_amount: finalTotal,
@@ -2128,7 +2181,7 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
             }
 
             // 5. Open WhatsApp if requested
-            if (isWhatsApp) {
+            if (viaWhatsApp) {
                 const itemsListText = cart.map(i => {
                     let desc = `• ${i.quantity}x ${i.title} (KES ${(i.totalPrice * i.quantity).toLocaleString()})`;
                     if (i.modifiers && i.modifiers.length > 0) desc += `\n   ↳ ${i.modifiers.join(', ')}`;
@@ -2176,7 +2229,22 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
             //    manual paybill instructions shown in the modal.
             let stkPending = false;
             let stkError = '';
-            if (!isWhatsApp && import.meta.env.VITE_MPESA_ENABLED === 'true') {
+            if (payViaBachs) {
+                // Secure Bachs hosted checkout (M-Pesa). The webhook marks the
+                // order paid — never this redirect. On any failure we fall
+                // through to the manual paybill instructions below.
+                try {
+                    const checkout = await createBachsOrderCheckout(orderData.id);
+                    if (checkout?.checkout_url) {
+                        window.location.href = checkout.checkout_url;
+                        return;
+                    }
+                    stkError = 'Secure M-Pesa checkout could not be started. You can pay with the M-Pesa till below instead.';
+                } catch (e) {
+                    console.warn('Bachs checkout could not be started:', e);
+                    stkError = 'Secure M-Pesa checkout could not be started. You can pay with the M-Pesa till below instead.';
+                }
+            } else if (!viaWhatsApp && !payOnDelivery && import.meta.env.VITE_MPESA_ENABLED === 'true') {
                 try {
                     const stk = await initiateStkPush({
                         orderId: orderData.id,
@@ -2202,7 +2270,7 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                 notes: finalNotes,
                 customerName: customerName.trim() || (guestUser ? `${guestUser.first_name || ''} ${guestUser.last_name || ''}`.trim() : 'Online Guest'),
                 customerPhone: customerPhone.trim() || (guestUser?.phone || ''),
-                stage: stkPending ? 'stk_pending' : 'payment_instructions',
+                stage: stkPending ? 'stk_pending' : payOnDelivery ? 'verifying' : 'payment_instructions',
                 stkPending,
                 stkError,
                 mpesaCode: ''
@@ -3399,10 +3467,31 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                                             Store Closed — Not accepting checkout right now.{storeStatus.nextOpenLabel ? ` (${storeStatus.nextOpenLabel})` : ''}
                                         </div>
                                     )}
+                                    {BACHS_ENABLED && tenant?.bachsPaymentsEnabled && (
+                                        <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Payment method">
+                                            {[
+                                                { code: 'bachs', label: 'Pay now · M-Pesa', sub: 'Secure via Bachs' },
+                                                { code: 'paybill', label: 'M-Pesa Till', sub: 'Paybill manual' },
+                                                { code: 'cod', label: 'On delivery', sub: 'Pay rider/counter' },
+                                            ].map((opt) => (
+                                                <button
+                                                    key={opt.code}
+                                                    type="button"
+                                                    role="radio"
+                                                    aria-checked={paymentChoice === opt.code}
+                                                    onClick={() => setPaymentChoice(opt.code)}
+                                                    className={`px-2 py-2 rounded-xl border text-center transition-all cursor-pointer ${paymentChoice === opt.code ? 'border-emerald-600 bg-emerald-50 text-emerald-900' : 'border-slate-200 bg-white text-slate-600'}`}
+                                                >
+                                                    <span className="block text-[11px] font-black leading-tight">{opt.label}</span>
+                                                    <span className="block text-[9px] font-semibold text-slate-400 leading-tight mt-0.5">{opt.sub}</span>
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
                                     <button
                                         type="button"
                                         disabled={isSubmitting || !storeStatus.isOpen}
-                                        onClick={() => handleSubmitOrder(false)}
+                                        onClick={() => handleSubmitOrder(BACHS_ENABLED && tenant?.bachsPaymentsEnabled && paymentChoice === 'bachs' ? 'bachs' : BACHS_ENABLED && tenant?.bachsPaymentsEnabled && paymentChoice === 'cod' ? 'cod' : false)}
                                         className="w-full bg-[#06C167] hover:bg-[#05a357] text-white py-3.5 px-4 rounded-2xl font-black text-sm flex items-center justify-center gap-2 shadow-lg transition-transform active:scale-98 disabled:opacity-50 cursor-pointer"
                                     >
                                         {isSubmitting ? (
@@ -3412,7 +3501,7 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                                             </>
                                         ) : (
                                             <>
-                                                <span>Submit & Pay with M-Pesa • KES {finalTotal.toLocaleString()}</span>
+                                                <span>{BACHS_ENABLED && tenant?.bachsPaymentsEnabled && paymentChoice === 'bachs' ? `Pay securely with M-Pesa • KES ${finalTotal.toLocaleString()}` : BACHS_ENABLED && tenant?.bachsPaymentsEnabled && paymentChoice === 'cod' ? `Place order — pay on delivery • KES ${finalTotal.toLocaleString()}` : `Submit & Pay with M-Pesa • KES ${finalTotal.toLocaleString()}`}</span>
                                             </>
                                         )}
                                     </button>

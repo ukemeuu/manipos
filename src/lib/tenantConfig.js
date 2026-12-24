@@ -122,6 +122,7 @@ function normaliseTenant(row, settings, registry, slug) {
       text: settings?.confirmation_cta_text || '',
       url: settings?.confirmation_cta_url || '',
     },
+    bachsPaymentsEnabled: settings?.bachs_payments_enabled === true,
     enableDeliveryZones: settings?.enable_delivery_zones === true,
     deliveryFeeBrackets: Array.isArray(settings?.delivery_fee_brackets) ? settings.delivery_fee_brackets : [],
     enableTableSelectionMicrosite: settings?.enable_table_selection_microsite === true,

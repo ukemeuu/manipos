@@ -60,6 +60,7 @@ jobs:
           # paybill instructions until Safaricom approves Go Live and the real
           # credentials are in place; flip the repo variable to turn it on.
           VITE_MPESA_ENABLED: ${{ github.event.inputs.environment == 'production' && (vars.VITE_MPESA_ENABLED || 'false') || 'true' }}
+          VITE_BACHS_ENABLED: ${{ github.event.inputs.environment == 'production' && (vars.VITE_BACHS_ENABLED || 'false') || 'true' }}
         run: npm run build -- --base "$BASE"
 
       - name: Upload build artifact

@@ -4,6 +4,7 @@ import {
   Building2, Clock, Check, Globe, Monitor, Smartphone, Edit3
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
+import { BACHS_ENABLED, bachsConnect, isBachsNotConfigured } from '../../lib/bachs';
 import { DEFAULT_TENDERS } from '../../lib/orderCharges';
 import { SlideOverDrawer } from './SlideOverDrawer';
 import { CostingAndCommissionsPanel } from './CostingAndCommissionsPanel';
@@ -79,6 +80,47 @@ export function OrderAndPaymentSettingsView({
     interval_hours: 24,
   });
   const [payoutFreqModal, setPayoutFreqModal] = useState(false);
+
+  // Bachs online payments (Connect). Status/held payouts load from the
+  // bachs-connect Edge Function; the microsite flag lives in settings.
+  const [bachsInfo, setBachsInfo] = useState(null); // null=loading, {configured:false}|status payload
+  const [bachsBusy, setBachsBusy] = useState('');
+  const [heldPayouts, setHeldPayouts] = useState([]);
+
+  const loadBachs = async () => {
+    if (!restaurantId) return;
+    try {
+      const status = await bachsConnect('account_status', { restaurant_id: restaurantId });
+      setBachsInfo(status);
+      if (status?.connected) {
+        const held = await bachsConnect('list_held', { restaurant_id: restaurantId });
+        setHeldPayouts(Array.isArray(held?.held) ? held.held : []);
+      } else {
+        setHeldPayouts([]);
+      }
+    } catch (err) {
+      setBachsInfo({ configured: false, error: isBachsNotConfigured(err) ? 'not_configured' : String(err?.message || err) });
+      setHeldPayouts([]);
+    }
+  };
+
+  useEffect(() => {
+    if (mode === 'payment-settings') loadBachs();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, restaurantId]);
+
+  const runBachsAction = async (key, fn, successMsg) => {
+    setBachsBusy(key);
+    try {
+      await fn();
+      if (successMsg) setNotice(successMsg);
+      await loadBachs();
+    } catch (err) {
+      alert('Bachs: ' + (err.message || err));
+    } finally {
+      setBachsBusy('');
+    }
+  };
 
   // Dynamic Charges State
   const [charges, setCharges] = useState([]);
@@ -710,6 +752,107 @@ export function OrderAndPaymentSettingsView({
           <Save size={14} /> Save Payout Account
         </button>
       </div>
+
+      {/* Bachs Online Payments (M-Pesa checkout + payouts) */}
+      {mode === 'payment-settings' && (
+        <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-black text-slate-900">Bachs Online Payments (M-Pesa)</h3>
+              <p className="text-xs text-slate-500">
+                Customers pay by M-Pesa through a secure Bachs checkout on your microsite. Bachs fee (3.5%) is deducted from your payout; ManiPOS platform fee is 0%. Your share is held safely and released after each order is completed, then paid to your bank/M-Pesa destination daily.
+              </p>
+            </div>
+            <span className={`px-2.5 py-1 rounded-full text-[11px] font-black ${bachsInfo?.connected ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}`}>
+              {bachsInfo === null ? 'Checking…' : bachsInfo.configured === false || bachsInfo.error === 'not_configured' ? 'Not configured yet' : bachsInfo.connected ? `Connected · ${bachsInfo.status || 'active'}` : 'Not connected'}
+            </span>
+          </div>
+
+          {bachsInfo?.error && bachsInfo.error !== 'not_configured' && (
+            <p className="text-xs text-rose-600 font-semibold">Bachs status could not be loaded: {bachsInfo.error}</p>
+          )}
+
+          <div className="flex flex-wrap gap-2">
+            {!bachsInfo?.connected && (
+              <button
+                type="button"
+                disabled={Boolean(bachsBusy) || !BACHS_ENABLED}
+                onClick={() => runBachsAction('connect', () => bachsConnect('create_account', { restaurant_id: restaurantId }), 'Bachs account created. Now add your payout destination.')}
+                className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black inline-flex items-center gap-1.5 disabled:opacity-50"
+              >
+                {bachsBusy === 'connect' ? <Loader2 size={14} className="animate-spin" /> : <CreditCard size={14} />}
+                Connect Bachs Payments
+              </button>
+            )}
+            {bachsInfo?.connected && (
+              <button
+                type="button"
+                disabled={Boolean(bachsBusy)}
+                onClick={() => runBachsAction('payout_link', async () => {
+                  const link = await bachsConnect('payout_link', { restaurant_id: restaurantId, origin: window.location.origin });
+                  if (link?.url) window.open(link.url, '_blank', 'noopener');
+                }, 'Opening the secure Bachs payout page — add your bank or M-Pesa number there.')}
+                className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black inline-flex items-center gap-1.5 disabled:opacity-50"
+              >
+                {bachsBusy === 'payout_link' ? <Loader2 size={14} className="animate-spin" /> : <Building2 size={14} />}
+                Add Payout Destination (Bank / M-Pesa)
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={Boolean(bachsBusy) || !BACHS_ENABLED}
+              onClick={() => loadBachs()}
+              className="px-4 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-800 disabled:opacity-50"
+            >
+              Refresh Status
+            </button>
+          </div>
+
+          <label className="flex items-center gap-2.5 text-xs font-bold text-slate-700 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={Boolean(settings.bachs_payments_enabled)}
+              disabled={!BACHS_ENABLED || !bachsInfo?.connected}
+              onChange={(e) => persistSettingsPatch(
+                { bachs_payments_enabled: e.target.checked },
+                e.target.checked ? 'Bachs payments enabled on your microsite.' : 'Bachs payments disabled on your microsite.'
+              )}
+              className="w-4 h-4 accent-emerald-600"
+            />
+            Show “Pay now · M-Pesa” at microsite checkout
+            {!BACHS_ENABLED && <span className="text-slate-400 font-semibold">(goes live once Bachs is activated)</span>}
+          </label>
+
+          {bachsInfo?.connected && (
+            <p className="text-[11px] text-slate-500">
+              Payout destination: {bachsInfo.payout_destination_status === 'approved' ? 'approved ✓' : 'not added yet'} · Automatic payouts: {bachsInfo.payout_schedule_status || 'daily (starts after destination is added)'} · Account: <span className="font-mono">{bachsInfo.account_id}</span>
+            </p>
+          )}
+
+          {heldPayouts.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-xs font-black text-slate-900">Held payouts — completed orders waiting for release</p>
+              {heldPayouts.map((h) => (
+                <div key={h.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs">
+                  <span className="font-bold text-slate-800">
+                    Order #{h.ticket_number ?? '—'} · {h.order_status || ''} · Gross {h.currency} {Number(h.amount || 0).toLocaleString()} · Your share {h.seller_share_currency} {Number(h.seller_share_amount || 0).toLocaleString()}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={bachsBusy === `release-${h.order_id}`}
+                    onClick={() => runBachsAction(`release-${h.order_id}`, () => bachsConnect('release_order_share', { order_id: h.order_id }), 'Share released to your Bachs balance.')}
+                    className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-black disabled:opacity-50 inline-flex items-center gap-1"
+                  >
+                    {bachsBusy === `release-${h.order_id}` ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}
+                    Release Share
+                  </button>
+                </div>
+              ))}
+              <p className="text-[11px] text-slate-500">Release only after the order is delivered/completed and the customer has the food.</p>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* 3. Aggregator Channels & Per-Brand Commissions */}
       <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4 shadow-xs">

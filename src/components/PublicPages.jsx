@@ -188,7 +188,7 @@ const LEGAL = {
       },
       {
         heading: 'Payments and billing',
-        body: 'Subscription fees are billed in advance. M-Pesa or card payments made by your guests are settled directly to your nominated merchant account; ManiPOS does not hold guest funds. Failed or reversed payments may result in service suspension.',
+        body: 'Subscription fees are billed in advance. Guest payments made directly to your own M-Pesa till/paybill settle to your merchant account. Guest payments made through Bachs secure checkout are collected by ManiPOS as platform, less the Bachs processing fee (currently 3.5% on M-Pesa; ManiPOS platform fee is 0%), held until your order is completed, and then paid to your nominated bank or M-Pesa payout destination. Failed or reversed payments may result in service suspension.',
       },
       {
         heading: 'Acceptable use',

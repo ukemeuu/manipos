@@ -17,3 +17,12 @@ verify_jwt = false
 
 [functions.send-customer-push]
 verify_jwt = false
+
+[functions.bachs-checkout]
+verify_jwt = true
+
+[functions.bachs-connect]
+verify_jwt = true
+
+[functions.bachs-webhook]
+verify_jwt = false

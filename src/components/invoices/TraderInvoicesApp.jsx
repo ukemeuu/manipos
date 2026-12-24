@@ -17,6 +17,7 @@ import {
   resolveInvoiceDisplayStatus,
 } from '../../lib/traderInvoices';
 import { generateTraderInvoicePdf } from '../../lib/traderInvoicePdf';
+import { BACHS_ENABLED, createBachsTraderCheckout } from '../../lib/bachs';
 import { canNativeSharePdfFile, sharePdfViaWhatsApp } from '../../lib/whatsappPdfShare';
 import {
   TraderAuthScreen,
@@ -86,6 +87,7 @@ export function TraderInvoicesApp() {
   const [itemForm, setItemForm] = useState({ name: '', unit: 'kg', unit_price: '' });
   const [profileForm, setProfileForm] = useState(null);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
+  const [bachsBusyPlan, setBachsBusyPlan] = useState(null);
 
   const isNativeIos =
     typeof window !== 'undefined' &&
@@ -1429,6 +1431,27 @@ export function TraderInvoicesApp() {
                       <p className="text-lg font-black text-amber-700 mt-1">{plan.priceLabel}</p>
                       <p className="text-slate-500 mt-1">{plan.description}</p>
                     </div>
+                    {BACHS_ENABLED && (
+                      <button
+                        type="button"
+                        disabled={bachsBusyPlan === plan.id}
+                        onClick={async () => {
+                          setBachsBusyPlan(plan.id);
+                          try {
+                            const res = await createBachsTraderCheckout(plan.id);
+                            if (res?.checkout_url) { window.location.href = res.checkout_url; return; }
+                            throw new Error('Bachs checkout could not be started.');
+                          } catch (e) {
+                            alert('Could not start secure M-Pesa payment: ' + (e.message || e) + '. You can activate via WhatsApp below instead.');
+                          } finally {
+                            setBachsBusyPlan(null);
+                          }
+                        }}
+                        className="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-black text-center disabled:opacity-50 cursor-pointer"
+                      >
+                        {bachsBusyPlan === plan.id ? 'Starting secure payment…' : 'Pay now with M-Pesa (Bachs)'}
+                      </button>
+                    )}
                     <a
                       href={`https://wa.me/254786530713?text=${encodeURIComponent(`Hi ManiPOS, I want to upgrade my Trader Invoices account (${session.user.email}) to ${plan.name} (${plan.priceLabel}).`)}`}
                       target="_blank"

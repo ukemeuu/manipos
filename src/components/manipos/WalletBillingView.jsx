@@ -4,6 +4,7 @@ import {
   Receipt, Smartphone, Laptop, X, Building2, Download, ShieldCheck
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
+import { BACHS_ENABLED, createBachsPlanCheckout, isBachsNotConfigured } from '../../lib/bachs';
 
 const WALLET_ENTRY_TYPES = ['All', 'Credit', 'Debit', 'Topup', 'Remittance', 'Withdrawal', 'Invoice'];
 
@@ -148,51 +149,34 @@ export function WalletBillingView({
     }
   };
 
+  // Plan changes are paid through Bachs (M-Pesa checkout); the verified
+  // webhook activates the subscription. Nothing activates client-side —
+  // the old self-activate path (free activation) is removed, and the
+  // activate RPC is now service-role only.
   const handleSwitchPlan = async (plan) => {
     if (!restaurantId) return;
     setSaving(true);
     try {
-      const amt = billingCycle === 'annual' ? Number(plan.annual_kes) : Number(plan.monthly_kes);
-      const { data: subRow, error } = await supabase
-        .from('subscriptions')
-        .upsert(
-          {
-            restaurant_id: restaurantId,
-            plan_id: plan.id,
-            billing_cycle: billingCycle,
-            status: 'active',
-            current_period_start: new Date().toISOString(),
-            current_period_end: new Date(Date.now() + (billingCycle === 'annual' ? 365 : 30) * 86400000).toISOString(),
-          },
-          { onConflict: 'restaurant_id' }
-        )
-        .select('*')
-        .single();
-      if (error) throw error;
-
-      const invNum = `INV-${Date.now().toString().slice(-6)}`;
-      await supabase.from('subscription_invoices').insert([
-        {
-          restaurant_id: restaurantId,
-          subscription_id: subRow?.id || null,
-          invoice_number: invNum,
-          plan_id: plan.id,
-          amount_kes: amt,
-          status: 'paid',
-          payment_method: 'Paystack',
-          paid_at: new Date().toISOString(),
-        },
-      ]);
-      await supabase.rpc('activate_tenant_subscription', {
-        p_restaurant_id: restaurantId,
-        p_plan: plan.id,
-        p_billing_cycle: billingCycle,
-        p_payment_ref: invNum,
+      if (!BACHS_ENABLED) throw Object.assign(new Error('bachs_not_configured'), { code: 'bachs_not_configured' });
+      const res = await createBachsPlanCheckout({
+        restaurantId,
+        plan: plan.id,
+        billingCycle,
+        purpose: 'tenant_plan',
       });
-      setNotice(`Subscribed to ${plan.name} (${billingCycle}). Active immediately.`);
-      await loadWalletData();
+      if (res?.checkout_url) {
+        window.location.href = res.checkout_url;
+        return;
+      }
+      throw new Error('Bachs checkout could not be started.');
     } catch (err) {
-      alert('Plan change note: ' + (err.message || err));
+      if (isBachsNotConfigured(err)) {
+        alert(
+          `Online payment for ${plan.name} is not live yet. To activate now: pay via M-Pesa Paybill 529901 (Pepper Tribe Ltd) and send the confirmation screenshot to 0786 530 713 on WhatsApp — we activate within 1 business hour.`
+        );
+      } else {
+        alert('Could not start secure payment: ' + (err.message || err) + '. You can also pay via Paybill 529901 and send the confirmation to 0786 530 713 on WhatsApp.');
+      }
     } finally {
       setSaving(false);
     }
@@ -201,6 +185,8 @@ export function WalletBillingView({
   const paystackTransactions = useMemo(
     () =>
       orders.filter((o) =>
+        o.payment_provider === 'bachs' ||
+        String(o.payment_method || '').toLowerCase().includes('bachs') ||
         ['paid to app', 'prepaid', 'card', 'mpesa paybill'].includes(String(o.payment_method || '').toLowerCase())
       ),
     [orders]
