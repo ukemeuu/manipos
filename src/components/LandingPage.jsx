@@ -1058,8 +1058,8 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
               {
                 icon: <Bike size={22} />,
                 step: 'Step 3',
-                title: 'Process orders & Deliver Now',
-                desc: 'Orders land in your dashboard in real time. Tap “Deliver Now” and a Glovo On-Demand rider is automatically called for pickup.',
+                title: 'We handle deliveries for you',
+                desc: 'Orders land in your dashboard in real time. Logistics is a headache for most restaurants — with us, you just sit back and cook while we handle the deliveries ourselves, from pickup at your kitchen to dropoff at your customer.',
               },
             ].map((step, index) => (
               <motion.div
@@ -1088,7 +1088,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
               <Share2 size={17} /> Sign up for zero-commission delivery
             </button>
             <p className="text-[11px] text-white/35 font-semibold">
-              No POS hardware · No commission on your own channel · Rider fees apply per Glovo On-Demand delivery
+              No POS hardware · No commission on your own channel · We handle delivery logistics for you
             </p>
           </div>
         </div>
@@ -1510,7 +1510,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
                     </a>
                     <p className="text-slate-500 leading-relaxed pt-1 border-t border-slate-800">
                       {onboardIntent === 'delivery'
-                        ? 'Your 14-day free trial is active immediately. Next: sign in, add your menu items, share your guest ordering link/QR code, and process delivery orders from your dashboard — tap “Deliver Now” on an order to call a Glovo rider for pickup.'
+                        ? 'Your 14-day free trial is active immediately. Next: sign in, add your menu items, share your guest ordering link/QR code, and process delivery orders from your dashboard — tap “Deliver Now” and we’ll handle the delivery ourselves while you sit back and cook.'
                         : 'Your 14-day free trial is active immediately. Next: sign in, add your menu items, connect your M-Pesa Paybill/Till, and ring orders live from POS or the ManiPOS Android app.'}
                     </p>
                   </div>
