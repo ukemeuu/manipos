@@ -1112,7 +1112,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
             </div>
             <h2 className="text-4xl sm:text-5xl font-black tracking-tight">Hear every guest — before the whole internet does.</h2>
             <p className="text-white/50 text-lg max-w-3xl mx-auto font-medium">
-              Prompt private feedback from dine-in, takeaway and delivery guests, so you can fix problems quietly and turn first-timers into regulars. Restaurants like Sawa Sawa Kitchen use ManiPOS Feedback to catch complaints early, respond fast, and keep happy guests coming back — better retention, better ratings, no public surprises.
+              Prompt private feedback from dine-in, takeaway and delivery guests, so you can fix problems quietly and turn first-timers into regulars. Join restaurant owners using ManiPOS Feedback to catch complaints early, respond fast, and keep happy guests coming back — better retention, better ratings, no public surprises.
             </p>
           </motion.div>
 
@@ -1125,7 +1125,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
               className="rounded-3xl border border-white/[0.08] bg-white/[0.03] p-6 flex flex-col items-center gap-4"
             >
               <div className="bg-white text-black rounded-2xl p-5 w-52 text-center shadow-xl rotate-[-2deg]">
-                <p className="text-[10px] font-black tracking-widest">SAWA SAWA KITCHEN LTD</p>
+                <p className="text-[10px] font-black tracking-widest">SAWA SAWA KITCHENS</p>
                 <img src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=https%3A%2F%2Fsawasawa.manipos.com%2Ffeedback" alt="Feedback QR code table tent" className="w-32 h-32 mx-auto my-3" />
                 <p className="text-[11px] font-black">SCAN TO TELL US HOW WE DID</p>
                 <p className="text-[9px] text-neutral-500 font-bold mt-0.5">It takes 30 seconds</p>
@@ -1145,7 +1145,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
               className="rounded-3xl border border-white/[0.08] bg-white/[0.03] p-6 flex flex-col items-center gap-4"
             >
               <div className="bg-white text-black rounded-lg p-4 w-44 shadow-xl rotate-[1.5deg]">
-                <p className="text-center text-[10px] font-black tracking-widest">SAWA SAWA KITCHEN LTD</p>
+                <p className="text-center text-[10px] font-black tracking-widest">SAWA SAWA KITCHENS</p>
                 <div className="border-t border-dashed border-neutral-300 my-2" />
                 <div className="space-y-1 text-[10px] font-bold">
                   <div className="flex justify-between"><span>Grilled Chicken Platter</span><span>1,620</span></div>
@@ -1173,7 +1173,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
                 <div className="absolute -top-4 left-8 w-10 h-8 border-4 border-b-0 border-amber-300 rounded-t-full" />
                 <div className="absolute -top-4 right-8 w-10 h-8 border-4 border-b-0 border-amber-300 rounded-t-full" />
                 <div className="bg-amber-400 text-black rounded-b-3xl rounded-t-lg px-5 py-5 w-48 text-center shadow-xl rotate-[-1deg]">
-                  <p className="text-[10px] font-black tracking-widest">SAWA SAWA KITCHEN LTD</p>
+                  <p className="text-[10px] font-black tracking-widest">SAWA SAWA KITCHENS</p>
                   <img src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=https%3A%2F%2Fsawasawa.manipos.com%2Ffeedback" alt="Feedback QR code on delivery bag" className="w-24 h-24 mx-auto my-2.5 rounded-lg bg-white p-1" />
                   <p className="text-[10px] font-black">LOVED IT? TELL US</p>
                 </div>
