@@ -1430,7 +1430,7 @@ export function TraderInvoicesApp() {
                       <p className="text-slate-500 mt-1">{plan.description}</p>
                     </div>
                     <a
-                      href={`https://wa.me/254700000000?text=${encodeURIComponent(`Hi ManiPOS, I want to upgrade my Trader Invoices account (${session.user.email}) to ${plan.name} (${plan.priceLabel}).`)}`}
+                      href={`https://wa.me/254786530713?text=${encodeURIComponent(`Hi ManiPOS, I want to upgrade my Trader Invoices account (${session.user.email}) to ${plan.name} (${plan.priceLabel}).`)}`}
                       target="_blank"
                       rel="noreferrer"
                       className="w-full py-2.5 rounded-xl bg-amber-400 text-slate-950 font-black text-center block"
