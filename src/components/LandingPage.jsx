@@ -1117,13 +1117,14 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
           </motion.div>
 
           {/* QR placements: table tent, receipt, delivery bag */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-start">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             <motion.div
               initial={{ opacity: 0, y: 24 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
-              className="rounded-3xl border border-white/[0.08] bg-white/[0.03] p-6 flex flex-col items-center gap-4"
+              className="rounded-3xl border border-white/[0.08] bg-white/[0.03] p-6 flex flex-col items-center gap-4 h-full"
             >
+              <div className="h-[350px] flex items-start justify-center w-full pt-1">
               <div className="bg-white text-black rounded-2xl p-5 w-52 text-center shadow-xl rotate-[-2deg]">
                 <p className="text-[10px] font-black tracking-widest">SAWA SAWA KITCHENS</p>
                 <img src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=https%3A%2F%2Fsawasawa.manipos.com%2Ffeedback" alt="Feedback QR code table tent" className="w-32 h-32 mx-auto my-3" />
@@ -1131,7 +1132,8 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
                 <p className="text-[9px] text-neutral-500 font-bold mt-0.5">It takes 30 seconds</p>
                 <div className="border-t-2 border-dashed border-neutral-300 mt-3 pt-2 text-[9px] font-bold text-neutral-400">TABLE TENT CARD</div>
               </div>
-              <div className="text-center">
+              </div>
+              <div className="text-center mt-auto pt-3 w-full">
                 <h3 className="text-base font-black text-white">On every table</h3>
                 <p className="text-sm font-medium text-white/45 leading-relaxed mt-1">Dine-in guests scan and rate food, service and speed before they even ask for the bill.</p>
               </div>
@@ -1142,8 +1144,9 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: 0.08 }}
-              className="rounded-3xl border border-white/[0.08] bg-white/[0.03] p-6 flex flex-col items-center gap-4"
+              className="rounded-3xl border border-white/[0.08] bg-white/[0.03] p-6 flex flex-col items-center gap-4 h-full"
             >
+              <div className="h-[350px] flex items-start justify-center w-full pt-1">
               <div className="bg-white text-black rounded-lg p-4 w-44 shadow-xl rotate-[1.5deg]">
                 <p className="text-center text-[10px] font-black tracking-widest">SAWA SAWA KITCHENS</p>
                 <div className="border-t border-dashed border-neutral-300 my-2" />
@@ -1156,7 +1159,8 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
                 <p className="text-center text-[9px] font-black">SHARE YOUR FEEDBACK</p>
                 <div className="border-t border-dashed border-neutral-300 mt-2 pt-1.5 text-center text-[8px] font-bold text-neutral-400">PRINTED ON EVERY RECEIPT</div>
               </div>
-              <div className="text-center">
+              </div>
+              <div className="text-center mt-auto pt-3 w-full">
                 <h3 className="text-base font-black text-white">On every receipt</h3>
                 <p className="text-sm font-medium text-white/45 leading-relaxed mt-1">Takeaway and dine-in receipts carry your feedback QR — responses land in your dashboard instantly.</p>
               </div>
@@ -1167,8 +1171,9 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: 0.16 }}
-              className="rounded-3xl border border-white/[0.08] bg-white/[0.03] p-6 flex flex-col items-center gap-4"
+              className="rounded-3xl border border-white/[0.08] bg-white/[0.03] p-6 flex flex-col items-center gap-4 h-full"
             >
+              <div className="h-[350px] flex items-start justify-center w-full pt-5">
               <div className="relative mt-4">
                 <div className="absolute -top-4 left-8 w-10 h-8 border-4 border-b-0 border-amber-300 rounded-t-full" />
                 <div className="absolute -top-4 right-8 w-10 h-8 border-4 border-b-0 border-amber-300 rounded-t-full" />
@@ -1178,7 +1183,8 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
                   <p className="text-[10px] font-black">LOVED IT? TELL US</p>
                 </div>
               </div>
-              <div className="text-center">
+              </div>
+              <div className="text-center mt-auto pt-3 w-full">
                 <h3 className="text-base font-black text-white">On every delivery bag</h3>
                 <p className="text-sm font-medium text-white/45 leading-relaxed mt-1">Delivery and takeaway guests get the same prompt feedback moment, right on the packaging.</p>
               </div>
