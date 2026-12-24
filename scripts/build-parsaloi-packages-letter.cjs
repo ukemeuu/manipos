@@ -99,7 +99,7 @@ y += 26;
 doc.setFillColor(255, 251, 235);
 doc.setDrawColor(245, 158, 11);
 doc.setLineWidth(1);
-doc.roundedRect(48, y, W - 96, 128, 8, 8, 'FD');
+doc.roundedRect(48, y, W - 96, 112, 8, 8, 'FD');
 doc.setTextColor(17, 17, 17);
 doc.setFont('helvetica', 'bold');
 doc.setFontSize(12);
@@ -112,7 +112,6 @@ const details = [
   ['Account Name:', 'Pepper Tribe Ltd'],
   ['Account Number:', '01300007469001'],
   ['Paybill Number:', '529901'],
-  ['Account / Reference:', 'Your business name or email (e.g. KJ Meat Suppliers)'],
 ];
 details.forEach((d, i) => {
   doc.setFont('helvetica', 'bold');
@@ -120,7 +119,7 @@ details.forEach((d, i) => {
   doc.setFont('helvetica', 'normal');
   doc.text(d[1], 230, y + 48 + i * 17);
 });
-y += 128 + 26;
+y += 112 + 26;
 
 // ---------- How to activate ----------
 doc.setTextColor(17, 17, 17);
