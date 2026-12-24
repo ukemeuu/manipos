@@ -156,7 +156,11 @@ export function canAccessMenuModule({ staffUser, permissions = [] } = {}) {
   return MENU_ENABLED_STAFF_ROLES.has(role);
 }
 
-export function resolveManiPosEntryState({ staffUser, requestedRoute = '', tabParam = '', permissions = [] }) {
+export function isDeliveryOnlyPlan(plan) {
+  return ['delivery_only', 'delivery'].includes(String(plan || '').toLowerCase().trim());
+}
+
+export function resolveManiPosEntryState({ staffUser, requestedRoute = '', tabParam = '', permissions = [], plan = '' }) {
   const isAdmin = isAdminAccount(staffUser);
   const route = String(requestedRoute || '').toLowerCase().trim();
   const tab = String(tabParam || '').toLowerCase().trim();
@@ -164,6 +168,18 @@ export function resolveManiPosEntryState({ staffUser, requestedRoute = '', tabPa
   // Employee self-service accounts land ONLY in the HR staff portal.
   if (isStaffPortalAccount(staffUser)) {
     return { isAdmin: false, activeModule: 'hr', activeTab: 'staff-portal', initialWebPos: false, staffPortalOnly: true };
+  }
+
+  // Delivery-only (zero-commission microsite) tenants have no POS: they land
+  // on the orders dashboard and only order-processing modules are reachable.
+  // Upgrading the plan later plugs them into the full POS modules.
+  if (isAdmin && isDeliveryOnlyPlan(plan)) {
+    const allowed = new Set(['orders', 'dashboard', 'customers', 'menu', 'storefront', 'settings', 'account', 'hr', 'feedback']);
+    const moduleForTab = tab ? resolveModuleForManiPosTab(tab) : 'orders';
+    if (tab && allowed.has(moduleForTab)) {
+      return { isAdmin: true, activeModule: moduleForTab, activeTab: tab, initialWebPos: false, deliveryOnly: true };
+    }
+    return { isAdmin: true, activeModule: 'orders', activeTab: 'orders', initialWebPos: false, deliveryOnly: true };
   }
 
   // Floor & cashier roles (or explicit ?page=pos / ?page=terminal) enter

@@ -104,7 +104,7 @@ import { getTenantInfo } from '../lib/tenant';
 const FeedbackDashboardView = lazy(() => import('./FeedbackDashboardView').then(m => ({ default: m.FeedbackDashboardView })));
 import { applyOrderStatusUpdate, fetchPojOrdersForRange, mergeOrdersWithPoj } from '../services/data/pojSyncService';
 import { authenticateStaffQuickPin } from '../services/data/staffService';
-import { isAdminAccount, resolveManiPosEntryState, getVisibleManiPosRailIds, buildAppUrl } from '../lib/posRouting';
+import { isAdminAccount, isDeliveryOnlyPlan, resolveManiPosEntryState, getVisibleManiPosRailIds, buildAppUrl } from '../lib/posRouting';
 import { loadReceiptBrandForTenant, getPrinterPrefs, setPrinterPrefs, getAutoPrintPrefs, setAutoPrintPrefs, printZReport, printCashierSlips } from '../lib/posPrintService';
 import {
   getBusinessDayStartIso,
@@ -305,6 +305,38 @@ export function AdminDashboard({
   });
   const [profileName, setProfileName] = useState('');
   const [logoUploading, setLogoUploading] = useState(false);
+  const [tenantStatus, setTenantStatus] = useState(null);
+
+  // Delivery-only (microsite) tenants: track restaurant status/plan so we can
+  // gate pending approvals and keep them out of the POS register.
+  useEffect(() => {
+    if (!propTenantId) return;
+    let cancelled = false;
+    supabase
+      .from('restaurants')
+      .select('status, plan')
+      .eq('id', propTenantId)
+      .limit(1)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (cancelled || !data) return;
+        setTenantStatus(data.status || null);
+        if (data.plan) setSettings((prev) => ({ ...prev, plan: data.plan }));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [propTenantId]);
+
+  useEffect(() => {
+    if (isDeliveryOnlyPlan(settings?.plan) && showWebPos) {
+      setShowWebPos(false);
+      setActiveModule('orders');
+      setActiveTab('orders');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settings?.plan]);
 
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -1594,6 +1626,8 @@ export function AdminDashboard({
     { id: 'unknown', label: 'Other', count: bucketCounts.unknown },
   ];
 
+  const isDeliveryOnly = isDeliveryOnlyPlan(settings?.plan);
+
   const railNavItems = [
     { id: 'orders', label: 'Orders', icon: ClipboardList, tab: 'orders', badge: bucketCounts.active },
     { id: 'my-dashboard', label: 'My Dashboard', icon: BarChart3, tab: 'my-dashboard', visible: canDo('view_my_dashboard') || ['cashier', 'waiter'].includes(String(effectiveStaffUser?.role || '').toLowerCase()) },
@@ -1608,7 +1642,14 @@ export function AdminDashboard({
     { id: 'expenses', label: 'Expense Upload', icon: Receipt, tab: 'fpa-expenses', visible: isAdmin || canDo('upload_receipts') || canDo('manage_expenses') },
     { id: 'hr', label: 'HR', icon: Users, tab: 'hr-admin', visible: isAdmin || canDo(TAB_PERMISSION.staff) || ['manager', 'admin'].includes(String(effectiveStaffUser?.role || '').toLowerCase()) },
     { id: 'account', label: 'Account', icon: Building2, tab: 'account' },
-  ].filter((item) => item.visible !== false && visibleRailIds.includes(item.id));
+  ].filter(
+    (item) =>
+      item.visible !== false &&
+      visibleRailIds.includes(item.id) &&
+      // Delivery-only (microsite) tenants don't get POS-centric modules yet;
+      // upgrading their plan plugs them back in automatically.
+      !(isDeliveryOnly && ['wallet', 'inventory', 'expenses'].includes(item.id))
+  );
 
   const isLegacyDarkTab = [
     'onboarding',
@@ -1628,6 +1669,34 @@ export function AdminDashboard({
         <div className="text-center space-y-4">
           <Loader2 className="animate-spin text-amber-700 mx-auto" size={40} />
           <p className="text-slate-500 text-sm font-semibold tracking-wide uppercase">Loading ManiPOS Command Center...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Delivery-only (zero-commission microsite) signups await Superadmin approval.
+  if (isDeliveryOnly && tenantStatus === 'pending') {
+    return (
+      <div className="min-h-screen bg-[#0d0d0d] text-white flex items-center justify-center p-6">
+        <div className="max-w-md w-full text-center space-y-5">
+          <div className="inline-block bg-amber-400/10 text-amber-400 font-bold text-xs px-4 py-1.5 rounded-full uppercase tracking-wider border border-amber-400/20">
+            Zero-commission delivery
+          </div>
+          <h2 className="text-3xl font-black tracking-tight">We’re reviewing your restaurant</h2>
+          <p className="text-white/50 text-sm font-medium leading-relaxed">
+            Thanks for signing up {profileName || restaurantName ? `— ${profileName || restaurantName}` : ''}. Your ManiPOS delivery account is with our team for approval.
+            Once approved, you’ll get full access to your menu, ordering link/QR, orders dashboard, promotions and daily reports.
+          </p>
+          <p className="text-xs text-white/35 font-semibold">
+            You’ll be able to sign in here as soon as approval is complete. If this takes more than a day, contact support@manipos.com.
+          </p>
+          <button
+            type="button"
+            onClick={() => (onSignOut ? onSignOut() : (window.location.href = '/?page=pos&logout=1'))}
+            className="px-6 py-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 text-sm font-black cursor-pointer"
+          >
+            Sign out
+          </button>
         </div>
       </div>
     );

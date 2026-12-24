@@ -392,6 +392,41 @@ export function ManiPosMicrositeView({
 
   return (
     <div className="space-y-5">
+      {String(settings?.plan || '').toLowerCase() === 'delivery_only' && (
+        <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-[220px]">
+            <p className="text-sm font-black text-amber-900">You’re on Zero-Commission Delivery</p>
+            <p className="text-xs text-amber-800/80 font-semibold mt-0.5">
+              Online ordering only — no POS modules yet. Ready for tills, inventory, HR and full reports? Upgrade anytime and everything here (menu, customers, orders) carries over.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={saving}
+            onClick={async () => {
+              if (!restaurantId || !window.confirm('Upgrade this restaurant to the full ManiPOS POS plan? POS, inventory, expenses and HR modules will be unlocked immediately.')) return;
+              setSaving(true);
+              try {
+                setTenantContext(restaurantId);
+                const { error: rErr } = await supabase.from('restaurants').update({ plan: 'growth' }).eq('id', restaurantId);
+                if (rErr) throw rErr;
+                const { error: sErr } = await supabase.from('restaurant_settings').update({ plan: 'growth' }).eq('restaurant_id', restaurantId);
+                if (sErr) throw sErr;
+                setNotice('Upgraded to full ManiPOS POS. Refresh the dashboard to see POS, inventory, expenses and HR modules.');
+                await onSettingsUpdated?.();
+              } catch (err) {
+                setNotice(err.message || 'Could not upgrade the plan. Contact ManiPOS support if this persists.');
+              } finally {
+                setSaving(false);
+              }
+            }}
+            className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black disabled:opacity-50 cursor-pointer shrink-0"
+          >
+            Upgrade to full POS
+          </button>
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-black text-slate-900">Storefront &amp; Microsite</h2>

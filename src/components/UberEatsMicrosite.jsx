@@ -2220,6 +2220,22 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
         }
     };
 
+    if (tenant?.status === 'pending' && String(tenant?.plan || '').toLowerCase() === 'delivery_only') {
+        return (
+            <div className="min-h-screen bg-[#111111] text-white flex items-center justify-center p-6">
+                <div className="max-w-md text-center space-y-4">
+                    <div className="inline-block bg-amber-400/10 text-amber-400 font-bold text-xs px-4 py-1.5 rounded-full uppercase tracking-wider border border-amber-400/20">
+                        Coming soon
+                    </div>
+                    <h1 className="text-3xl font-black tracking-tight">{tenant?.name || 'This restaurant'} is getting ready</h1>
+                    <p className="text-sm text-white/50 font-medium leading-relaxed">
+                        Our online ordering is launching shortly. Please check back soon — or visit us in store.
+                    </p>
+                </div>
+            </div>
+        );
+    }
+
     return (
         <div className="min-h-screen bg-[#f6f6f6] text-[#000000] font-sans antialiased selection:bg-black selection:text-white pb-28">
 
