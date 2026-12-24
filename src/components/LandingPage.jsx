@@ -174,6 +174,10 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
     setOnboardIntent('delivery');
     setShowOnboardModal(true);
   };
+  const openFeedbackOnboarding = () => {
+    setOnboardIntent('feedback');
+    setShowOnboardModal(true);
+  };
   const [showSignInModal, setShowSignInModal] = useState(false);
   const [signInStore, setSignInStore] = useState('');
   const [signInEmail, setSignInEmail] = useState('');
@@ -238,7 +242,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
         locations: onboardData.locationsCount,
         brands: onboardData.brandsCount,
         phone: onboardData.phone,
-        plan: onboardIntent === 'delivery' ? 'delivery_only' : onboardData.plan || 'growth',
+        plan: onboardIntent === 'delivery' ? 'delivery_only' : onboardIntent === 'feedback' ? 'feedback_only' : onboardData.plan || 'growth',
         cuisine: onboardData.cuisine || null,
         seedDemoData: true,
       });
@@ -1094,6 +1098,143 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
         </div>
       </section>
 
+      {/* ── FEEDBACK ONLY MODULE ── */}
+      <section id="feedback-module" className="py-24 px-6 border-t border-white/[0.05]">
+        <div className="max-w-7xl mx-auto space-y-12">
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            className="text-center space-y-3"
+          >
+            <div className="inline-block bg-amber-400/10 text-amber-400 font-bold text-xs px-4 py-1.5 rounded-full uppercase tracking-wider border border-amber-400/20">
+              Feedback only · No POS required
+            </div>
+            <h2 className="text-4xl sm:text-5xl font-black tracking-tight">Hear every guest — before the whole internet does.</h2>
+            <p className="text-white/50 text-lg max-w-3xl mx-auto font-medium">
+              Prompt private feedback from dine-in, takeaway and delivery guests, so you can fix problems quietly and turn first-timers into regulars. Pot of Jollof uses ManiPOS Feedback to catch complaints early, respond fast, and keep happy guests coming back — better retention, better ratings, no public surprises.
+            </p>
+          </motion.div>
+
+          {/* QR placements: table tent, receipt, delivery bag */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-start">
+            <motion.div
+              initial={{ opacity: 0, y: 24 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              className="rounded-3xl border border-white/[0.08] bg-white/[0.03] p-6 flex flex-col items-center gap-4"
+            >
+              <div className="bg-white text-black rounded-2xl p-5 w-52 text-center shadow-xl rotate-[-2deg]">
+                <p className="text-[10px] font-black tracking-widest">POT OF JOLLOF LTD</p>
+                <img src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=https%3A%2F%2Fpotofjollof.manipos.com%2Ffeedback" alt="Feedback QR code table tent" className="w-32 h-32 mx-auto my-3" />
+                <p className="text-[11px] font-black">SCAN TO TELL US HOW WE DID</p>
+                <p className="text-[9px] text-neutral-500 font-bold mt-0.5">It takes 30 seconds</p>
+                <div className="border-t-2 border-dashed border-neutral-300 mt-3 pt-2 text-[9px] font-bold text-neutral-400">TABLE TENT CARD</div>
+              </div>
+              <div className="text-center">
+                <h3 className="text-base font-black text-white">On every table</h3>
+                <p className="text-sm font-medium text-white/45 leading-relaxed mt-1">Dine-in guests scan and rate food, service and speed before they even ask for the bill.</p>
+              </div>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 24 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: 0.08 }}
+              className="rounded-3xl border border-white/[0.08] bg-white/[0.03] p-6 flex flex-col items-center gap-4"
+            >
+              <div className="bg-white text-black rounded-lg p-4 w-44 shadow-xl rotate-[1.5deg]">
+                <p className="text-center text-[10px] font-black tracking-widest">POT OF JOLLOF LTD</p>
+                <div className="border-t border-dashed border-neutral-300 my-2" />
+                <div className="space-y-1 text-[10px] font-bold">
+                  <div className="flex justify-between"><span>Jollof Lunch Box</span><span>1,620</span></div>
+                  <div className="flex justify-between"><span>Suya Beef</span><span>1,150</span></div>
+                  <div className="flex justify-between border-t border-dashed border-neutral-300 pt-1 font-black"><span>TOTAL</span><span>2,770</span></div>
+                </div>
+                <img src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=https%3A%2F%2Fpotofjollof.manipos.com%2Ffeedback" alt="Feedback QR code on receipt" className="w-24 h-24 mx-auto my-2" />
+                <p className="text-center text-[9px] font-black">SHARE YOUR FEEDBACK</p>
+                <div className="border-t border-dashed border-neutral-300 mt-2 pt-1.5 text-center text-[8px] font-bold text-neutral-400">PRINTED ON EVERY RECEIPT</div>
+              </div>
+              <div className="text-center">
+                <h3 className="text-base font-black text-white">On every receipt</h3>
+                <p className="text-sm font-medium text-white/45 leading-relaxed mt-1">Takeaway and dine-in receipts carry your feedback QR — responses land in your dashboard instantly.</p>
+              </div>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 24 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: 0.16 }}
+              className="rounded-3xl border border-white/[0.08] bg-white/[0.03] p-6 flex flex-col items-center gap-4"
+            >
+              <div className="relative mt-4">
+                <div className="absolute -top-4 left-8 w-10 h-8 border-4 border-b-0 border-amber-300 rounded-t-full" />
+                <div className="absolute -top-4 right-8 w-10 h-8 border-4 border-b-0 border-amber-300 rounded-t-full" />
+                <div className="bg-amber-400 text-black rounded-b-3xl rounded-t-lg px-5 py-5 w-48 text-center shadow-xl rotate-[-1deg]">
+                  <p className="text-[10px] font-black tracking-widest">POT OF JOLLOF LTD</p>
+                  <img src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=https%3A%2F%2Fpotofjollof.manipos.com%2Ffeedback" alt="Feedback QR code on delivery bag" className="w-24 h-24 mx-auto my-2.5 rounded-lg bg-white p-1" />
+                  <p className="text-[10px] font-black">LOVED IT? TELL US</p>
+                </div>
+              </div>
+              <div className="text-center">
+                <h3 className="text-base font-black text-white">On every delivery bag</h3>
+                <p className="text-sm font-medium text-white/45 leading-relaxed mt-1">Delivery and takeaway guests get the same prompt feedback moment, right on the packaging.</p>
+              </div>
+            </motion.div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch">
+            {[
+              { name: 'One-time setup', price: 'KSh 15,000', period: 'once', features: ['Feedback form + QR placements', 'Dashboard & alerts setup', 'Team onboarding'] },
+              { name: 'Feedback Basic', price: 'KSh 1,500', period: '/month', features: ['Up to 60 guest responses / month', 'Instant alerts to 3 managers', 'Ratings & trends dashboard'] },
+              { name: 'Feedback Unlimited', price: 'KSh 2,500', period: '/month', highlight: true, features: ['Unlimited guest responses', 'Instant alerts to 3 managers', 'Full history, exports & insights'] },
+            ].map((tier, index) => (
+              <motion.div
+                key={tier.name}
+                initial={{ opacity: 0, y: 24 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ delay: index * 0.08 }}
+                className={`relative rounded-3xl border p-7 flex flex-col gap-4 ${tier.highlight ? 'bg-gradient-to-b from-amber-400/15 to-white/[0.03] border-amber-400/50 shadow-2xl shadow-amber-400/10' : 'bg-white/[0.03] border-white/[0.08]'}`}
+              >
+                {tier.highlight && (
+                  <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-amber-400 text-slate-950 text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-full">
+                    Best value
+                  </span>
+                )}
+                <h3 className="text-base font-black text-white">{tier.name}</h3>
+                <div className="flex items-end gap-1">
+                  <span className="text-3xl font-black text-amber-400">{tier.price}</span>
+                  <span className="text-xs font-bold text-white/40 mb-1">{tier.period}</span>
+                </div>
+                <ul className="space-y-2 flex-1">
+                  {tier.features.map((f) => (
+                    <li key={f} className="flex items-start gap-2 text-xs font-semibold text-white/70">
+                      <CheckCircle2 size={14} className="text-emerald-400 mt-0.5 shrink-0" />
+                      <span>{f}</span>
+                    </li>
+                  ))}
+                </ul>
+              </motion.div>
+            ))}
+          </div>
+
+          <div className="text-center space-y-3">
+            <button
+              onClick={openFeedbackOnboarding}
+              className="inline-flex items-center gap-2 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-sm px-8 py-4 rounded-2xl transition-all cursor-pointer shadow-lg shadow-amber-400/20"
+            >
+              <Sparkles size={17} /> Start with feedback only
+            </button>
+            <p className="text-[11px] text-white/35 font-semibold">
+              KSh 15,000 one-time subscription · then KSh 1,500/month (60 responses) or KSh 2,500/month unlimited · No POS required
+            </p>
+          </div>
+        </div>
+      </section>
+
       {/* ── HARDWARE ── */}
       <section id="hardware" className="py-24 px-6 bg-white/[0.015] border-y border-white/[0.05]">
         <div className="max-w-7xl mx-auto space-y-10">
@@ -1477,12 +1618,18 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
 
               <div className="space-y-1.5 mb-6">
                 <h3 className="text-2xl font-bold text-white tracking-tight">
-                  {onboardIntent === 'delivery' ? 'Start Zero-Commission Delivery' : 'Set Up Your Restaurant Account'}
+                  {onboardIntent === 'delivery'
+                    ? 'Start Zero-Commission Delivery'
+                    : onboardIntent === 'feedback'
+                      ? 'Start with Feedback Only'
+                      : 'Set Up Your Restaurant Account'}
                 </h3>
                 <p className="text-slate-400 text-xs font-medium">
                   {onboardIntent === 'delivery'
                     ? 'Create your restaurant account, add your menu, then share your ordering link/QR and process delivery orders from your dashboard. No POS hardware needed.'
-                    : 'Create your store profile, admin credentials, and initial register configuration.'}
+                    : onboardIntent === 'feedback'
+                      ? 'Create your restaurant account and get your guest feedback form link + QR codes for tables, receipts and delivery bags. KSh 15,000 one-time setup, then KSh 1,500/month (60 responses) or KSh 2,500/month unlimited. No POS required.'
+                      : 'Create your store profile, admin credentials, and initial register configuration.'}
                 </p>
               </div>
 
@@ -1511,7 +1658,9 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
                     <p className="text-slate-500 leading-relaxed pt-1 border-t border-slate-800">
                       {onboardIntent === 'delivery'
                         ? 'Your 14-day free trial is active immediately. Next: sign in, add your menu items, share your guest ordering link/QR code, and process delivery orders from your dashboard — tap “Deliver Now” and we’ll handle the delivery ourselves while you sit back and cook.'
-                        : 'Your 14-day free trial is active immediately. Next: sign in, add your menu items, connect your M-Pesa Paybill/Till, and ring orders live from POS or the ManiPOS Android app.'}
+                        : onboardIntent === 'feedback'
+                          ? 'Your application is received. Once approved, sign in to your feedback dashboard, share your guest feedback link/QR (tables, receipts, delivery bags), and set up to 3 manager emails for instant new-feedback alerts.'
+                          : 'Your 14-day free trial is active immediately. Next: sign in, add your menu items, connect your M-Pesa Paybill/Till, and ring orders live from POS or the ManiPOS Android app.'}
                     </p>
                   </div>
 

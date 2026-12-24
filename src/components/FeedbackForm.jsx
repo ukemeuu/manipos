@@ -44,14 +44,33 @@ export function FeedbackForm() {
   const [loading, setLoading] = useState(false);
   const [validationError, setValidationError] = useState('');
   const [restaurantId, setRestaurantId] = useState(null);
+  const [tenantObj, setTenantObj] = useState(null);
+  const [feedbackPaused, setFeedbackPaused] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     loadTenant(tenantSlug)
-      .then((t) => {
+      .then(async (t) => {
         if (cancelled) return;
+        setTenantObj(t || null);
         setRestaurantId(t?.id || null);
         if (t?.name) setSelectedBrand(t.name);
+        // Feedback-only (Basic 60/mo) tenants pause collection at the limit.
+        if (t?.id && String(t?.plan || '').toLowerCase() === 'feedback_only') {
+          try {
+            const { data: settingsRow } = await supabase
+              .from('restaurant_settings')
+              .select('feedback_plan')
+              .eq('restaurant_id', t.id)
+              .limit(1)
+              .maybeSingle();
+            const planKey = settingsRow?.feedback_plan || 'basic_60';
+            if (planKey === 'basic_60') {
+              const { data: count } = await supabase.rpc('feedback_month_count', { p_restaurant_id: t.id });
+              if (!cancelled && Number(count || 0) >= 60) setFeedbackPaused(true);
+            }
+          } catch (_) {}
+        }
       })
       .catch(() => {});
     return () => { cancelled = true; };
@@ -147,6 +166,20 @@ export function FeedbackForm() {
         }]);
 
       if (insertError) console.warn('Supabase insert notice:', insertError);
+
+      // Instant alerts to the tenant's configured manager emails (max 3).
+      if (restaurantId) {
+        supabase.functions.invoke('notify-feedback', {
+          body: {
+            restaurant_id: restaurantId,
+            rating: numericRating,
+            comment: comment || 'No comment',
+            customer_name: customerName || 'Anonymous Guest',
+            order_method: orderMethod,
+          },
+        }).catch(() => {});
+      }
+
       setCurrentStep(8); // Success state
     } catch (err) {
       console.error('Feedback submit error:', err);
@@ -155,6 +188,34 @@ export function FeedbackForm() {
       setLoading(false);
     }
   };
+
+  if (tenantObj?.status === 'pending' && String(tenantObj?.plan || '').toLowerCase() === 'feedback_only') {
+    return (
+      <div className="min-h-screen bg-[#0A0A0B] text-white font-sans flex items-center justify-center p-6">
+        <div className="max-w-md text-center space-y-4">
+          <p className="text-xs font-black tracking-[0.25em] text-[#FACC15] uppercase">{tenantDisplayName}</p>
+          <h1 className="text-3xl font-black">We’re getting ready</h1>
+          <p className="text-sm text-slate-400 leading-relaxed">
+            Our guest feedback page is launching shortly. Please check back soon — or tell us how we did in person, we’d love to hear it.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (feedbackPaused) {
+    return (
+      <div className="min-h-screen bg-[#0A0A0B] text-white font-sans flex items-center justify-center p-6">
+        <div className="max-w-md text-center space-y-4">
+          <p className="text-xs font-black tracking-[0.25em] text-[#FACC15] uppercase">{tenantDisplayName}</p>
+          <h1 className="text-3xl font-black">Thank you!</h1>
+          <p className="text-sm text-slate-400 leading-relaxed">
+            This month’s guest feedback collection is complete. We read every comment — please check back next month to share yours.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#0A0A0B] text-white font-sans antialiased flex flex-col justify-between selection:bg-[#FACC15] selection:text-slate-950">

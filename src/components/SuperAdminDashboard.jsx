@@ -905,6 +905,7 @@ export function SuperAdminDashboard() {
                   <option value="growth">Growth</option>
                   <option value="enterprise">Enterprise</option>
                   <option value="delivery_only">Delivery Only</option>
+                  <option value="feedback_only">Feedback Only</option>
                 </select>
 
                 <div className="relative w-full sm:w-72">
@@ -1122,6 +1123,7 @@ export function SuperAdminDashboard() {
                   <option value="growth">Growth</option>
                   <option value="enterprise">Enterprise</option>
                   <option value="delivery_only">Delivery Only — Zero-Commission Microsite (no POS)</option>
+                  <option value="feedback_only">Feedback Only (no POS)</option>
                 </select>
               </div>
 
@@ -1277,6 +1279,7 @@ export function SuperAdminDashboard() {
                     <option value="growth">Growth</option>
                     <option value="enterprise">Enterprise</option>
                     <option value="delivery_only">Delivery Only — Zero-Commission Microsite (no POS)</option>
+                  <option value="feedback_only">Feedback Only (no POS)</option>
                   </select>
                 </div>
                 <div>

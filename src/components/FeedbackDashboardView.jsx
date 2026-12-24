@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { 
     MessageSquare, Star, TrendingUp, ThumbsUp, ThumbsDown, RefreshCw, 
     Search, Filter, Download, Loader2, CheckCircle, AlertCircle, AlertTriangle, 
-    Smile, Frown, Meh, ExternalLink, Calendar, ShoppingBag, X, MessageCircle, Send, Check, Upload, FileText
+    Smile, Frown, Meh, ExternalLink, Calendar, ShoppingBag, X, MessageCircle, Send, Check, Upload, FileText, Mail, Plus, Bell
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Cell, CartesianGrid } from 'recharts';
@@ -154,6 +154,86 @@ export function FeedbackDashboardView({ onBack }) {
     const [newTime, setNewTime] = useState('Recently');
     const [newStatus, setNewStatus] = useState('pending');
     const [newReplyText, setNewReplyText] = useState('');
+
+    // Feedback plan / limits / instant alerts (up to 3 manager emails)
+    const [feedbackPlan, setFeedbackPlan] = useState('unlimited');
+    const [monthCount, setMonthCount] = useState(0);
+    const [notifyEmails, setNotifyEmails] = useState([]);
+    const [newNotifyEmail, setNewNotifyEmail] = useState('');
+    const [tenantPlan, setTenantPlan] = useState(null);
+    const [savingFeedbackSettings, setSavingFeedbackSettings] = useState(false);
+    const [feedbackSettingsNotice, setFeedbackSettingsNotice] = useState('');
+
+    useEffect(() => {
+        if (!restaurantId) return;
+        let cancelled = false;
+        (async () => {
+            try {
+                const [{ data: settingsRow }, { data: countData }] = await Promise.all([
+                    supabase.from('restaurant_settings').select('feedback_plan, feedback_notify_emails').eq('restaurant_id', restaurantId).limit(1).maybeSingle(),
+                    supabase.rpc('feedback_month_count', { p_restaurant_id: restaurantId }),
+                ]);
+                if (cancelled) return;
+                if (settingsRow) {
+                    setFeedbackPlan(settingsRow.feedback_plan || 'basic_60');
+                    setNotifyEmails(Array.isArray(settingsRow.feedback_notify_emails) ? settingsRow.feedback_notify_emails.slice(0, 3) : []);
+                }
+                setMonthCount(Number(countData || 0));
+                const { data: restRow } = await supabase.from('restaurants').select('plan').eq('id', restaurantId).limit(1).maybeSingle();
+                if (!cancelled && restRow) setTenantPlan(restRow.plan || null);
+            } catch (_) {}
+        })();
+        return () => { cancelled = true; };
+    }, [restaurantId]);
+
+    const saveFeedbackSettings = async (patch, successMsg) => {
+        if (!restaurantId) return;
+        setSavingFeedbackSettings(true);
+        setFeedbackSettingsNotice('');
+        try {
+            const { error } = await supabase.from('restaurant_settings').update(patch).eq('restaurant_id', restaurantId);
+            if (error) throw error;
+            setFeedbackSettingsNotice(successMsg);
+        } catch (err) {
+            setFeedbackSettingsNotice(err.message || 'Could not save feedback settings.');
+        } finally {
+            setSavingFeedbackSettings(false);
+        }
+    };
+
+    const addNotifyEmail = () => {
+        const value = newNotifyEmail.trim().toLowerCase();
+        if (!value.includes('@')) return;
+        if (notifyEmails.length >= 3) {
+            setFeedbackSettingsNotice('Maximum of 3 alert emails reached — remove one first.');
+            return;
+        }
+        if (notifyEmails.includes(value)) return;
+        const next = [...notifyEmails, value].slice(0, 3);
+        setNotifyEmails(next);
+        setNewNotifyEmail('');
+        saveFeedbackSettings(
+            { feedback_notify_emails: next },
+            `Instant alerts will now go to ${next.length} email(s) whenever a guest leaves feedback.`
+        );
+    };
+
+    const upgradeTenantPlan = async (newPlan) => {
+        if (!restaurantId || !window.confirm('Upgrade this restaurant’s plan now? The new modules unlock immediately — menu, customers and feedback carry over.')) return;
+        setSavingFeedbackSettings(true);
+        try {
+            const { error: rErr } = await supabase.from('restaurants').update({ plan: newPlan }).eq('id', restaurantId);
+            if (rErr) throw rErr;
+            const { error: sErr } = await supabase.from('restaurant_settings').update({ plan: newPlan }).eq('restaurant_id', restaurantId);
+            if (sErr) throw sErr;
+            setTenantPlan(newPlan);
+            setFeedbackSettingsNotice('Plan upgraded. Refresh the dashboard to see the new modules.');
+        } catch (err) {
+            setFeedbackSettingsNotice(err.message || 'Could not upgrade the plan.');
+        } finally {
+            setSavingFeedbackSettings(false);
+        }
+    };
 
     const handleAddReview = (e) => {
         e.preventDefault();
@@ -592,6 +672,106 @@ export function FeedbackDashboardView({ onBack }) {
                         </a>
                     )}
                 </div>
+            </div>
+
+            {/* Feedback plan, monthly usage & instant alerts */}
+            <div className="bg-[#111111] text-white p-6 rounded-2xl shadow-sm border border-gray-800 space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div>
+                        <h2 className="text-base font-black flex items-center gap-2">
+                            <Bell size={17} className="text-amber-400" /> Feedback plan &amp; alerts
+                        </h2>
+                        <p className="text-xs text-gray-400 mt-1">
+                            {feedbackPlan === 'unlimited'
+                                ? `Unlimited plan — ${monthCount} response(s) this month.`
+                                : `${monthCount} of 60 responses used this month.`}
+                        </p>
+                        {feedbackPlan !== 'unlimited' && (
+                            <div className="w-64 max-w-full h-2 bg-gray-800 rounded-full mt-2 overflow-hidden">
+                                <div className="h-full bg-amber-400 rounded-full" style={{ width: `${Math.min(100, Math.round((monthCount / 60) * 100))}%` }} />
+                            </div>
+                        )}
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                        <button
+                            type="button"
+                            disabled={savingFeedbackSettings || feedbackPlan === 'basic_60'}
+                            onClick={() => { setFeedbackPlan('basic_60'); saveFeedbackSettings({ feedback_plan: 'basic_60' }, 'Switched to Basic: KSh 1,500/month, up to 60 responses.'); }}
+                            className={`px-3.5 py-2 rounded-xl text-xs font-black cursor-pointer disabled:opacity-50 ${feedbackPlan === 'basic_60' ? 'bg-amber-400 text-black' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'}`}
+                        >
+                            Basic · KSh 1,500/mo (60)
+                        </button>
+                        <button
+                            type="button"
+                            disabled={savingFeedbackSettings || feedbackPlan === 'unlimited'}
+                            onClick={() => { setFeedbackPlan('unlimited'); saveFeedbackSettings({ feedback_plan: 'unlimited' }, 'Switched to Unlimited: KSh 2,500/month.'); }}
+                            className={`px-3.5 py-2 rounded-xl text-xs font-black cursor-pointer disabled:opacity-50 ${feedbackPlan === 'unlimited' ? 'bg-amber-400 text-black' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'}`}
+                        >
+                            Unlimited · KSh 2,500/mo
+                        </button>
+                    </div>
+                </div>
+
+                <div className="border-t border-gray-800 pt-4 space-y-2">
+                    <p className="text-xs font-bold text-gray-300 flex items-center gap-1.5">
+                        <Mail size={13} className="text-amber-400" /> Instant new-feedback alerts (up to 3 emails)
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                        {notifyEmails.map((em) => (
+                            <span key={em} className="inline-flex items-center gap-1.5 bg-gray-800 border border-gray-700 rounded-full pl-3 pr-1.5 py-1 text-[11px] font-bold">
+                                {em}
+                                <button
+                                    type="button"
+                                    title="Remove"
+                                    onClick={async () => {
+                                        const next = notifyEmails.filter((x) => x !== em);
+                                        setNotifyEmails(next);
+                                        await saveFeedbackSettings({ feedback_notify_emails: next }, 'Alert emails updated.');
+                                    }}
+                                    className="p-0.5 rounded-full hover:bg-gray-700 cursor-pointer"
+                                >
+                                    <X size={12} />
+                                </button>
+                            </span>
+                        ))}
+                        {notifyEmails.length < 3 && (
+                            <span className="inline-flex items-center gap-1.5">
+                                <input
+                                    type="email"
+                                    value={newNotifyEmail}
+                                    onChange={(e) => setNewNotifyEmail(e.target.value)}
+                                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addNotifyEmail(); } }}
+                                    placeholder="manager@email.com"
+                                    className="bg-gray-900 border border-gray-700 rounded-full px-3 py-1.5 text-[11px] font-bold text-white placeholder:text-gray-500 focus:outline-none focus:border-amber-400 w-48"
+                                />
+                                <button type="button" onClick={addNotifyEmail} disabled={savingFeedbackSettings} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-amber-400 text-black text-[11px] font-black cursor-pointer disabled:opacity-50">
+                                    <Plus size={12} /> Add email
+                                </button>
+                            </span>
+                        )}
+                    </div>
+                    <p className="text-[11px] text-gray-500">
+                        These addresses get an instant email (rating + comment) every time a guest submits feedback.
+                    </p>
+                </div>
+
+                {String(tenantPlan || '').toLowerCase() === 'feedback_only' && (
+                    <div className="border-t border-gray-800 pt-4 flex flex-wrap items-center gap-2">
+                        <p className="text-xs font-bold text-gray-300 flex-1 min-w-[220px]">
+                            Feedback-only plan. Ready to sell and deliver too?
+                        </p>
+                        <button type="button" disabled={savingFeedbackSettings} onClick={() => upgradeTenantPlan('delivery_only')} className="px-3.5 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-xs font-black cursor-pointer disabled:opacity-50">
+                            Add zero-commission delivery
+                        </button>
+                        <button type="button" disabled={savingFeedbackSettings} onClick={() => upgradeTenantPlan('growth')} className="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-black text-xs font-black cursor-pointer disabled:opacity-50">
+                            Upgrade to full POS
+                        </button>
+                    </div>
+                )}
+
+                {feedbackSettingsNotice && (
+                    <p className="text-[11px] font-bold text-amber-300 bg-amber-400/10 border border-amber-400/20 rounded-xl px-3 py-2">{feedbackSettingsNotice}</p>
+                )}
             </div>
 
             {/* KPI Cards */}

@@ -104,7 +104,7 @@ import { getTenantInfo } from '../lib/tenant';
 const FeedbackDashboardView = lazy(() => import('./FeedbackDashboardView').then(m => ({ default: m.FeedbackDashboardView })));
 import { applyOrderStatusUpdate, fetchPojOrdersForRange, mergeOrdersWithPoj } from '../services/data/pojSyncService';
 import { authenticateStaffQuickPin } from '../services/data/staffService';
-import { isAdminAccount, isDeliveryOnlyPlan, resolveManiPosEntryState, getVisibleManiPosRailIds, buildAppUrl } from '../lib/posRouting';
+import { isAdminAccount, isDeliveryOnlyPlan, isFeedbackOnlyPlan, resolveManiPosEntryState, getVisibleManiPosRailIds, buildAppUrl } from '../lib/posRouting';
 import { loadReceiptBrandForTenant, getPrinterPrefs, setPrinterPrefs, getAutoPrintPrefs, setAutoPrintPrefs, printZReport, printCashierSlips } from '../lib/posPrintService';
 import {
   getBusinessDayStartIso,
@@ -334,6 +334,15 @@ export function AdminDashboard({
       setShowWebPos(false);
       setActiveModule('orders');
       setActiveTab('orders');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settings?.plan]);
+
+  useEffect(() => {
+    if (isFeedbackOnlyPlan(settings?.plan)) {
+      setShowWebPos(false);
+      setActiveModule('customers');
+      setActiveTab('feedback');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settings?.plan]);
@@ -1627,6 +1636,7 @@ export function AdminDashboard({
   ];
 
   const isDeliveryOnly = isDeliveryOnlyPlan(settings?.plan);
+  const isFeedbackOnly = isFeedbackOnlyPlan(settings?.plan);
 
   const railNavItems = [
     { id: 'orders', label: 'Orders', icon: ClipboardList, tab: 'orders', badge: bucketCounts.active },
@@ -1648,7 +1658,9 @@ export function AdminDashboard({
       visibleRailIds.includes(item.id) &&
       // Delivery-only (microsite) tenants don't get POS-centric modules yet;
       // upgrading their plan plugs them back in automatically.
-      !(isDeliveryOnly && ['wallet', 'inventory', 'expenses'].includes(item.id))
+      !(isDeliveryOnly && ['wallet', 'inventory', 'expenses'].includes(item.id)) &&
+      // Feedback-only tenants only get feedback + storefront/settings/account.
+      !(isFeedbackOnly && ['orders', 'dashboard', 'customers', 'menu', 'wallet', 'inventory', 'expenses', 'hr'].includes(item.id))
   );
 
   const isLegacyDarkTab = [
@@ -1674,8 +1686,8 @@ export function AdminDashboard({
     );
   }
 
-  // Delivery-only (zero-commission microsite) signups await Superadmin approval.
-  if (isDeliveryOnly && tenantStatus === 'pending') {
+  // Delivery-only / feedback-only signups await Superadmin approval.
+  if ((isDeliveryOnly || isFeedbackOnly) && tenantStatus === 'pending') {
     return (
       <div className="min-h-screen bg-[#0d0d0d] text-white flex items-center justify-center p-6">
         <div className="max-w-md w-full text-center space-y-5">
@@ -1684,8 +1696,8 @@ export function AdminDashboard({
           </div>
           <h2 className="text-3xl font-black tracking-tight">We’re reviewing your restaurant</h2>
           <p className="text-white/50 text-sm font-medium leading-relaxed">
-            Thanks for signing up {profileName || restaurantName ? `— ${profileName || restaurantName}` : ''}. Your ManiPOS delivery account is with our team for approval.
-            Once approved, you’ll get full access to your menu, ordering link/QR, orders dashboard, promotions and daily reports.
+            Thanks for signing up {profileName || restaurantName ? `— ${profileName || restaurantName}` : ''}. Your ManiPOS account is with our team for approval.
+            Once approved, you’ll get full access to {isFeedbackOnly ? 'your feedback dashboard, guest feedback form link/QR and instant feedback alerts.' : 'your menu, ordering link/QR, orders dashboard, promotions and daily reports.'}
           </p>
           <p className="text-xs text-white/35 font-semibold">
             You’ll be able to sign in here as soon as approval is complete. If this takes more than a day, contact support@manipos.com.
