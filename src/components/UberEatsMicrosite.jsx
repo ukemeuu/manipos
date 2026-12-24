@@ -1969,6 +1969,7 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                 customer_name: customerName.trim() || (guestUser ? `${guestUser.first_name || ''} ${guestUser.last_name || ''}`.trim() : 'Online Guest'),
                 customer_phone: customerPhone.trim() || null,
                 dining_option: diningOptionValue,
+                delivery_fee: diningMode === 'delivery' ? deliveryFee : 0,
                 delivery_address: diningMode === 'delivery' ? deliveryAddress.trim() : null,
                 table_number: diningMode === 'dine_in' && tableNumber.trim() ? tableNumber.trim() : null,
                 payment_method: 'Mpesa Paybill',
@@ -3355,11 +3356,8 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                                                         : calculatedDistance !== null
                                                             ? `${calculatedDistance.toFixed(1)} km from store • free within ${freeDeliveryRadius} km`
                                                             : (geocodingError || 'Enter your address to calculate the delivery fee.')}
-                                                    {glovoBreakdown && (
-                                                        <div className="text-[#047857] font-semibold mt-0.5">
-                                                            via Glovo: KES {Number(glovoBreakdown.glovoFee || 0).toLocaleString()} + VAT ({glovoBreakdown.vatPercent ?? 16}%) KES {Number(glovoBreakdown.vatAmount || 0).toLocaleString()} + ManiPOS KES {Number(glovoBreakdown.markup ?? 50).toLocaleString()}
-                                                        </div>
-                                                    )}
+                                                    {/* Glovo fee + VAT + ManiPOS margin are calculated silently —
+                                                        the customer only sees the final delivery fee above. */}
                                                 </div>
                                             )}
                                             {chargesComputation.lines.map((chg, idx) => (

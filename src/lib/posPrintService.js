@@ -232,6 +232,8 @@ function normalizeReceipt(receipt = {}) {
     ticket_number: receipt.ticket_number || receipt.ticketNumber || receipt.order_number || String(receipt.id || '').slice(0, 6),
     total_amount: Number(receipt.total_amount ?? receipt.totalAmount ?? 0),
     discount: Number(receipt.discount ?? 0),
+    delivery_fee: Number(receipt.delivery_fee ?? receipt.deliveryFee ?? 0),
+    packaging_fee: Number(receipt.packaging_fee ?? receipt.packagingFee ?? 0),
     created_at: receipt.created_at || receipt.createdAt || Date.now(),
     dining_option: receipt.dining_option || receipt.diningOption || 'Dine In',
     table_number: receipt.table_number || receipt.tableNumber || '',
@@ -363,9 +365,20 @@ export function buildCashierSlipsHTML(rawReceipt, brandOverride = null, { includ
   const hdrBrand = receiptBrandHeader(brandOverride);
   const hdrMeta = buildOrderMetaBlock(receipt, dateFormatted);
 
-  const effectiveItems = items.length > 0
-    ? items
-    : [{ item_name: 'Order Items (Summary)', quantity: 1, price: totalAmount, instructions: '' }];
+  // Delivery/packaging fees: prefer the order's fee columns; microsite
+  // orders historically carried them as synthetic line items instead.
+  const syntheticFee = (label) =>
+    items
+      .filter((i) => new RegExp(`^${label}$`, 'i').test(String(i.item_name || '').trim()))
+      .reduce((s, i) => s + Number(i.price || 0) * Number(i.quantity || 1), 0);
+  const deliveryFee = Number(receipt.delivery_fee || 0) || syntheticFee('Delivery Fee');
+  const packagingFee = Number(receipt.packaging_fee || 0) || syntheticFee('Packaging Fee');
+  const isSyntheticFeeItem = (i) => /^(delivery fee|packaging fee)$/i.test(String(i.item_name || '').trim());
+  const visibleItems = deliveryFee > 0 || packagingFee > 0 ? items.filter((i) => !isSyntheticFeeItem(i)) : items;
+
+  const effectiveItems = visibleItems.length > 0
+    ? visibleItems
+    : [{ item_name: 'Order Items (Summary)', quantity: 1, price: Math.max(0, totalAmount - deliveryFee - packagingFee), instructions: '' }];
 
   const itemRowsFull = effectiveItems.map((item) => `
     <tr>
@@ -392,7 +405,9 @@ export function buildCashierSlipsHTML(rawReceipt, brandOverride = null, { includ
   `).join('');
 
   const totalsHtml = `
-    <div class="meta"><span>SUBTOTAL:</span><span>KES ${(totalAmount + discount).toLocaleString()}</span></div>
+    <div class="meta"><span>SUBTOTAL:</span><span>KES ${Math.max(0, totalAmount + discount - deliveryFee - packagingFee).toLocaleString()}</span></div>
+    ${deliveryFee > 0 ? `<div class="meta"><span>DELIVERY FEE:</span><span>KES ${deliveryFee.toLocaleString()}</span></div>` : ''}
+    ${packagingFee > 0 ? `<div class="meta"><span>PACKAGING FEE:</span><span>KES ${packagingFee.toLocaleString()}</span></div>` : ''}
     ${discount > 0 ? `<div class="meta"><span>DISCOUNT:</span><span>- KES ${discount.toLocaleString()}</span></div>` : ''}
     <div class="divider-solid"></div>
     <div class="meta big"><span>TOTAL:</span><span>KES ${totalAmount.toLocaleString()}</span></div>

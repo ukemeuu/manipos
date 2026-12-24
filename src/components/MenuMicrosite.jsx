@@ -1635,6 +1635,7 @@ export function MenuMicrosite({ onBack, onBrowseRestaurants, onStaffLogin, onAdm
                 discount: discountAmount + loyaltyDiscountAmount,
                 cashier_name: "Self-Service Microsite",
                 brand: activeBrand === "All" ? (cart.length > 0 ? getBrandForItem(cart[0], tenantProfile?.name) : (tenantProfile?.name || "General Restaurant")) : activeBrand,
+                delivery_fee: diningOption === "Delivery" ? deliveryFeeAmount : 0,
                 delivery_address: diningOption === "Delivery" ? activeDeliveryAddress : null,
                 guest_id: guestUser ? guestUser.id : null,
                 idempotency_key: draftIdempotencyKeyRef.current,
