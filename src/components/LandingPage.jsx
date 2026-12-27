@@ -168,7 +168,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
   const [leadError, setLeadError] = useState('');
   const [openFaqIndex, setOpenFaqIndex] = useState(0);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [activeFeatureTab, setActiveFeatureTab] = useState(0);
+  const [activeModule, setActiveModule] = useState(0);
 
   // Self-Service Store Onboarding State
   const [showOnboardModal, setShowOnboardModal] = useState(false);
@@ -325,96 +325,162 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
     }
   ];
 
-  // Everything that ships inside the ManiPOS restaurant operating system.
-  const platformModules = [
-    { title: 'Cloud POS & Billing', desc: 'Touchscreen billing, split bills by guest or tender, cash, card and offline fallback.' },
-    { title: 'Kitchen Display System (KDS)', desc: 'Live tickets, loud native order alerts and auto-print KOTs on Accept.' },
-    { title: 'Tableside Waiter App', desc: 'Take orders at the table from any phone or tablet; waiters get personal shift totals.' },
-    { title: 'Floor Plan & Tables', desc: 'Live table status, reservations and QR table ordering.' },
-    { title: 'Microsite & QR Menu', desc: 'Your own branded ordering page for dine-in, takeaway and delivery — zero commission.' },
-    { title: 'ManiEats Directory', desc: "Get discovered by hungry guests browsing local kitchens on ManiPOS's ordering directory." },
-    { title: 'M-Pesa Payments', desc: 'Paybill, Till, Send Money numbers, STK Push, M-Pesa receipts and reconciliation.' },
-    { title: 'Paystack Online Checkout', desc: 'Secure M-Pesa and card payment option for microsite orders, confirmed automatically.' },
-    { title: 'Delivery & Rider Dispatch', desc: 'Uber Eats, Glovo, Bolt Food intake, managed rider dispatch and live tracking.' },
-    { title: 'Inventory ERP & COGS', desc: 'Recipes, stores, batches, transfers, physical counts and food-cost tracking.' },
-    { title: 'Purchase Orders & Suppliers', desc: 'Raise, duplicate and share POs by email or WhatsApp plus recurring supplier reorders.' },
-    { title: 'Closing Stock & Usage', desc: 'Daily closing stock, kitchen usage tracker, refills and waste logging.' },
-    { title: 'Expenses & Receipt Upload', desc: 'Capture receipts with or without a PO, link POs later and browse receipt history.' },
-    { title: 'HR & Staff Portal', desc: 'Staff self-service leave, salary advances, loans, overtime and approval workflows.' },
-    { title: 'Staff ID Cards', desc: 'Branded staff IDs with photos, staff codes, hire dates and admin-controlled design.' },
-    { title: 'Guest CRM & Loyalty', desc: 'Guest profiles, repeat-visit rewards, discounts and promotions.' },
-    { title: 'Feedback & Questionnaires', desc: 'QR feedback forms, custom questionnaires, instant alerts and response dashboards.' },
-    { title: 'Reports & Profit Dashboard', desc: 'Branded daily, weekly and monthly sales, kitchen and inventory reports by email.' },
-    { title: 'Wallet, Billing & Plans', desc: 'Subscriptions, invoices, billing history and hardware finance requests.' },
-    { title: 'Trader Invoices & Receipts', desc: 'Standalone supplier invoices and receipts for traders and small businesses.' },
-    { title: 'Multi-Branch & Multi-Brand', desc: 'Outlets, brands, roles, permissions and cross-branch reporting under one login.' },
-    { title: 'Integrations & API Keys', desc: 'WhatsApp, thermal printers, merchant API keys and webhook events.' },
-  ];
-
-  const featureTabs = [
+  // Real product modules. Features are grouped INSIDE each module so the
+  // homepage presents one clean, truthful architecture (10 modules).
+  const productModules = [
     {
-      label: 'Point of Sale',
+      name: 'Point of Sale',
       icon: <Receipt size={18} />,
       image: '/mockups/tablet-pos.png',
-      title: 'Superfast Cloud POS & M-Pesa Billing',
-      desc: 'Touch-optimised POS screen with quick cashier billing, split-by-guest or tender, M-Pesa STK, Paybill, Till and Paystack online checkout, plus instant thermal receipt printing.',
-      points: ['Touchscreen & keyboard billing', 'Split bills by guest or payment method', 'M-Pesa STK Push, Paybill, Till, Card & Paystack', 'Offline fallback with auto-sync']
+      desc: 'The fast, reliable till for your counter — built for Kenyan payment habits and busy service, with offline mode when the internet drops.',
+      features: [
+        'Touchscreen & keyboard billing',
+        'Split bills by guest or payment method',
+        'Cash, card & M-Pesa tenders',
+        'Offline fallback with auto-sync',
+        'Thermal receipts & kitchen tickets',
+        'Shifts, cash-ups & Z reports',
+        'Cashier & waiter personal dashboards',
+        'Manager approvals for voids & returns',
+      ],
     },
     {
-      label: 'Kitchen & Orders',
+      name: 'Kitchen & Orders',
       icon: <Monitor size={18} />,
       image: '/mockups/kds-screen.png',
-      title: 'Real-Time KDS, Microsites & Loud Order Ringing',
-      desc: 'Orders from your digital microsite, Uber Eats, Glovo, and Bolt Food stream straight to kitchen screens with loud native push alerts and auto-print on Accept.',
-      points: ['Live KDS ticket streaming', 'Loud native Android & iOS order ringing', 'Auto-print KOT & receipt on Accept', 'Multi-brand digital menus']
+      desc: 'Every order lands in one live queue and on the kitchen screen — with loud alerts so nothing is missed during a rush.',
+      features: [
+        'Live Kitchen Display System (KDS)',
+        'Loud native order alerts on Android & iOS',
+        'Auto-print KOT & receipt on Accept',
+        'Live orders queue with status buckets',
+        'Floor plan, tables & reservations',
+        'Tableside waiter ordering on any device',
+        'Guests can add extra items to an ongoing order',
+      ],
     },
     {
-      label: 'Payments & Delivery',
+      name: 'Online Ordering & ManiEats',
+      icon: <Globe size={18} />,
+      image: '/mockups/waiter-tablet.png',
+      desc: 'Your own branded ordering page plus the ManiEats directory — zero commission on orders that come direct to you.',
+      features: [
+        'Branded restaurant microsite',
+        'QR table menus & online ordering',
+        'Listing in the ManiEats all-restaurants directory',
+        'WhatsApp order handoff',
+        'Promo codes, discounts & loyalty',
+        'Delivery zones & address-based fees',
+        'Guest order history & order ratings',
+      ],
+    },
+    {
+      name: 'Payments',
       icon: <Zap size={18} />,
       image: '/mockups/payments-delivery.svg',
-      title: 'M-Pesa, Paystack & Every Delivery Channel',
-      desc: 'Let guests pay directly to your Paybill, Till or Send Money number, or through ManiPOS Paystack online checkout. Delivery orders from Glovo, Uber Eats and Bolt Food land in the same queue.',
-      points: ['Paybill, Till, Send Money & STK Push', 'Paystack online M-Pesa & card checkout', 'Glovo, Uber Eats, Bolt Food & WhatsApp orders', 'Payment rules configurable per restaurant']
+      desc: 'Collect payments your way — directly to your own M-Pesa number or through ManiPOS online checkout, with every payment reconciled.',
+      features: [
+        'Direct M-Pesa Paybill, Till & Send Money',
+        'M-Pesa STK Push prompts',
+        'Per-tenant choice: direct payment or Paystack',
+        'Paystack online M-Pesa & card checkout',
+        'Split payments & cash on delivery',
+        'Automatic confirmation via secure webhooks',
+        'Payment reconciliation in Live Orders & reports',
+      ],
     },
     {
-      label: 'Staff Management',
-      icon: <Users size={18} />,
-      image: '/mockups/staff-hr.svg',
-      title: 'HR, Staff Self-Service & Shift Control',
-      desc: 'Manage your whole team from one place: staff request leave, salary advances, loans and overtime from their phone while managers approve or decline with automatic email notifications and decision letters.',
-      points: ['Leave, advances, loans & overtime approvals', 'Staff portal with self-service requests', 'Per-tenant HR policies & document expiry alerts', 'Role permissions, shift dashboards & staff ID cards']
+      name: 'Delivery & Dispatch',
+      icon: <Bike size={18} />,
+      image: null,
+      desc: 'Bring every delivery channel into one queue and dispatch riders from the same POS screen.',
+      features: [
+        'Uber Eats, Glovo & Bolt Food order intake',
+        'Glovo On-Demand rider request from POS',
+        'Managed rider dispatch & Rider app',
+        'Live customer tracking link',
+        'Address-based delivery fee + VAT + margin',
+        'Delivery fee shown as a line on receipts',
+      ],
     },
     {
-      label: 'Inventory Management',
+      name: 'Inventory & Purchasing',
       icon: <Layers size={18} />,
       image: '/mockups/inventory-erp.svg',
-      title: 'Inventory ERP, Recipes & True Food Costing',
-      desc: 'Track every ingredient from supplier delivery to the plate. Recipes calculate plate cost and food cost %, while daily closing stock, usage tracking, waste logs and supplier POs stop stock loss.',
-      points: ['Recipes, COGS & food cost percentage', 'Daily closing stock & usage tracker', 'Purchase orders, suppliers & reorder templates', 'Waste logs, transfers & stock counts']
+      desc: 'Control stock from supplier delivery to the plate, see true food cost, and stop the silent leaks that eat restaurant margins.',
+      features: [
+        'Items, stores, batches & transfers',
+        'Recipes, sub-recipes & plate COGS',
+        'Daily closing stock submissions',
+        'Usage tracker, refills & restock',
+        'Waste log & physical stock counts',
+        'Purchase orders — duplicate & recurring reorders',
+        'Supplier directory & PO sharing via email / WhatsApp',
+        'Food cost & stock variance reports',
+      ],
     },
     {
-      label: 'Feedback Management',
+      name: 'Staff & HR',
+      icon: <Users size={18} />,
+      image: '/mockups/staff-hr.svg',
+      desc: 'Give staff a self-service portal and give managers clean approval workflows, policies and records — without paperwork.',
+      features: [
+        'Staff self-service portal',
+        'Leave requests (annual & sick) with balances',
+        'Salary advances, loans & overtime',
+        'Approve or decline with PDF email letters',
+        'Per-tenant HR policies: leave, doctor’s note, loans',
+        'Staff profiles, documents & expiry alerts',
+        'Team roles, permissions & custom stock rights',
+        'Branded staff ID cards with photos & codes',
+      ],
+    },
+    {
+      name: 'Customers & Feedback',
       icon: <Star size={18} />,
       image: '/mockups/feedback-management.svg',
-      title: 'Guest Feedback, Questionnaires & Instant Alerts',
-      desc: 'Collect feedback through QR codes on tables, receipts and delivery bags, or build custom Typeform-style questionnaires. New responses trigger instant email alerts to up to 3 managers.',
-      points: ['QR feedback forms & order-history ratings', 'Custom questionnaire builder & share links', 'Instant alerts to 3 manager emails', 'Responses dashboard, trends & CSV export']
+      desc: 'Turn one-time guests into regulars — capture feedback while it is fresh, build questionnaires, and alert managers instantly.',
+      features: [
+        'Guest CRM & guest profiles',
+        'Loyalty points & repeat-visit rewards',
+        'Feedback forms with QR code placements',
+        'Post-meal ratings from order history',
+        'Typeform-style questionnaire builder',
+        'Share forms via Email & WhatsApp',
+        'Instant alerts to up to 3 manager emails',
+        'Responses dashboard, trends & CSV export',
+      ],
     },
     {
-      label: 'Profit & Costing',
+      name: 'Reports & Finance',
       icon: <BarChart3 size={18} />,
       image: '/mockups/laptop-dashboard.png',
-      title: 'Executive Dashboard, Commissions & COGS Tracking',
-      desc: 'Track real-time sales, per-brand channel commissions, payment fees, 16% VAT, and ideal food cost from any browser — with manager approval on returned orders.',
-      points: ['Per-brand channel & payment commissions', 'Menu Builder bulk & item food cost (COGS)', 'Inventory ERP, recipes & supplier P&L', 'Branded daily, weekly & monthly reports']
+      desc: 'See the numbers that matter — sales, margins and costs — in branded reports delivered to your inbox on schedule.',
+      features: [
+        'Executive dashboard & sales analytics',
+        'Branded daily, weekly & monthly reports',
+        'Kitchen & inventory reports as PDF',
+        'Sales & margins after channel commissions',
+        'Tax & charge reconciliation',
+        'Expense upload with or without a PO',
+        'Receipt history & link POs later',
+        'Wallet, subscriptions & Trader Invoices',
+      ],
     },
     {
-      label: 'Waiter & Invoices',
-      icon: <Tablet size={18} />,
-      image: '/mockups/waiter-tablet.png',
-      title: 'Waiter App, Tableside Ordering & Trader Invoices',
-      desc: 'Waiters get tableside ordering and their own shift breakdown dashboard. Guests can add extra items to an ongoing dine-in order, and standalone Supplier Invoices live at manipos.com/#/invoices.',
-      points: ['Cashier & Waiter personal shift dashboard', 'Floor map with live table status', 'Guest QR ordering & add-to-order extras', 'Standalone Supplier Invoices & Receipts']
+      name: 'Administration & Integrations',
+      icon: <Building2 size={18} />,
+      image: null,
+      desc: 'Run multiple outlets and brands under one account, with the controls and integrations a growing group needs.',
+      features: [
+        'Multi-outlet, multi-brand & branch management',
+        'Business, storefront & payment settings',
+        'Delivery areas & table/QR management',
+        'Thermal printer setup (QZ Tray)',
+        'Merchant API keys & outbound webhooks',
+        'Customer push notifications for installed apps',
+        'Audit logs & team access control',
+      ],
     },
   ];
 
@@ -449,17 +515,6 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
       cta: 'Talk to sales',
       highlight: false,
     },
-  ];
-
-  const integrations = [
-    { name: 'M-Pesa Paybill, Till & Send Money', desc: 'Direct payments to your own number, reconciled in Live Orders.', color: 'from-emerald-500/20 to-emerald-500/5 border-emerald-500/20' },
-    { name: 'Paystack', desc: 'Online M-Pesa & card checkout on your microsite, confirmed automatically.', color: 'from-sky-500/20 to-sky-500/5 border-sky-500/20' },
-    { name: 'Uber Eats', desc: 'Menu sync and order intake in one queue.', color: 'from-white/10 to-white/[0.02] border-white/10' },
-    { name: 'Glovo', desc: 'Delivery orders without a second tablet.', color: 'from-yellow-500/20 to-yellow-500/5 border-yellow-500/20' },
-    { name: 'Bolt Food', desc: 'Push menus and accept orders instantly.', color: 'from-lime-500/20 to-lime-500/5 border-lime-500/20' },
-    { name: 'ManiEats Directory', desc: 'Order food online from kitchens near you.', color: 'from-orange-500/20 to-orange-500/5 border-orange-500/20' },
-    { name: 'Thermal printers', desc: 'ESC/POS receipts & kitchen tickets over QZ Tray.', color: 'from-sky-500/20 to-sky-500/5 border-sky-500/20' },
-    { name: 'WhatsApp', desc: 'Order confirmations, receipts and feedback links.', color: 'from-emerald-500/20 to-emerald-500/5 border-emerald-500/20' },
   ];
 
 
@@ -575,8 +630,8 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
   ];
 
   const stats = [
-    { value: '22', label: 'Core modules', suffix: '' },
-    { value: '30', label: 'System screens', suffix: '+' },
+    { value: '10', label: 'Core modules', suffix: '' },
+    { value: '70', label: 'Features included', suffix: '+' },
     { value: '0', label: 'Hardware lock-in', suffix: '' },
     { value: '14', label: 'Day free trial', suffix: '' },
   ];
@@ -596,11 +651,9 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
 
           {/* Desktop Nav */}
           <nav className="hidden lg:flex items-center gap-6 text-sm font-semibold text-white/60">
-            <a href="#features" className="hover:text-amber-400 transition-colors">Features</a>
             <a href="#modules" className="hover:text-amber-400 transition-colors">Modules</a>
             <a href="#pricing" className="hover:text-amber-400 transition-colors">Pricing</a>
             <a href="#hardware" className="hover:text-amber-400 transition-colors">Hardware</a>
-            <a href="#integrations" className="hover:text-amber-400 transition-colors">Integrations</a>
             <a href="#blog" className="hover:text-amber-400 transition-colors">Blog</a>
             <a href="#faq" className="hover:text-amber-400 transition-colors">FAQ</a>
           </nav>
@@ -653,11 +706,9 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
               className="lg:hidden border-t border-white/[0.06] bg-[#0d0d0d] overflow-hidden"
             >
               <div className="px-6 py-4 flex flex-col gap-4 text-sm font-semibold text-white/60">
-                <a href="#features" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 transition-colors">Features</a>
-                <a href="#modules" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 transition-colors">Modules (22)</a>
+                <a href="#modules" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 transition-colors">Modules (10)</a>
                 <a href="#pricing" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 transition-colors">Pricing</a>
                 <a href="#hardware" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 transition-colors">Hardware</a>
-                <a href="#integrations" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 transition-colors">Integrations</a>
                 <a href="#blog" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 transition-colors">Blog</a>
                 <a href="#faq" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 transition-colors">FAQ</a>
                 <button onClick={() => { setMobileMenuOpen(false); onBrowseRestaurants?.(); }} className="text-left text-amber-400 font-bold">Order food →</button>
@@ -775,100 +826,9 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
         </div>
       </section>
 
-      {/* ── FEATURES TABS ── */}
-      <section id="features" className="py-28 px-6">
-        <div className="max-w-7xl mx-auto space-y-14">
-          <motion.div
-            initial={{ opacity: 0, y: 24 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="text-center space-y-3"
-          >
-            <div className="inline-block bg-amber-400/10 text-amber-400 font-bold text-xs px-4 py-1.5 rounded-full uppercase tracking-wider border border-amber-400/20">
-              System Features
-            </div>
-            <h2 className="text-4xl sm:text-5xl font-black tracking-tight">
-              Powerful Tools Built for<br />Every Restaurant Need
-            </h2>
-            <p className="text-white/50 text-lg max-w-xl mx-auto font-medium">
-              From the cashier counter to the kitchen wall — every screen is designed to keep your service fast, accurate, and profitable.
-            </p>
-          </motion.div>
-
-          {/* Tab selector */}
-          <div className="flex flex-wrap justify-center gap-3">
-            {featureTabs.map((tab, i) => (
-              <button
-                key={i}
-                onClick={() => setActiveFeatureTab(i)}
-                className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-all cursor-pointer border ${
-                  activeFeatureTab === i
-                    ? 'bg-amber-400 text-black border-amber-400 shadow-lg shadow-amber-400/20'
-                    : 'bg-white/5 text-white/50 border-white/10 hover:bg-white/10 hover:text-white'
-                }`}
-              >
-                {tab.icon}
-                {tab.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Tab content */}
-          <AnimatePresence mode="wait">
-            {featureTabs.map((tab, i) =>
-              activeFeatureTab === i ? (
-                <motion.div
-                  key={i}
-                  initial={{ opacity: 0, y: 24 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -16 }}
-                  transition={{ duration: 0.4 }}
-                  className="grid grid-cols-1 lg:grid-cols-2 gap-10 items-center"
-                >
-                  {/* Image */}
-                  <div className="relative">
-                    <div className="absolute inset-0 bg-amber-500/15 rounded-3xl blur-3xl scale-90" />
-                    <img
-                      src={tab.image}
-                      alt={tab.title}
-                      className="relative w-full rounded-2xl shadow-2xl shadow-black/60 border border-white/[0.06]"
-                    />
-                  </div>
-                  {/* Text */}
-                  <div className="space-y-6">
-                    <div className="inline-flex items-center gap-2 bg-amber-400/10 border border-amber-400/20 text-amber-400 text-xs font-bold px-4 py-1.5 rounded-full uppercase">
-                      {tab.icon} {tab.label}
-                    </div>
-                    <h3 className="text-3xl sm:text-4xl font-black leading-tight">{tab.title}</h3>
-                    <p className="text-white/55 text-base leading-relaxed font-medium">{tab.desc}</p>
-                    <ul className="space-y-3">
-                      {tab.points.map((point, j) => (
-                        <li key={j} className="flex items-center gap-3 text-sm font-semibold text-white/80">
-                          <span className="w-5 h-5 rounded-full bg-amber-400/20 border border-amber-400/40 flex items-center justify-center flex-shrink-0">
-                            <ChevronRight size={11} className="text-amber-400" />
-                          </span>
-                          {point}
-                        </li>
-                      ))}
-                    </ul>
-                    <a
-                      href="#signup"
-                      className="inline-flex items-center gap-2 bg-amber-400 hover:bg-amber-300 text-black font-black text-sm px-6 py-3 rounded-xl transition-all"
-                    >
-                      See It in Action <ArrowRight size={15} />
-                    </a>
-                  </div>
-                </motion.div>
-              ) : null
-            )}
-          </AnimatePresence>
-        </div>
-      </section>
-
-
-
-      {/* ── ALL MODULES ── */}
-      <section id="modules" className="py-24 px-6 bg-white/[0.015] border-y border-white/[0.05]">
+      {/* ── MODULES — single consolidated architecture (10 modules) ── */}
+      <div id="features" />
+      <section id="modules" className="py-28 px-6 scroll-mt-20">
         <div className="max-w-7xl mx-auto space-y-12">
           <motion.div
             initial={{ opacity: 0, y: 24 }}
@@ -877,44 +837,98 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
             className="text-center space-y-3 max-w-3xl mx-auto"
           >
             <div className="inline-block bg-amber-400/10 text-amber-400 font-bold text-xs px-4 py-1.5 rounded-full uppercase tracking-wider border border-amber-400/20">
-              Everything included
+              Platform Modules
             </div>
             <h2 className="text-4xl sm:text-5xl font-black tracking-tight">
-              22 modules. One restaurant<br className="hidden sm:block" /> operating system.
+              10 modules. One restaurant<br className="hidden sm:block" /> operating system.
             </h2>
             <p className="text-white/50 text-lg font-medium">
-              From the till and kitchen to inventory, HR, online ordering and feedback — ManiPOS replaces scattered tools and spreadsheets with one connected platform built for Kenyan restaurants.
+              No scattered add-ons. ManiPOS is organised into ten modules — tap any module to see the features your team uses every day.
             </p>
           </motion.div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {platformModules.map((mod, idx) => (
-              <motion.div
-                key={mod.title}
-                initial={{ opacity: 0, y: 16 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: (idx % 3) * 0.04 }}
-                className="rounded-2xl border border-white/[0.07] bg-white/[0.025] hover:border-amber-400/30 hover:bg-white/[0.045] transition-colors p-5 flex gap-3.5"
-              >
-                <span className="w-8 h-8 rounded-xl bg-amber-400/10 border border-amber-400/25 text-amber-400 text-xs font-black flex items-center justify-center shrink-0">
-                  {String(idx + 1).padStart(2, '0')}
-                </span>
-                <div>
-                  <h3 className="text-sm font-black text-white leading-snug">{mod.title}</h3>
-                  <p className="text-xs text-white/45 font-medium leading-relaxed mt-1">{mod.desc}</p>
-                </div>
-              </motion.div>
-            ))}
-          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-[290px_minmax(0,1fr)] gap-6 items-start">
+            {/* Module selector */}
+            <div role="tablist" aria-label="ManiPOS modules" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-1 gap-2">
+              {productModules.map((mod, i) => (
+                <button
+                  key={mod.name}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeModule === i}
+                  onClick={() => setActiveModule(i)}
+                  className={`flex items-center gap-3 text-left px-4 py-3 rounded-2xl border text-sm font-bold transition-all cursor-pointer ${
+                    activeModule === i
+                      ? 'bg-amber-400 text-black border-amber-400 shadow-lg shadow-amber-400/15'
+                      : 'bg-white/[0.03] text-white/60 border-white/[0.08] hover:bg-white/[0.06] hover:text-white'
+                  }`}
+                >
+                  <span className={`text-[10px] font-black tabular-nums hidden sm:inline ${activeModule === i ? 'text-black/45' : 'text-amber-400/70'}`}>{String(i + 1).padStart(2, '0')}</span>
+                  <span className="shrink-0">{mod.icon}</span>
+                  <span className="leading-tight">{mod.name}</span>
+                </button>
+              ))}
+            </div>
 
-          <div className="text-center">
-            <a
-              href="#signup"
-              className="inline-flex items-center gap-2 bg-amber-400 hover:bg-amber-300 text-black font-black text-sm px-7 py-3.5 rounded-xl transition-all"
-            >
-              Book a walkthrough <ArrowRight size={15} />
-            </a>
+            {/* Active module panel */}
+            <AnimatePresence mode="wait">
+              {productModules.map((mod, i) =>
+                activeModule === i ? (
+                  <motion.div
+                    key={mod.name}
+                    initial={{ opacity: 0, y: 16 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -10 }}
+                    transition={{ duration: 0.25 }}
+                    className="rounded-3xl border border-white/[0.08] bg-white/[0.025] p-6 sm:p-8"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-2 bg-amber-400/10 border border-amber-400/20 text-amber-400 text-[11px] font-black px-3 py-1.5 rounded-full uppercase tracking-wider">
+                        Module {String(i + 1).padStart(2, '0')} · {mod.name}
+                      </span>
+                    </div>
+                    <p className="text-white/55 text-base font-medium leading-relaxed mt-4 max-w-2xl">{mod.desc}</p>
+
+                    <div className={`mt-6 gap-8 ${mod.image ? 'grid grid-cols-1 xl:grid-cols-2 items-center' : ''}`}>
+                      {mod.image && (
+                        <div className="relative order-first">
+                          <div className="absolute inset-0 bg-amber-500/10 rounded-3xl blur-3xl scale-90" />
+                          <img
+                            src={mod.image}
+                            alt={`${mod.name} in ManiPOS`}
+                            loading="lazy"
+                            className="relative w-full rounded-2xl shadow-2xl shadow-black/50 border border-white/[0.06]"
+                          />
+                        </div>
+                      )}
+                      <div>
+                        <p className="text-[10px] font-black uppercase tracking-widest text-white/35 mb-3">What&apos;s inside this module</p>
+                        <ul className={`grid gap-2.5 ${mod.image ? 'grid-cols-1' : 'sm:grid-cols-2'}`}>
+                          {mod.features.map((feature, j) => (
+                            <li key={j} className="flex items-start gap-2.5 text-sm font-semibold text-white/80">
+                              <span className="w-5 h-5 rounded-full bg-amber-400/15 border border-amber-400/35 flex items-center justify-center shrink-0 mt-0.5">
+                                <ChevronRight size={11} className="text-amber-400" />
+                              </span>
+                              <span>{feature}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+
+                    <div className="mt-6 pt-5 border-t border-white/[0.07] flex flex-wrap items-center justify-between gap-3">
+                      <span className="text-xs font-bold text-white/35">{mod.features.length} features in this module</span>
+                      <a
+                        href="#signup"
+                        className="inline-flex items-center gap-2 bg-amber-400 hover:bg-amber-300 text-black font-black text-xs px-5 py-2.5 rounded-xl transition-all"
+                      >
+                        Book a walkthrough <ArrowRight size={14} />
+                      </a>
+                    </div>
+                  </motion.div>
+                ) : null
+              )}
+            </AnimatePresence>
           </div>
         </div>
       </section>
@@ -942,8 +956,8 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
             </p>
             <div className="grid grid-cols-2 gap-4 pt-2">
               {[
-                { n: '30+', l: 'System Screens' },
-                { n: '22', l: 'Core Modules' },
+                { n: '10', l: 'Core Modules' },
+                { n: '70+', l: 'Features Included' },
                 { n: '100%', l: 'Cloud-Based' },
                 { n: '24/7', l: 'Live Support' },
               ].map((s, i) => (
@@ -1475,41 +1489,6 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
             </motion.article>
           </div>
 
-        </div>
-      </section>
-
-      {/* ── INTEGRATIONS ── */}
-      <section id="integrations" className="py-24 px-6 bg-white/[0.015] border-y border-white/[0.05]">
-        <div className="max-w-7xl mx-auto space-y-12">
-          <motion.div
-            initial={{ opacity: 0, y: 24 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="text-center space-y-3"
-          >
-            <div className="inline-block bg-amber-400/10 text-amber-400 font-bold text-xs px-4 py-1.5 rounded-full uppercase tracking-wider border border-amber-400/20">
-              Connected stack
-            </div>
-            <h2 className="text-4xl sm:text-5xl font-black tracking-tight">Plays nicely with your kitchen</h2>
-            <p className="text-white/50 text-lg max-w-2xl mx-auto font-medium">
-              Payments, delivery marketplaces, printers and messaging — synced into one operating picture.
-            </p>
-          </motion.div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {integrations.map((integration, index) => (
-              <motion.div
-                key={integration.name}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: index * 0.05 }}
-                className={`rounded-2xl border bg-gradient-to-br p-5 ${integration.color}`}
-              >
-                <h3 className="font-black text-sm">{integration.name}</h3>
-                <p className="text-xs text-white/45 font-medium mt-1 leading-relaxed">{integration.desc}</p>
-              </motion.div>
-            ))}
-          </div>
         </div>
       </section>
 
