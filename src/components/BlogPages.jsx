@@ -1,8 +1,7 @@
 import React, { useEffect, useMemo } from 'react';
-import { ArrowLeft, ArrowRight, CalendarDays, Clock, BookOpen, MessageCircle, Share2, CheckCircle2, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarDays, Clock, BookOpen, MessageCircle, Share2, CheckCircle2 } from 'lucide-react';
 import {
   getPublishedPosts,
-  getScheduledPosts,
   getPostBySlug,
   getAnyPostBySlug,
   formatPostDate,
@@ -142,7 +141,6 @@ function PostCard({ post, featured = false }) {
 export function BlogListPage() {
   const now = useMemo(() => new Date(), []);
   const posts = useMemo(() => getPublishedPosts(now), [now]);
-  const upcoming = useMemo(() => getScheduledPosts(now), [now]);
   const [featured, ...rest] = posts;
 
   const canonical = `${SITE_URL}/blog`;
@@ -198,23 +196,6 @@ export function BlogListPage() {
           </section>
         ) : (
           <p className="mt-10 text-white/50 text-sm">New articles are on the way — check back soon.</p>
-        )}
-
-        {upcoming.length > 0 && (
-          <section className="mt-14 rounded-3xl border border-white/[0.07] bg-white/[0.02] p-6 sm:p-7">
-            <h2 className="text-lg font-black flex items-center gap-2">
-              <Sparkles size={16} className="text-amber-400" /> Coming next week
-            </h2>
-            <p className="text-white/40 text-xs font-semibold mt-1">Scheduled articles — publishing automatically on their dates.</p>
-            <ul className="mt-4 space-y-2.5">
-              {upcoming.map((post) => (
-                <li key={post.slug} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                  <span className="font-bold text-white/75">{post.title}</span>
-                  <span className="text-[11px] font-bold text-white/35 uppercase tracking-wider">{formatPostDate(post.publishedAt)}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
         )}
 
         <section className="mt-14 rounded-3xl bg-gradient-to-br from-amber-400 to-amber-500 text-black p-7 sm:p-9 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
@@ -347,7 +328,7 @@ export function BlogPostPage({ slug = '' }) {
           <BookOpen size={40} className="mx-auto text-amber-400" />
           <h1 className="text-3xl font-black">{scheduled ? 'This article publishes soon' : 'Article not found'}</h1>
           <p className="text-white/50 text-sm font-medium">
-            {scheduled ? 'It is scheduled for next week. In the meantime, browse the latest ManiPOS guides for Kenyan restaurants.' : 'The article you are looking for may have moved.'}
+            {scheduled ? 'In the meantime, browse the latest ManiPOS guides for Kenyan restaurants.' : 'The article you are looking for may have moved.'}
           </p>
           <a href="/blog" className="inline-flex items-center gap-2 bg-amber-400 text-black font-black text-xs px-5 py-3 rounded-xl">
             <ArrowLeft size={14} /> Back to the blog
