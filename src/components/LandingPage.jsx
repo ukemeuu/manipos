@@ -301,7 +301,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
     },
     {
       q: "What is the best restaurant POS system in Kenya?",
-      a: "The best restaurant POS system in Kenya fits how your kitchen actually works: it should handle M-Pesa Paybill, Till and online checkout, work offline when the internet drops, send orders to a kitchen display, track inventory and recipes, and report true profit after channel commissions. ManiPOS includes all of these in one cloud platform and runs on laptops, tablets and touchscreen terminals."
+      a: "The best restaurant POS system in Kenya fits how your kitchen actually works: it should handle M-Pesa Paybill, Till and online checkout, send orders to a kitchen display, track inventory and recipes, and report true profit after channel commissions. ManiPOS includes all of these in one cloud platform and runs on laptops, tablets and touchscreen terminals."
     },
     {
       q: "How much does a restaurant POS system cost in Kenya?",
@@ -313,7 +313,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
     },
     {
       q: "Does the system work offline if internet drops?",
-      a: "Yes. The POS terminal includes a local-first offline fallback. Billing and thermal kitchen tickets print uninterrupted during internet outages, syncing automatically back to the cloud once connectivity restores."
+      a: "ManiPOS is a cloud-based POS and currently needs an active internet connection to load and operate — offline billing is not supported today. We recommend a reliable primary connection plus a mobile-data backup hotspot during service hours. If you need an offline-first setup, talk to us before you subscribe so we can advise honestly."
     },
     {
       q: "Can I manage multiple outlets and restaurant brands?",
@@ -332,12 +332,12 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
       name: 'Point of Sale',
       icon: <Receipt size={18} />,
       image: '/mockups/tablet-pos.png',
-      desc: 'The fast, reliable till for your counter — built for Kenyan payment habits and busy service, with offline mode when the internet drops.',
+      desc: 'The fast, reliable cloud till for your counter — built for Kenyan payment habits and busy service across any browser or device.',
       features: [
         'Touchscreen & keyboard billing',
         'Split bills by guest or payment method',
         'Cash, card & M-Pesa tenders',
-        'Offline fallback with auto-sync',
+        'Multi-terminal & multi-cashier support',
         'Thermal receipts & kitchen tickets',
         'Shifts, cash-ups & Z reports',
         'Cashier & waiter personal dashboards',
@@ -491,7 +491,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
       setup: '20,000',
       period: '/month',
       tagline: 'Simple POS for one outlet getting started.',
-      features: ['1 outlet & 1 brand', 'Simple Cloud POS + offline mode', 'Digital QR menu & microsite ordering', 'M-Pesa Paybill, Till & cash billing', 'Thermal receipt printing', 'Daily sales & shift reports'],
+      features: ['1 outlet & 1 brand', 'Simple Cloud POS (web-based)', 'Digital QR menu & microsite ordering', 'M-Pesa Paybill, Till & cash billing', 'Thermal receipt printing', 'Daily sales & shift reports'],
       cta: 'Start 14-day trial',
       highlight: false,
     },
@@ -773,8 +773,8 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
               {/* Trust badges */}
               <motion.div variants={fadeUp} className="flex flex-wrap items-center gap-6 pt-2">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-white/40">
-                  <WifiOff size={13} className="text-amber-400" />
-                  Works Offline
+                  <Wifi size={13} className="text-amber-400" />
+                  Cloud-Based · Live Sync
                 </div>
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-white/40">
                   <Globe size={13} className="text-amber-400" />
@@ -1124,7 +1124,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
             </div>
             <h2 className="text-4xl sm:text-5xl font-black tracking-tight">One flat price. No commissions.</h2>
             <p className="text-white/50 text-lg max-w-2xl mx-auto font-medium">
-              Every plan includes unlimited staff, offline mode, M-Pesa reconciliation and free updates. Cancel anytime.
+              Every plan includes unlimited staff, M-Pesa reconciliation and free updates. Cancel anytime. Cloud POS requires an internet connection.
             </p>
           </motion.div>
 
@@ -1475,7 +1475,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
                   Tell us your setup — single till, kitchen printer, tableside billing — and we&apos;ll spec the right touchscreen and printer for your counter.
                 </p>
                 <ul className="space-y-2 text-sm font-bold">
-                  {['Works offline, even if the internet drops', '80mm receipts & kitchen tickets via QZ Tray', 'Runs on Windows, Mac, tablet or any browser'].map((point) => (
+                  {['Runs in any modern browser — Windows, Mac or tablet', '80mm receipts & kitchen tickets via QZ Tray', 'Connects to any reliable Wi-Fi or mobile hotspot'].map((point) => (
                     <li key={point} className="flex items-center gap-2"><CheckCircle2 size={15} className="shrink-0" />{point}</li>
                   ))}
                 </ul>

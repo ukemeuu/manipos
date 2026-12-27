@@ -54,7 +54,7 @@ export const BLOG_POSTS = [
       { type: 'h2', text: 'ManiPOS pricing for Kenyan restaurants' },
       { type: 'p', text: 'ManiPOS is a cloud-based restaurant POS built for Kenyan and East African food businesses. Pricing is transparent and scales with you:' },
       { type: 'ul', items: [
-        'Starter — KSh 7,500/month + one-time setup: 1 outlet and 1 brand, cloud POS with offline mode, digital QR menu and microsite ordering, M-Pesa Paybill/Till/cash billing, thermal receipts, daily sales and shift reports.',
+        'Starter — KSh 7,500/month + one-time setup: 1 outlet and 1 brand, cloud POS, digital QR menu and microsite ordering, M-Pesa Paybill/Till/cash billing, thermal receipts, daily sales and shift reports.',
         'Growth — KSh 12,500/month + setup: up to 3 outlets and 5 brands, kitchen display system (KDS), table management and floor plan, inventory with recipes and food costing, channel commissions and profitability reports, guest CRM, loyalty and feedback, staff roles and approvals.',
         'Enterprise — KSh 25,000/month + setup: unlimited outlets and brands, full inventory ERP with suppliers and stock counts, HR and staff advances, expense management, Uber Eats/Glovo/Bolt Food intake, push order alerts and priority support.',
         'Delivery-only — KSh 15,000 setup + KSh 2,500/month: a zero-commission microsite ordering link and dashboard for kitchens that are not ready for a full POS.',
@@ -87,7 +87,7 @@ export const BLOG_POSTS = [
     title: 'Best POS System for Restaurants in Nairobi: 9 Features to Check Before You Buy',
     metaTitle: 'Best Restaurant POS System in Nairobi (2026) | 9 Must-Have Features | ManiPOS',
     description:
-      'Looking for the best POS system for your restaurant in Nairobi? Check these 9 features — M-Pesa payments, kitchen display, offline mode, inventory, microsite ordering and reporting.',
+      'Looking for the best POS system for your restaurant in Nairobi? Check these 9 features — M-Pesa payments, kitchen display, inventory, microsite ordering, reporting and reliable connectivity.',
     excerpt:
       'Not every POS system is built for a busy Nairobi restaurant. Here are the nine features that separate a basic cashier app from a complete restaurant operating system.',
     category: 'Restaurant Operations',
@@ -100,8 +100,8 @@ export const BLOG_POSTS = [
       { type: 'p', text: 'This checklist covers the nine features to insist on before you choose POS system software for a restaurant, café, lounge or cloud kitchen in Nairobi.' },
       { type: 'h2', text: '1. M-Pesa payments that fit how your guests actually pay' },
       { type: 'p', text: 'M-Pesa is how most Kenyan guests pay. Your POS should support Paybill, Till (Buy Goods) and Send Money confirmations, plus card payments and change for cash. It should also let you choose how customers pay on your online microsite: directly to your own Paybill, Till or M-Pesa number, or through an online checkout such as Paystack so payments confirm automatically.' },
-      { type: 'h2', text: '2. Offline mode that keeps service running' },
-      { type: 'p', text: 'Internet outages happen. A good restaurant POS keeps taking orders and printing receipts locally while the connection is down, then syncs everything back to the cloud when it returns. If your POS stops every time the Wi-Fi blinks, it is not ready for a busy Friday night.' },
+      { type: 'h2', text: '2. Reliable connectivity and honest offline expectations' },
+      { type: 'p', text: 'ManiPOS is a cloud POS: it needs an active internet connection to load, save orders and sync stock and payments. Ask any cloud POS vendor exactly what works when the internet drops before you buy — and plan a backup connection such as a second SIM hotspot or backup router for busy Friday nights. Some systems advertise limited offline billing, but menus, payments, inventory and reports still depend on live cloud connectivity.' },
       { type: 'h2', text: '3. Kitchen Display System (KDS) and kitchen tickets' },
       { type: 'p', text: 'Orders should reach the kitchen instantly — on a kitchen screen, a printed ticket or both. Look for loud order alerts, clear ticket times, the ability to re-open or add items to an ongoing order, and separate stations if you have a grill, fryer and bar.' },
       { type: 'h2', text: '4. Table management, floor plan and QR ordering' },
@@ -118,7 +118,7 @@ export const BLOG_POSTS = [
       { type: 'p', text: 'The cheapest marketing is a guest who comes back. Choose a POS that captures guest details, rewards repeat visits and collects post-meal feedback through a short QR survey. Instant alerts to managers mean service issues get resolved while the guest is still in the restaurant.' },
       { type: 'callout', title: 'Nairobi buying checklist', text: 'Before paying for any POS system, ask for a live demo using your own menu, a test M-Pesa payment and a sample end-of-day report. If the vendor cannot show those three things, keep looking.' },
       { type: 'h2', text: 'Why ManiPOS fits Nairobi restaurants' },
-      { type: 'p', text: 'ManiPOS bundles all nine features into one cloud platform: touchscreen POS with offline mode, kitchen display, table management, microsite ordering, M-Pesa and Paystack payments, inventory with recipes and COGS, delivery intake, HR, reports and guest feedback. It works on a laptop, desktop, tablet or dedicated POS terminal, so you can start with the hardware you already own.' },
+      { type: 'p', text: 'ManiPOS bundles these nine essentials into one cloud platform: touchscreen POS, kitchen display, table management, microsite ordering, M-Pesa and Paystack payments, inventory with recipes and COGS, delivery intake, HR, reports and guest feedback. It works on a laptop, desktop, tablet or dedicated POS terminal, so you can start with the hardware you already own.' },
       { type: 'p', text: 'Restaurants across Nairobi — from single-outlet cafés to multi-branch groups — use ManiPOS to close the gap between what the till says and what the business actually earns.' },
       { type: 'h3', text: 'Explore ManiPOS features', link: '/#modules' },
       { type: 'h3', text: 'Read: POS system price in Kenya', link: '/blog/pos-system-price-kenya-restaurant-guide' },

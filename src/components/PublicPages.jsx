@@ -70,7 +70,7 @@ export function StatusPage({ onBack }) {
   return (
     <PageShell
       title="System status"
-      subtitle="Live availability for ManiPOS cloud services. Offline-capable POS terminals keep selling and sync automatically when the connection returns."
+      subtitle="Live availability for ManiPOS cloud services. ManiPOS is a cloud POS and requires an internet connection to load and operate."
       icon={Activity}
       onBack={onBack}
     >
@@ -196,7 +196,7 @@ const LEGAL = {
       },
       {
         heading: 'Availability and liability',
-        body: 'We target high availability and provide an offline mode, but the service is provided “as is” to the extent permitted by law. Our aggregate liability is limited to fees paid in the twelve months preceding a claim. Nothing in these terms limits liability that cannot be limited by Kenyan law, including your rights under the Consumer Protection Act, 2012.',
+        body: 'We target high availability, but the service requires an internet connection and is provided “as is” to the extent permitted by law. Our aggregate liability is limited to fees paid in the twelve months preceding a claim. Nothing in these terms limits liability that cannot be limited by Kenyan law, including your rights under the Consumer Protection Act, 2012.',
       },
       {
         heading: 'Termination',
