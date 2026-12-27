@@ -360,14 +360,14 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
       ],
     },
     {
-      name: 'Online Ordering & ManiEats',
+      name: 'Online Ordering',
       icon: <Globe size={18} />,
       image: '/mockups/waiter-tablet.png',
-      desc: 'Your own branded ordering page plus the ManiEats directory — zero commission on orders that come direct to you.',
+      desc: 'Your own branded ordering page — zero commission on orders that come direct to you.',
       features: [
         'Branded restaurant microsite',
         'QR table menus & online ordering',
-        'Listing in the ManiEats all-restaurants directory',
+        'Shareable ordering link & QR code',
         'WhatsApp order handoff',
         'Promo codes, discounts & loyalty',
         'Delivery zones & address-based fees',
