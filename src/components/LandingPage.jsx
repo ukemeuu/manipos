@@ -445,7 +445,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
         'Loyalty points & repeat-visit rewards',
         'Feedback forms with QR code placements',
         'Post-meal ratings from order history',
-        'Typeform-style questionnaire builder',
+        'Step-by-step custom questionnaire builder',
         'Share forms via Email & WhatsApp',
         'Instant alerts to up to 3 manager emails',
         'Responses dashboard, trends & CSV export',

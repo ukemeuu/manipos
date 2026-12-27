@@ -912,7 +912,7 @@ function App() {
     );
   }
 
-  // ROUTE 0.1: Public questionnaire (Typeform-style)
+  // ROUTE 0.1: Public questionnaire (step-by-step)
   // Short link: manipos.com/f/<slug> · legacy: /?page=form&slug=<slug>
   if (currentRoute === 'form') {
     const pathSlug = (window.location.pathname.match(/^\/f\/([^/]+)\/?$/i) || [])[1] || '';

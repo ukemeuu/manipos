@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, CheckCircle2, ClipboardList, Loader2 } from 'luc
 import { supabase } from '../lib/supabase';
 
 /**
- * Public questionnaire page (Typeform-style, one question per screen).
+ * Public questionnaire page (step-by-step, one question per screen).
  * Opened via /?page=form&slug=<slug>&src=email|whatsapp&name=..&email=..
  */
 // Legacy slugs keep working after a form is given a shorter share code.

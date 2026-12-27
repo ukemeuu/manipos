@@ -431,7 +431,7 @@ export function QuestionnaireAdminView({
               <ClipboardList size={18} className="text-amber-600" /> Questionnaires — {restaurantName}
             </h3>
             <p className="text-xs text-slate-500 mt-1">
-              Build Typeform-style forms for guests and staff, generate a shareable link, broadcast by email or WhatsApp, and review responses here.
+              Build interactive step-by-step forms for guests and staff, generate a shareable link, broadcast by email or WhatsApp, and review responses here.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
