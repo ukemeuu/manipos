@@ -329,11 +329,18 @@ export function OrderRatingWidget({ order, tenant, onRated }) {
 const MicrositeOrderSuccessModal = ({ orderSuccess, setOrderSuccess, whatsappSettings, tenant, onOpenHistory }) => {
     const [copiedPaybill, setCopiedPaybill] = useState(false);
     const [copiedAccount, setCopiedAccount] = useState(false);
+    const [copiedTill, setCopiedTill] = useState(false);
+    const [copiedDirect, setCopiedDirect] = useState(false);
     const [inputMpesaCode, setInputMpesaCode] = useState(orderSuccess?.mpesaCode || '');
     const [isUpdating, setIsUpdating] = useState(false);
 
     const paybillNo = whatsappSettings?.paybill_number || tenant?.paybill || '';
     const accountNo = whatsappSettings?.account_number || tenant?.account || '';
+    const tillNo = tenant?.tillNumber || '';
+    const directNo = tenant?.directNumber || '';
+    const directMethod = orderSuccess?.directMethodUsed || tenant?.micrositeDirectMethod || 'paybill';
+    const showTill = directMethod === 'till' && Boolean(tillNo);
+    const showDirect = directMethod === 'direct' && Boolean(directNo);
     const whatsappPhone = (tenant?.whatsapp || '').replace(/[^0-9]/g, '');
     const currency = tenant?.currencySymbol || 'KES';
 
@@ -640,9 +647,55 @@ const MicrositeOrderSuccessModal = ({ orderSuccess, setOrderSuccess, whatsappSet
                             </span>
                         </div>
 
-                        {/* Paybill & Account Number Card */}
+                        {/* Direct payment details: Paybill, Till or Send Money number */}
                         <div className="bg-amber-50/70 border-2 border-amber-300/50 rounded-2xl p-4 text-left space-y-3">
-                            {paybillNo && accountNo ? (
+                            {showTill ? (
+                                <>
+                                    <div className="flex items-center justify-between bg-white border border-amber-200 rounded-xl p-3 shadow-xs">
+                                        <div>
+                                            <span className="text-[9px] font-black uppercase text-gray-400 block tracking-widest">M-Pesa Till Number</span>
+                                            <span className="text-xl font-black text-black font-mono">{tillNo}</span>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                navigator.clipboard.writeText(tillNo);
+                                                setCopiedTill(true);
+                                                setTimeout(() => setCopiedTill(false), 2000);
+                                            }}
+                                            className="px-3 py-1.5 bg-black hover:bg-neutral-800 text-white text-[10px] font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer shadow-xs"
+                                        >
+                                            {copiedTill ? '✓ Copied' : 'Copy Till'}
+                                        </button>
+                                    </div>
+                                    <p className="text-[11px] font-semibold text-amber-800">
+                                        Lipa na M-Pesa → Buy Goods &amp; Services, enter the till number above, then the amount.
+                                    </p>
+                                </>
+                            ) : showDirect ? (
+                                <>
+                                    <div className="flex items-center justify-between bg-white border border-amber-200 rounded-xl p-3 shadow-xs">
+                                        <div>
+                                            <span className="text-[9px] font-black uppercase text-gray-400 block tracking-widest">M-Pesa Number (Send Money)</span>
+                                            <span className="text-xl font-black text-black font-mono">{directNo}</span>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                navigator.clipboard.writeText(directNo);
+                                                setCopiedDirect(true);
+                                                setTimeout(() => setCopiedDirect(false), 2000);
+                                            }}
+                                            className="px-3 py-1.5 bg-black hover:bg-neutral-800 text-white text-[10px] font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer shadow-xs"
+                                        >
+                                            {copiedDirect ? '✓ Copied' : 'Copy Number'}
+                                        </button>
+                                    </div>
+                                    <p className="text-[11px] font-semibold text-amber-800">
+                                        Send the amount by M-Pesa Send Money to the number above, then enter the confirmation code below.
+                                    </p>
+                                </>
+                            ) : paybillNo && accountNo ? (
                                 <>
                                     <div className="flex items-center justify-between bg-white border border-amber-200 rounded-xl p-3 shadow-xs">
                                         <div>
@@ -1164,12 +1217,38 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
     const [promoError, setPromoError] = useState('');
     const [promoLoading, setPromoLoading] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
-    // 'paystack' (secure checkout) | 'bachs' (secure M-Pesa checkout) | 'paybill' (manual till) | 'cod'
+
+    // Microsite payment options configured by the tenant: pay the restaurant
+    // directly (Paybill / Till / Send Money number) and/or ManiPOS Paystack.
+    const payloadDirectRaw = tenant?.micrositeDirectMethod || 'paybill';
+    const directMethodAvailable = {
+        paybill: Boolean(String(tenant?.paybill || '').trim() && String(tenant?.account || '').trim()),
+        till: Boolean(String(tenant?.tillNumber || '').trim()),
+        direct: Boolean(String(tenant?.directNumber || '').trim()),
+    };
+    const directMethod = directMethodAvailable[payloadDirectRaw]
+        ? payloadDirectRaw
+        : (directMethodAvailable.paybill ? 'paybill' : directMethodAvailable.till ? 'till' : directMethodAvailable.direct ? 'direct' : payloadDirectRaw);
+    const directEnabled = tenant?.micrositeDirectEnabled !== false && Boolean(directMethodAvailable[directMethod]);
+    const paystackOn = PAYSTACK_ENABLED && tenant?.paystackPaymentsEnabled === true;
+    const bachsOn = BACHS_ENABLED && tenant?.bachsPaymentsEnabled === true;
+
+    // 'paystack' (secure checkout) | 'bachs' | 'direct' (tenant's Paybill/Till/number) | 'cod'
     const [paymentChoice, setPaymentChoice] = useState(() => (
-        PAYSTACK_ENABLED && tenant?.paystackPaymentsEnabled ? 'paystack'
-        : BACHS_ENABLED && tenant?.bachsPaymentsEnabled ? 'bachs'
-        : 'paybill'
+        paystackOn ? 'paystack' : bachsOn ? 'bachs' : directEnabled ? 'direct' : 'paybill'
     ));
+
+    useEffect(() => {
+        const valid = new Set();
+        if (paystackOn) valid.add('paystack');
+        if (bachsOn) valid.add('bachs');
+        if (directEnabled) valid.add('direct');
+        if (paystackOn || bachsOn || directEnabled) valid.add('cod');
+        if (!valid.has(paymentChoice)) {
+            setPaymentChoice(paystackOn ? 'paystack' : bachsOn ? 'bachs' : directEnabled ? 'direct' : 'paybill');
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [tenant?.paystackPaymentsEnabled, tenant?.bachsPaymentsEnabled, tenant?.micrositeDirectEnabled, tenant?.micrositeDirectMethod, tenant?.paybill, tenant?.account, tenant?.tillNumber, tenant?.directNumber]);
     const submitInFlightRef = useRef(false);
     const draftIdempotencyKeyRef = useRef(null);
     const createdOrderRef = useRef(null);
@@ -2052,6 +2131,40 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
     const finalTotal = Math.max(0, subtotal - discountAmount + deliveryFee + chargesComputation.totalChargesAndTax);
     const totalCartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
+    // Microsite payment method choices shown to the guest.
+    const hasMicrositePayChoice = paystackOn || bachsOn || directEnabled;
+    const directOptionLabel = directMethod === 'till' ? 'M-Pesa Till' : directMethod === 'direct' ? 'Send Money' : 'M-Pesa Paybill';
+    const directOptionSub = directMethod === 'till'
+        ? `Till ${tenant?.tillNumber || ''}`.trim()
+        : directMethod === 'direct'
+            ? `To ${tenant?.directNumber || ''}`.trim()
+            : `Paybill ${tenant?.paybill || ''}`.trim();
+    const paymentOptions = [
+        ...(paystackOn
+            ? [{ code: 'paystack', label: 'Pay online', sub: 'M-Pesa / Card · Paystack' }]
+            : bachsOn
+                ? [{ code: 'bachs', label: 'Pay online', sub: 'Secure via Bachs' }]
+                : []),
+        ...(directEnabled ? [{ code: 'direct', label: directOptionLabel, sub: directOptionSub || 'Pay restaurant directly' }] : []),
+        ...(hasMicrositePayChoice ? [{ code: 'cod', label: 'On delivery', sub: 'Pay rider / counter' }] : []),
+    ];
+    const submitMode = paystackOn && paymentChoice === 'paystack'
+        ? 'paystack'
+        : bachsOn && paymentChoice === 'bachs'
+            ? 'bachs'
+            : directEnabled && paymentChoice === 'direct'
+                ? 'direct'
+                : hasMicrositePayChoice && paymentChoice === 'cod'
+                    ? 'cod'
+                    : false;
+    const primaryPayLabel = (paystackOn && paymentChoice === 'paystack') || (bachsOn && paymentChoice === 'bachs')
+        ? `Pay securely • KES ${finalTotal.toLocaleString()}`
+        : hasMicrositePayChoice && paymentChoice === 'cod'
+            ? `Place order — pay on delivery • KES ${finalTotal.toLocaleString()}`
+            : directEnabled && paymentChoice === 'direct'
+                ? `Pay via ${directOptionLabel} • KES ${finalTotal.toLocaleString()}`
+                : `Submit & Pay with M-Pesa • KES ${finalTotal.toLocaleString()}`;
+
     // Open Item Customization Modal
     const handleItemClick = (item) => {
         setSelectedItem(item);
@@ -2279,6 +2392,7 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
     const handleSubmitOrder = async (isWhatsApp = false) => {
         const payViaBachs = isWhatsApp === 'bachs';
         const payViaPaystack = isWhatsApp === 'paystack';
+        const payViaDirect = isWhatsApp === 'direct';
         const payOnDelivery = isWhatsApp === 'cod';
         const viaWhatsApp = isWhatsApp === true;
         if (!storeStatus.isOpen) {
@@ -2358,7 +2472,13 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                 delivery_fee: diningMode === 'delivery' ? deliveryFee : 0,
                 delivery_address: diningMode === 'delivery' ? deliveryAddress.trim() : null,
                 table_number: diningMode === 'dine_in' && tableNumber.trim() ? tableNumber.trim() : null,
-                payment_method: payViaPaystack ? 'M-Pesa via Paystack' : payViaBachs ? 'M-Pesa via Bachs' : payOnDelivery ? 'Cash on Delivery' : 'Mpesa Paybill',
+                payment_method: payViaPaystack
+                    ? 'M-Pesa via Paystack'
+                    : payViaBachs
+                        ? 'M-Pesa via Bachs'
+                        : payViaDirect
+                            ? (directMethod === 'till' ? 'M-Pesa Till' : directMethod === 'direct' ? 'M-Pesa Send Money' : 'Mpesa Paybill')
+                            : payOnDelivery ? 'Cash on Delivery' : 'Mpesa Paybill',
                 ...(payViaPaystack ? { payment_provider: 'paystack' } : payViaBachs ? { payment_provider: 'bachs' } : {}),
                 payment_status: 'Pending',
                 status: 'Pending',
@@ -2638,6 +2758,7 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                 customerName: customerName.trim() || (guestUser ? `${guestUser.first_name || ''} ${guestUser.last_name || ''}`.trim() : 'Online Guest'),
                 customerPhone: customerPhone.trim() || (guestUser?.phone || ''),
                 stage: stkPending ? 'stk_pending' : payOnDelivery ? 'verifying' : 'payment_instructions',
+                directMethodUsed: payViaDirect ? directMethod : null,
                 stkPending,
                 stkError,
                 mpesaCode: ''
@@ -3834,17 +3955,9 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                                             Store Closed — Not accepting checkout right now.{storeStatus.nextOpenLabel ? ` (${storeStatus.nextOpenLabel})` : ''}
                                         </div>
                                     )}
-                                    {((PAYSTACK_ENABLED && tenant?.paystackPaymentsEnabled) || (BACHS_ENABLED && tenant?.bachsPaymentsEnabled)) && (
+                                    {hasMicrositePayChoice && (
                                         <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Payment method">
-                                            {[
-                                                ...(PAYSTACK_ENABLED && tenant?.paystackPaymentsEnabled
-                                                    ? [{ code: 'paystack', label: 'Pay now · M-Pesa', sub: 'Secure via Paystack' }]
-                                                    : BACHS_ENABLED && tenant?.bachsPaymentsEnabled
-                                                        ? [{ code: 'bachs', label: 'Pay now · M-Pesa', sub: 'Secure via Bachs' }]
-                                                        : []),
-                                                { code: 'paybill', label: 'M-Pesa Till', sub: 'Paybill manual' },
-                                                { code: 'cod', label: 'On delivery', sub: 'Pay rider/counter' },
-                                            ].map((opt) => (
+                                            {paymentOptions.map((opt) => (
                                                 <button
                                                     key={opt.code}
                                                     type="button"
@@ -3862,7 +3975,7 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                                     <button
                                         type="button"
                                         disabled={isSubmitting || !storeStatus.isOpen}
-                                        onClick={() => handleSubmitOrder(PAYSTACK_ENABLED && tenant?.paystackPaymentsEnabled && paymentChoice === 'paystack' ? 'paystack' : BACHS_ENABLED && tenant?.bachsPaymentsEnabled && paymentChoice === 'bachs' ? 'bachs' : ((PAYSTACK_ENABLED && tenant?.paystackPaymentsEnabled) || (BACHS_ENABLED && tenant?.bachsPaymentsEnabled)) && paymentChoice === 'cod' ? 'cod' : false)}
+                                        onClick={() => handleSubmitOrder(submitMode)}
                                         className="w-full bg-[#06C167] hover:bg-[#05a357] text-white py-3.5 px-4 rounded-2xl font-black text-sm flex items-center justify-center gap-2 shadow-lg transition-transform active:scale-98 disabled:opacity-50 cursor-pointer"
                                     >
                                         {isSubmitting ? (
@@ -3872,7 +3985,7 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                                             </>
                                         ) : (
                                             <>
-                                                <span>{((PAYSTACK_ENABLED && tenant?.paystackPaymentsEnabled && paymentChoice === 'paystack') || (BACHS_ENABLED && tenant?.bachsPaymentsEnabled && paymentChoice === 'bachs')) ? `Pay securely with M-Pesa • KES ${finalTotal.toLocaleString()}` : ((PAYSTACK_ENABLED && tenant?.paystackPaymentsEnabled) || (BACHS_ENABLED && tenant?.bachsPaymentsEnabled)) && paymentChoice === 'cod' ? `Place order — pay on delivery • KES ${finalTotal.toLocaleString()}` : `Submit & Pay with M-Pesa • KES ${finalTotal.toLocaleString()}`}</span>
+                                                <span>{primaryPayLabel}</span>
                                             </>
                                         )}
                                     </button>

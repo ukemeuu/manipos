@@ -129,10 +129,21 @@ export function QuestionnaireFormView({ slug: slugProp = '' }) {
 
   const chooseSingle = (q, value) => {
     setAnswer(q.id, value);
-    window.setTimeout(() => setScreen((s) => s + 1), 280);
+    // On the last question, auto-advance types (rating, choice, yes/no) submit
+    // straight away instead of landing on an empty screen.
+    const isLastQuestion = screen >= questions.length;
+    window.setTimeout(() => {
+      if (isLastQuestion) {
+        submit({ [q.id]: value });
+      } else {
+        setScreen((s) => s + 1);
+      }
+    }, 280);
   };
 
-  const submit = async () => {
+  const submit = async (extraAnswers = null) => {
+    if (submitting || submitted) return;
+    const finalAnswers = extraAnswers ? { ...answers, ...extraAnswers } : answers;
     setSubmitting(true);
     setNotice('');
     try {
@@ -144,7 +155,7 @@ export function QuestionnaireFormView({ slug: slugProp = '' }) {
           respondent_email: contact.email.trim() || null,
           respondent_phone: contact.phone.trim() || null,
           source,
-          answers,
+          answers: finalAnswers,
         },
       ]);
       if (insertErr) throw insertErr;

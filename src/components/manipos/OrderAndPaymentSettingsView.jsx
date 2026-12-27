@@ -82,6 +82,30 @@ export function OrderAndPaymentSettingsView({
   });
   const [payoutFreqModal, setPayoutFreqModal] = useState(false);
 
+  // Microsite Payment Options: guest pays the restaurant directly (Paybill /
+  // Till / Send Money number) and/or through ManiPOS Paystack online checkout.
+  const [micrositePay, setMicrositePay] = useState({
+    direct_enabled: true,
+    direct_method: 'paybill',
+    mpesa_paybill: '',
+    mpesa_account: '',
+    till_number: '',
+    mpesa_direct_number: '',
+    paystack_enabled: false,
+  });
+
+  useEffect(() => {
+    setMicrositePay({
+      direct_enabled: settings.microsite_direct_enabled !== false,
+      direct_method: settings.microsite_direct_method || 'paybill',
+      mpesa_paybill: settings.mpesa_paybill || '',
+      mpesa_account: settings.mpesa_account || '',
+      till_number: settings.till_number || '',
+      mpesa_direct_number: settings.mpesa_direct_number || '',
+      paystack_enabled: settings.paystack_payments_enabled === true,
+    });
+  }, [settings]);
+
   // Bachs online payments (Connect). Status/held payouts load from the
   // bachs-connect Edge Function; the microsite flag lives in settings.
   const [bachsInfo, setBachsInfo] = useState(null); // null=loading, {configured:false}|status payload
@@ -795,6 +819,155 @@ export function OrderAndPaymentSettingsView({
           <Save size={14} /> Save Payout Account
         </button>
       </div>
+
+      {/* Microsite Payment Options (tenant direct vs ManiPOS Paystack) */}
+      {mode === 'payment-settings' && (
+        <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4 shadow-xs">
+          <div>
+            <h3 className="text-sm font-black text-slate-900">Microsite Payment Options</h3>
+            <p className="text-xs text-slate-500">
+              Choose how customers pay on your online microsite. You can collect directly to your own M-Pesa (Paybill, Till or Send Money number), use ManiPOS Paystack online checkout, or offer both and let the customer choose.
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 p-4 space-y-3">
+            <label className="flex items-start gap-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={micrositePay.direct_enabled}
+                onChange={(e) => setMicrositePay((p) => ({ ...p, direct_enabled: e.target.checked }))}
+                className="mt-0.5 w-4 h-4 accent-emerald-600"
+              />
+              <span>
+                <span className="block text-xs font-black text-slate-900">Pay the restaurant directly</span>
+                <span className="block text-[11px] text-slate-500">Guest pays your own Paybill, Till or M-Pesa number; your staff confirms the payment in Live Orders.</span>
+              </span>
+            </label>
+
+            {micrositePay.direct_enabled && (
+              <div className="pl-6 space-y-3">
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    { id: 'paybill', label: 'Paybill' },
+                    { id: 'till', label: 'Till number' },
+                    { id: 'direct', label: 'Send Money number' },
+                  ].map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => setMicrositePay((p) => ({ ...p, direct_method: m.id }))}
+                      className={`px-3 py-1.5 rounded-xl text-[11px] font-black border transition-colors ${micrositePay.direct_method === m.id ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+
+                {micrositePay.direct_method === 'paybill' && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className={labelCls}>M-Pesa Paybill number</label>
+                      <input
+                        type="text"
+                        value={micrositePay.mpesa_paybill}
+                        onChange={(e) => setMicrositePay((p) => ({ ...p, mpesa_paybill: e.target.value.replace(/[^0-9A-Za-z]/g, '') }))}
+                        placeholder="e.g. 542542"
+                        className={`${inputCls} font-mono`}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelCls}>Account number</label>
+                      <input
+                        type="text"
+                        value={micrositePay.mpesa_account}
+                        onChange={(e) => setMicrositePay((p) => ({ ...p, mpesa_account: e.target.value.replace(/[^0-9A-Za-z]/g, '') }))}
+                        placeholder="e.g. 992422"
+                        className={`${inputCls} font-mono`}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {micrositePay.direct_method === 'till' && (
+                  <div>
+                    <label className={labelCls}>M-Pesa Till number</label>
+                    <input
+                      type="text"
+                      value={micrositePay.till_number}
+                      onChange={(e) => setMicrositePay((p) => ({ ...p, till_number: e.target.value.replace(/[^0-9A-Za-z]/g, '') }))}
+                      placeholder="e.g. 174379"
+                      className={`${inputCls} font-mono`}
+                    />
+                    <p className="text-[11px] text-slate-400 mt-1">Guests pay using Lipa na M-Pesa → Buy Goods &amp; Services with this till number.</p>
+                  </div>
+                )}
+
+                {micrositePay.direct_method === 'direct' && (
+                  <div>
+                    <label className={labelCls}>M-Pesa number (Send Money)</label>
+                    <input
+                      type="text"
+                      value={micrositePay.mpesa_direct_number}
+                      onChange={(e) => setMicrositePay((p) => ({ ...p, mpesa_direct_number: e.target.value.replace(/[^0-9+ ]/g, '') }))}
+                      placeholder="e.g. 0712 345 678"
+                      className={`${inputCls} font-mono`}
+                    />
+                    <p className="text-[11px] text-slate-400 mt-1">Guests send the order amount directly to this M-Pesa number and enter the confirmation code.</p>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 p-4 space-y-2">
+            <label className="flex items-start gap-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={micrositePay.paystack_enabled}
+                disabled={!PAYSTACK_ENABLED || !paystackInfo?.connected}
+                onChange={(e) => setMicrositePay((p) => ({ ...p, paystack_enabled: e.target.checked }))}
+                className="mt-0.5 w-4 h-4 accent-emerald-600 disabled:opacity-50"
+              />
+              <span>
+                <span className="block text-xs font-black text-slate-900">Accept online payments via ManiPOS Paystack</span>
+                <span className="block text-[11px] text-slate-500">
+                  Guest pays by M-Pesa or card on a secure Paystack checkout; the payment is confirmed automatically and your share is released after fulfilment.
+                </span>
+              </span>
+            </label>
+            {!paystackInfo?.connected && (
+              <p className="pl-6 text-[11px] font-semibold text-amber-700">
+                Add your payout destination in the Paystack Online Payments section below to enable this option.
+              </p>
+            )}
+            {!PAYSTACK_ENABLED && (
+              <p className="pl-6 text-[11px] font-semibold text-slate-400">ManiPOS Paystack is not enabled on this deployment yet.</p>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => persistSettingsPatch(
+                {
+                  microsite_direct_enabled: micrositePay.direct_enabled,
+                  microsite_direct_method: micrositePay.direct_method,
+                  mpesa_paybill: micrositePay.mpesa_paybill.trim(),
+                  mpesa_account: micrositePay.mpesa_account.trim(),
+                  till_number: micrositePay.till_number.trim(),
+                  mpesa_direct_number: micrositePay.mpesa_direct_number.trim(),
+                  paystack_payments_enabled: micrositePay.paystack_enabled,
+                },
+                'Microsite payment options saved.'
+              )}
+              className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black inline-flex items-center gap-1.5 disabled:opacity-50"
+            >
+              <Save size={14} /> Save Payment Options
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Bachs Online Payments (M-Pesa checkout + payouts) */}
       {mode === 'payment-settings' && (
