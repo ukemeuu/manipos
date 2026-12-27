@@ -167,7 +167,7 @@ export function QuestionnaireFormView({ slug: slugProp = '' }) {
           <CheckCircle2 size={56} className="mx-auto text-emerald-400" />
           <h1 className="text-3xl font-black">Thank you{contact.name ? `, ${contact.name.split(' ')[0]}` : ''}!</h1>
           <p className="text-slate-400 text-sm leading-relaxed">
-            Your responses to “{form.title}”{tenantName ? ` for ${tenantName}` : ''} have been submitted. We really appreciate your time.
+            Your responses have been submitted. We really appreciate your time.
           </p>
         </div>
       </div>
