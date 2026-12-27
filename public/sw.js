@@ -1,5 +1,5 @@
 /* ManiPOS service worker — offline shell & Android push alerts for POS terminals. */
-const VERSION = 'manipos-v16';
+const VERSION = 'manipos-v17';
 const SHELL_CACHE = `${VERSION}-shell`;
 const ASSET_CACHE = `${VERSION}-assets`;
 
@@ -21,10 +21,38 @@ const SHELL_ASSETS = [
   `${BASE}manipos_african_hero.png`,
 ];
 
+async function precacheAppBundle() {
+  const cache = await caches.open(SHELL_CACHE);
+  // Cache the core shell assets (best-effort so one missing icon cannot break install).
+  await Promise.all(SHELL_ASSETS.map((url) => cache.add(url).catch(() => {})));
+  // Cache the current index document at both "/" and "/index.html" so any
+  // offline navigation can boot the SPA.
+  await cache.add(`${BASE}index.html`).catch(() => {});
+  await fetch(BASE, { cache: 'no-store' })
+    .then((res) => (res && res.ok ? cache.put(BASE, res.clone()) : null))
+    .catch(() => {});
+
+  // Precache every built asset (including lazy route chunks + Web POS) from
+  // the build manifest, so the POS works offline after the first online load.
+  try {
+    const manifestRes = await fetch(`${BASE}sw-manifest.json`, { cache: 'no-store' });
+    if (manifestRes.ok) {
+      const manifest = await manifestRes.json();
+      const files = Array.isArray(manifest?.files) ? manifest.files : [];
+      await Promise.all(
+        files.map((file) => {
+          const url = `${BASE}${String(file).replace(/^\.?\//, '')}`;
+          return cache.add(url).catch(() => {});
+        })
+      );
+    }
+  } catch (_) {
+    // Manifest missing (e.g. older build) — runtime caching still applies.
+  }
+}
+
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(SHELL_CACHE).then((cache) => cache.addAll(SHELL_ASSETS)).then(() => self.skipWaiting())
-  );
+  event.waitUntil(precacheAppBundle().then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
@@ -58,7 +86,12 @@ self.addEventListener('fetch', (event) => {
         })
         .catch(async () => {
           const cached = await caches.match(request);
-          return cached || caches.match(OFFLINE_URL) || caches.match('/');
+          return (
+            cached ||
+            (await caches.match(BASE)) ||
+            (await caches.match(`${BASE}index.html`)) ||
+            (await caches.match(OFFLINE_URL))
+          );
         })
     );
     return;

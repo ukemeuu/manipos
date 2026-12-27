@@ -301,6 +301,9 @@ export function AdminDashboard({
     website: '',
     till_number: '',
     logo_url: '',
+    country_code: 'KE',
+    currency: 'KES',
+    currency_symbol: 'KSh',
     socials: {}
   });
   const [profileName, setProfileName] = useState('');
@@ -2585,6 +2588,7 @@ export function AdminDashboard({
               tendersConfig={settings.payment_tenders_config}
               allowNegativeStoreCredit={settings.allow_negative_store_credit === true}
               baseCogsPercent={Number(settings.base_cogs_percent) || 0}
+              currencySymbol={settings.currency_symbol || 'KSh'}
               onBackToOrders={() => {
                 setShowWebPos(false);
                 setSettleTargetOrder(null);

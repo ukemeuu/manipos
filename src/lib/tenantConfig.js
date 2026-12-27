@@ -3,7 +3,27 @@ import { getTenantInfo } from './tenant';
 import { getRegistryTenant } from '../data/tenantRegistry';
 
 const CACHE_PREFIX = 'manipos_tenant_config_v2_';
+const OFFLINE_CACHE_PREFIX = 'manipos_tenant_offline_v1_';
 const CACHE_TTL_MS = 30 * 1000;
+
+function readOfflineTenant(slug) {
+  try {
+    const raw = localStorage.getItem(OFFLINE_CACHE_PREFIX + slug);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed?.tenant || null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function writeOfflineTenant(slug, tenant) {
+  try {
+    localStorage.setItem(OFFLINE_CACHE_PREFIX + slug, JSON.stringify({ savedAt: Date.now(), tenant }));
+  } catch (_) {
+    // Storage unavailable/full — offline cache is best effort.
+  }
+}
 
 /**
  * Resolve the active tenant slug using, in order:
@@ -84,6 +104,7 @@ function normaliseTenant(row, settings, registry, slug) {
     directNumber: settings?.mpesa_direct_number || '',
     micrositeDirectEnabled: settings?.microsite_direct_enabled !== false,
     micrositeDirectMethod: settings?.microsite_direct_method || 'paybill',
+    countryCode: settings?.country_code || base.countryCode || 'KE',
     currency: settings?.currency || row?.currency || base.currency || 'KES',
     currencySymbol: settings?.currency_symbol || base.currencySymbol || 'KSh',
     timezone: settings?.timezone || base.timezone || 'Africa/Nairobi',
@@ -164,6 +185,16 @@ export async function loadTenant(slug = getActiveTenantSlug(), { force = false }
       return cached;
     }
   }
+  // Offline: use the last successfully loaded tenant snapshot (menu, currency,
+  // payment settings) saved on this device.
+  const browserOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+  if (browserOffline) {
+    const offline = readOfflineTenant(resolvedSlug);
+    if (offline) {
+      if (offline.id) setTenantContext(offline.id);
+      return offline;
+    }
+  }
 
   const registry = getRegistryTenant(resolvedSlug);
   let restaurant = null;
@@ -171,6 +202,7 @@ export async function loadTenant(slug = getActiveTenantSlug(), { force = false }
   let branches = [];
   let combos = [];
   let channelCommissions = [];
+  let networkFailed = false;
   // A restaurant's menu comes only from its own database rows. New tenants start
   // empty until they publish items — never inherit the static showcase menu.
   let menu = [];
@@ -182,6 +214,7 @@ export async function loadTenant(slug = getActiveTenantSlug(), { force = false }
       .eq('slug', resolvedSlug)
       .maybeSingle();
 
+    if (error) networkFailed = true;
     if (!error && data) {
       restaurant = data;
       // Scope every subsequent query (settings, menu, channels) to this tenant.
@@ -260,7 +293,18 @@ export async function loadTenant(slug = getActiveTenantSlug(), { force = false }
       }
     }
   } catch (err) {
+    networkFailed = true;
     console.warn('[tenantConfig] Falling back to registry for', resolvedSlug, err?.message || err);
+  }
+
+  // Network failed (or offline) — prefer the last known good snapshot over an
+  // empty registry fallback, so the POS/microsite still loads with its menu.
+  if (!restaurant && networkFailed) {
+    const offline = readOfflineTenant(resolvedSlug);
+    if (offline) {
+      if (offline.id) setTenantContext(offline.id);
+      return offline;
+    }
   }
 
   const tenant = normaliseTenant(restaurant, settings, registry, resolvedSlug);
@@ -270,6 +314,7 @@ export async function loadTenant(slug = getActiveTenantSlug(), { force = false }
   tenant.channelCommissions = channelCommissions;
   tenant.source = restaurant ? 'database' : 'registry';
   writeCache(resolvedSlug, tenant);
+  if (restaurant) writeOfflineTenant(resolvedSlug, tenant);
   return tenant;
 }
 

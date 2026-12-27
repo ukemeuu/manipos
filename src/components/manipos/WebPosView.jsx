@@ -2,10 +2,20 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft, Search, ShoppingBag, Plus, Minus, Trash2, User, Phone,
   MapPin, Tag, CreditCard, Banknote, Smartphone, CheckCircle2, Loader2,
-  Gift, Layers, Store, UtensilsCrossed, Truck, Clock, X, Bookmark, Sparkles, Printer, Bike, Calculator
+  Gift, Layers, Store, UtensilsCrossed, Truck, Clock, X, Bookmark, Sparkles, Printer, Bike, Calculator,
+  WifiOff, RefreshCw
 } from 'lucide-react';
 import { supabase, setTenantContext } from '../../lib/supabase';
 import { resolveEffectivePrice } from '../../lib/tenantConfig';
+import {
+  isBrowserOffline,
+  isLikelyNetworkError,
+  readPosCatalogCache,
+  writePosCatalogCache,
+  getPosOfflineQueue,
+  queuePosOfflineAction,
+  syncPosOfflineQueue,
+} from '../../lib/posOffline';
 import { initiateStkPush } from '../../lib/mpesa';
 import { fetchActiveOrderCharges, computeOrderCharges, recordOrderChargeLines } from '../../lib/orderCharges';
 import { evaluatePromotionDiscount, awardLoyaltyPointsForOrder } from '../../lib/promoEngine';
@@ -161,10 +171,15 @@ export function WebPosView({
   tendersConfig = null,
   allowNegativeStoreCredit = false,
   baseCogsPercent = 0,
+  currencySymbol = 'KSh',
   onBackToOrders,
   onOrderPlaced,
 }) {
+  const CS = currencySymbol || 'KSh';
   const [loading, setLoading] = useState(true);
+  const [offlineMode, setOfflineMode] = useState(() => isBrowserOffline());
+  const [pendingSyncCount, setPendingSyncCount] = useState(() => getPosOfflineQueue(restaurantId).length);
+  const [syncingOffline, setSyncingOffline] = useState(false);
   const [categories, setCategories] = useState([]);
   const [menuItems, setMenuItems] = useState([]);
   const [modifierGroups, setModifierGroups] = useState([]);
@@ -325,6 +340,55 @@ export function WebPosView({
   const [modalPriceOverride, setModalPriceOverride] = useState('');
   const [modalError, setModalError] = useState('');
 
+  const applyCatalogSnapshot = (snap) => {
+    if (!snap) return;
+    setChannelCommissions(Array.isArray(snap.channelCommissions) ? snap.channelCommissions : []);
+    setCategories(Array.isArray(snap.categories) ? snap.categories : []);
+    setMenuItems(Array.isArray(snap.menuItems) ? snap.menuItems : []);
+    setModifierGroups(Array.isArray(snap.modifierGroups) ? snap.modifierGroups : []);
+    setCombos(Array.isArray(snap.combos) ? snap.combos : []);
+    setGuests(Array.isArray(snap.guests) ? snap.guests : []);
+    setActiveCharges(Array.isArray(snap.activeCharges) ? snap.activeCharges : []);
+    setFloorTables(Array.isArray(snap.floorTables) ? snap.floorTables : []);
+  };
+
+  const syncOfflineNow = async () => {
+    if (isBrowserOffline() || syncingOffline) return;
+    setSyncingOffline(true);
+    try {
+      const res = await syncPosOfflineQueue(restaurantId);
+      setPendingSyncCount(getPosOfflineQueue(restaurantId).length);
+      if (res?.synced > 0 && onOrderPlaced) onOrderPlaced();
+    } finally {
+      setSyncingOffline(false);
+    }
+  };
+
+  useEffect(() => {
+    const handleOnline = () => {
+      setOfflineMode(false);
+      syncOfflineNow();
+    };
+    const handleOffline = () => setOfflineMode(true);
+    const handleQueueChange = (event) => {
+      const rid = event?.detail?.restaurantId;
+      if (!rid || rid === restaurantId) {
+        setPendingSyncCount(getPosOfflineQueue(restaurantId).length);
+      }
+    };
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener('manipos:pos-offline-queue', handleQueueChange);
+    window.addEventListener('manipos:pos-offline-synced', handleQueueChange);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('manipos:pos-offline-queue', handleQueueChange);
+      window.removeEventListener('manipos:pos-offline-synced', handleQueueChange);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restaurantId]);
+
   useEffect(() => {
     let active = true;
     const loadCatalog = async () => {
@@ -335,6 +399,12 @@ export function WebPosView({
       setLoading(true);
       try {
         setTenantContext(restaurantId);
+        if (isBrowserOffline()) {
+          const cached = readPosCatalogCache(restaurantId);
+          if (cached) applyCatalogSnapshot(cached);
+          if (active) setLoading(false);
+          return;
+        }
         const [catRes, menuRes, modRes, comboRes, guestRes, chargesList, tableRes, pojEnrichment, commissionRes] = await Promise.all([
           supabase
             .from('pos_categories')
@@ -375,20 +445,33 @@ export function WebPosView({
         ]);
 
         if (!active) return;
-        if (!commissionRes.error) setChannelCommissions(commissionRes.data || []);
-        if (!catRes.error) setCategories(catRes.data || []);
-        if (!menuRes.error) {
-          setMenuItems(mergeMenuItemsWithPoj(menuRes.data || [], pojEnrichment?.pojMenuItems || []));
+        const networkFailed = Boolean(menuRes.error || catRes.error);
+        if (networkFailed) {
+          const cached = readPosCatalogCache(restaurantId);
+          if (cached) {
+            applyCatalogSnapshot(cached);
+            if (active) setLoading(false);
+            return;
+          }
         }
-        if (!modRes.error) {
-          setModifierGroups(mergeModifierGroupsWithPoj(modRes.data || [], pojEnrichment?.modifierGroups || []));
-        }
-        if (!comboRes.error) setCombos(comboRes.data || []);
-        if (!guestRes.error) setGuests(guestRes.data || []);
-        setActiveCharges(Array.isArray(chargesList) ? chargesList : []);
-        if (!tableRes.error) setFloorTables(tableRes.data || []);
+        const snapshot = {
+          channelCommissions: commissionRes.error ? [] : (commissionRes.data || []),
+          categories: catRes.error ? [] : (catRes.data || []),
+          menuItems: menuRes.error ? [] : mergeMenuItemsWithPoj(menuRes.data || [], pojEnrichment?.pojMenuItems || []),
+          modifierGroups: modRes.error ? [] : mergeModifierGroupsWithPoj(modRes.data || [], pojEnrichment?.modifierGroups || []),
+          combos: comboRes.error ? [] : (comboRes.data || []),
+          guests: guestRes.error ? [] : (guestRes.data || []),
+          activeCharges: Array.isArray(chargesList) ? chargesList : [],
+          floorTables: tableRes.error ? [] : (tableRes.data || []),
+        };
+        applyCatalogSnapshot(snapshot);
+        if (!menuRes.error && !catRes.error) writePosCatalogCache(restaurantId, snapshot);
       } catch (err) {
         console.warn('WebPOS load error:', err);
+        if (active) {
+          const cached = readPosCatalogCache(restaurantId);
+          if (cached) applyCatalogSnapshot(cached);
+        }
       } finally {
         if (active) setLoading(false);
       }
@@ -950,7 +1033,7 @@ export function WebPosView({
     if (!saveAsOpen && paymentTender === 'Store Credit' && selectedGuest?.id) {
       const bal = Number(selectedGuest.store_credit_balance || 0);
       if (!allowNegativeStoreCredit && bal < grandTotal) {
-        setErrorMsg(`Insufficient store credit (Balance: KES ${bal.toLocaleString()}).`);
+        setErrorMsg(`Insufficient store credit (Balance: ${CS} ${bal.toLocaleString()}).`);
         return;
       }
     }
@@ -967,7 +1050,7 @@ export function WebPosView({
         }
         if (Math.abs(guestSplitEntered - grandTotal) > 0.5) {
           setErrorMsg(
-            `Guest shares must add up to KES ${grandTotal.toLocaleString()} (entered KES ${guestSplitEntered.toLocaleString()}).`
+            `Guest shares must add up to ${CS} ${grandTotal.toLocaleString()} (entered ${CS} ${guestSplitEntered.toLocaleString()}).`
           );
           return;
         }
@@ -987,7 +1070,7 @@ export function WebPosView({
         }
         if (Math.abs(tenderSplitEntered - grandTotal) > 0.5) {
           setErrorMsg(
-            `Split amounts must add up to KES ${grandTotal.toLocaleString()} (entered KES ${tenderSplitEntered.toLocaleString()}).`
+            `Split amounts must add up to ${CS} ${grandTotal.toLocaleString()} (entered ${CS} ${tenderSplitEntered.toLocaleString()}).`
           );
           return;
         }
@@ -1023,9 +1106,9 @@ export function WebPosView({
         diningMode === 'Dine In' && tableNumber.trim() ? `Table: ${tableNumber.trim()}` : '',
         diningMode === 'Delivery' && deliveryAddress.trim() ? `Delivery Address: ${deliveryAddress.trim()}` : '',
         customerPhone.trim() ? `Phone: ${customerPhone.trim()}` : '',
-        appliedDiscount ? `Promo: ${appliedDiscount.code} (-KES ${promoDiscountAmount.toLocaleString()})` : '',
+        appliedDiscount ? `Promo: ${appliedDiscount.code} (-${CS} ${promoDiscountAmount.toLocaleString()})` : '',
         manualDiscountAmount > 0
-          ? `Discount: ${manualDiscountType === 'percent' ? `${manualDiscountValue}% ` : ''}(-KES ${manualDiscountAmount.toLocaleString()})${manualDiscountReason.trim() ? ` [${manualDiscountReason.trim()}]` : ''}`
+          ? `Discount: ${manualDiscountType === 'percent' ? `${manualDiscountValue}% ` : ''}(-${CS} ${manualDiscountAmount.toLocaleString()})${manualDiscountReason.trim() ? ` [${manualDiscountReason.trim()}]` : ''}`
           : '',
         paymentReference.trim() ? `Payment Ref: ${paymentReference.trim()}` : '',
         paymentTender === 'Split Payment' && resolvedSplitText ? `Split: ${resolvedSplitText}` : '',
@@ -1033,7 +1116,7 @@ export function WebPosView({
 
       if (initialOrder?.id) {
         // Settle or update an existing Open order
-        const { error: updErr } = await safeUpdateOrder(initialOrder.id, {
+        const updatePatch = {
           customer_name: customerName.trim() || 'Guest Customer',
           dining_option: diningVal,
           order_channel: salesChannel,
@@ -1049,8 +1132,21 @@ export function WebPosView({
           staff_id: staffId,
           mpesa_receipt_number: paymentReference.trim() || initialOrder.mpesa_receipt_number || initialOrder.mpesa_receipt || null,
           notes: noteParts.join(' | ') || initialOrder.notes || null,
-        });
-        if (updErr) throw updErr;
+        };
+        if (isBrowserOffline()) {
+          queuePosOfflineAction(restaurantId, { kind: 'update', orderId: initialOrder.id, payload: updatePatch });
+          setPendingSyncCount(getPosOfflineQueue(restaurantId).length);
+        } else {
+          const { error: updErr } = await safeUpdateOrder(initialOrder.id, updatePatch);
+          if (updErr) {
+            if (isLikelyNetworkError(updErr)) {
+              queuePosOfflineAction(restaurantId, { kind: 'update', orderId: initialOrder.id, payload: updatePatch });
+              setPendingSyncCount(getPosOfflineQueue(restaurantId).length);
+            } else {
+              throw updErr;
+            }
+          }
+        }
 
         const receiptSnap = {
           id: initialOrder.id,
@@ -1067,6 +1163,7 @@ export function WebPosView({
           discount: discountAmount,
           total_amount: grandTotal,
           created_at: initialOrder.created_at || new Date().toISOString(),
+          currencySymbol: CS,
           items: cart.map((c) => ({
             item_name: c.title,
             quantity: c.quantity,
@@ -1140,29 +1237,7 @@ export function WebPosView({
         ...(customCreatedAt ? { created_at: customCreatedAt } : {}),
       };
 
-      let orderData = createdOrderRef.current;
-      let deduplicated = Boolean(orderData?.id);
-      if (!orderData?.id) {
-        const insertRes = await safeInsertOrder(payload);
-        if (insertRes.error) throw insertRes.error;
-        orderData = insertRes.data;
-        deduplicated = Boolean(insertRes.deduplicated);
-        if (orderData?.id) {
-          createdOrderRef.current = orderData;
-        }
-      }
-
-      if (chargesComputation.lines.length > 0 && orderData?.id) {
-        recordOrderChargeLines({
-          restaurantId,
-          orderId: orderData.id,
-          lines: chargesComputation.lines,
-          grandTotal,
-          source: salesChannel || 'Web POS',
-          createdAt: orderData.created_at || customCreatedAt || null,
-        });
-      }
-
+      // Build line items before inserting so an offline order can be queued intact.
       const lineDiscountMap = new Map(
         (promoEval.valid ? promoEval.lineDiscounts || [] : []).map((d) => [String(d.id), Number(d.amount) || 0])
       );
@@ -1173,32 +1248,103 @@ export function WebPosView({
         salesChannel,
         orderBrand
       );
-      const itemsPayload = attachLineCosting(cart.map((item) => ({
-        order_id: orderData.id,
-        item_name: item.title,
-        quantity: item.quantity,
-        price: item.unitPrice,
-        instructions: item.summary || null,
-        status: saveAsOpen ? 'Open' : 'Pending',
-        cost_price: Number(item.cost_price) || 0,
-        cogs_percent: Number(item.cogs_percent) || 0,
-        commission_percent: channelCommission,
-        discount_amount: lineDiscountMap.get(String(item.id)) || 0,
-      })), { baseCogsPercent, commissionPercent: channelCommission });
+      const buildItems = (oid) => {
+        const items = attachLineCosting(cart.map((item) => ({
+          ...(oid ? { order_id: oid } : {}),
+          item_name: item.title,
+          quantity: item.quantity,
+          price: item.unitPrice,
+          instructions: item.summary || null,
+          status: saveAsOpen ? 'Open' : 'Pending',
+          cost_price: Number(item.cost_price) || 0,
+          cogs_percent: Number(item.cogs_percent) || 0,
+          commission_percent: channelCommission,
+          discount_amount: lineDiscountMap.get(String(item.id)) || 0,
+        })), { baseCogsPercent, commissionPercent: channelCommission });
+        if (appliedDeliveryFee > 0) {
+          items.push({
+            ...(oid ? { order_id: oid } : {}),
+            item_name: 'Delivery Fee',
+            quantity: 1,
+            price: appliedDeliveryFee,
+            instructions: 'Dispatch Delivery Charge',
+            status: 'Pending',
+          });
+        }
+        return items;
+      };
 
-      if (appliedDeliveryFee > 0) {
-        itemsPayload.push({
-          order_id: orderData.id,
-          item_name: 'Delivery Fee',
-          quantity: 1,
-          price: appliedDeliveryFee,
-          instructions: 'Dispatch Delivery Charge',
-          status: 'Pending',
+      let orderData = createdOrderRef.current;
+      let deduplicated = Boolean(orderData?.id);
+      let offlineQueued = false;
+
+      const queueOrderOffline = () => {
+        const localTicket = `OFF-${Date.now().toString().slice(-5)}`;
+        const queuedPayload = { ...payload };
+        delete queuedPayload.items;
+        queuePosOfflineAction(restaurantId, {
+          kind: 'create',
+          localTicket,
+          payload: queuedPayload,
+          items: buildItems(null),
+        });
+        offlineQueued = true;
+        setPendingSyncCount(getPosOfflineQueue(restaurantId).length);
+        return {
+          id: `offline_${Date.now()}`,
+          ticket_number: localTicket,
+          created_at: customCreatedAt || new Date().toISOString(),
+          offline: true,
+        };
+      };
+
+      if (!orderData?.id) {
+        if (isBrowserOffline()) {
+          orderData = queueOrderOffline();
+          deduplicated = false;
+        } else {
+          try {
+            const insertRes = await safeInsertOrder(payload);
+            if (insertRes.error) {
+              if (isLikelyNetworkError(insertRes.error)) {
+                orderData = queueOrderOffline();
+                deduplicated = false;
+              } else {
+                throw insertRes.error;
+              }
+            } else {
+              orderData = insertRes.data;
+              deduplicated = Boolean(insertRes.deduplicated);
+              if (orderData?.id) {
+                createdOrderRef.current = orderData;
+              }
+            }
+          } catch (err) {
+            if (isLikelyNetworkError(err)) {
+              orderData = queueOrderOffline();
+              deduplicated = false;
+            } else {
+              throw err;
+            }
+          }
+        }
+      }
+
+      if (!offlineQueued && chargesComputation.lines.length > 0 && orderData?.id) {
+        recordOrderChargeLines({
+          restaurantId,
+          orderId: orderData.id,
+          lines: chargesComputation.lines,
+          grandTotal,
+          source: salesChannel || 'Web POS',
+          createdAt: orderData.created_at || customCreatedAt || null,
         });
       }
 
-      let shouldInsertItems = true;
-      if (deduplicated && orderData?.id) {
+      const itemsPayload = buildItems(orderData?.id);
+
+      let shouldInsertItems = !offlineQueued;
+      if (!offlineQueued && deduplicated && orderData?.id) {
         const { data: existingItems } = await supabase
           .from('pos_order_items')
           .select('id')
@@ -1209,12 +1355,42 @@ export function WebPosView({
         }
       }
       if (shouldInsertItems) {
-        const { error: itemsErr } = await insertOrderItems(supabase, itemsPayload);
-        if (itemsErr) throw itemsErr;
+        try {
+          const { error: itemsErr } = await insertOrderItems(supabase, itemsPayload);
+          if (itemsErr) {
+            if (isLikelyNetworkError(itemsErr) && orderData?.id && !offlineQueued) {
+              // Header saved but items failed due to dropped connection: queue the
+              // item rows for this order so nothing is lost.
+              queuePosOfflineAction(restaurantId, {
+                kind: 'create',
+                payload: { ...payload, idempotency_key: payload.idempotency_key },
+                items: itemsPayload,
+              });
+              offlineQueued = true;
+              orderData = { ...orderData, offline: true };
+              setPendingSyncCount(getPosOfflineQueue(restaurantId).length);
+            } else {
+              throw itemsErr;
+            }
+          }
+        } catch (itemsErr) {
+          if (isLikelyNetworkError(itemsErr) && orderData?.id) {
+            queuePosOfflineAction(restaurantId, {
+              kind: 'create',
+              payload: { ...payload, idempotency_key: payload.idempotency_key },
+              items: itemsPayload,
+            });
+            offlineQueued = true;
+            orderData = { ...orderData, offline: true };
+            setPendingSyncCount(getPosOfflineQueue(restaurantId).length);
+          } else {
+            throw itemsErr;
+          }
+        }
       }
 
       // Best-effort Store Credit debit, Voucher redemption & Loyalty Points award
-      if (!saveAsOpen && orderData?.id) {
+      if (!offlineQueued && !saveAsOpen && orderData?.id) {
         if (paymentTender === 'Store Credit' && selectedGuest?.id) {
           try {
             const nextBal = Number(selectedGuest.store_credit_balance || 0) - grandTotal;
@@ -1257,6 +1433,7 @@ export function WebPosView({
 
       // Optional STK push if enabled and M-Pesa requested
       if (
+        !offlineQueued &&
         !saveAsOpen &&
         sendStk &&
         paymentTender.toLowerCase().includes('mpesa') &&
@@ -1308,6 +1485,7 @@ export function WebPosView({
         })),
         createdAt: orderData.created_at || new Date().toISOString(),
         branch: activeBranch?.name || 'Main Branch',
+        currencySymbol: CS,
       };
 
       const guestReceipts = isGuestSplit
@@ -1324,7 +1502,8 @@ export function WebPosView({
         id: orderData.id,
         ticketNumber: orderData.ticket_number,
         total: grandTotal,
-        status: saveAsOpen ? 'Open' : 'Processing',
+        status: offlineQueued ? 'Queued Offline' : saveAsOpen ? 'Open' : 'Processing',
+        offline: offlineQueued,
         receipt: receiptSnapshot,
         receipts: guestReceipts,
       });
@@ -1365,12 +1544,19 @@ export function WebPosView({
           <CheckCircle2 className="w-8 h-8" />
         </div>
         <h3 className="text-xl font-black text-slate-900">
-          {placedOrder.status === 'Open' ? 'Order Saved as Open Tab' : 'Order Placed Successfully'}
+          {placedOrder.status === 'Queued Offline'
+            ? 'Order Saved Offline'
+            : placedOrder.status === 'Open' ? 'Order Saved as Open Tab' : 'Order Placed Successfully'}
         </h3>
         <p className="text-sm text-slate-500 mt-1">
-          Ticket <span className="font-mono font-bold text-slate-900">#{placedOrder.ticketNumber}</span> · KES{' '}
+          Ticket <span className="font-mono font-bold text-slate-900">#{placedOrder.ticketNumber}</span> · {CS}{' '}
           {Number(placedOrder.total).toLocaleString()}
         </p>
+        {placedOrder.offline && (
+          <p className="text-xs font-bold text-amber-700 mt-2">
+            Saved on this device — it will sync to the dashboard automatically when internet returns.
+          </p>
+        )}
 
         {placedOrder.receipt && (
           <div className="flex flex-wrap items-center justify-center gap-2 mt-5 p-3 rounded-xl bg-slate-50 border border-slate-200">
@@ -1454,6 +1640,25 @@ export function WebPosView({
 
   return (
     <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+      {(offlineMode || pendingSyncCount > 0) && (
+        <div className={`px-5 py-2.5 border-b flex flex-wrap items-center justify-between gap-2 text-xs font-bold ${offlineMode ? 'bg-amber-50 border-amber-200 text-amber-900' : 'bg-emerald-50 border-emerald-200 text-emerald-900'}`}>
+          <span className="flex items-center gap-2">
+            <WifiOff size={14} className="shrink-0" />
+            {offlineMode
+              ? `Offline mode — sales are saved on this device and sync automatically when internet returns.${pendingSyncCount > 0 ? ` ${pendingSyncCount} order(s) waiting to sync.` : ''}`
+              : `${pendingSyncCount} offline order(s) waiting to sync.`}
+          </span>
+          <button
+            type="button"
+            disabled={offlineMode || syncingOffline}
+            onClick={syncOfflineNow}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-current/20 text-[11px] font-black disabled:opacity-50 cursor-pointer"
+          >
+            <RefreshCw size={12} className={syncingOffline ? 'animate-spin' : ''} />
+            {syncingOffline ? 'Syncing…' : 'Sync now'}
+          </button>
+        </div>
+      )}
       {/* Top Bar */}
       <div className="px-5 py-3.5 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -1532,7 +1737,7 @@ export function WebPosView({
               >
                 <span className="font-mono text-amber-700">#{tabOrd.ticket_number || tabOrd.id?.slice(0, 5)}</span>
                 <span>{label}</span>
-                <span className="text-amber-700">KES {Number(tabOrd.total_amount || 0).toLocaleString()}</span>
+                <span className="text-amber-700">{CS} {Number(tabOrd.total_amount || 0).toLocaleString()}</span>
               </button>
             );
           })}
@@ -1685,7 +1890,7 @@ export function WebPosView({
                   </div>
                 )}
                 <div>
-                  <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">Delivery Fee (KES)</label>
+                  <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">Delivery Fee ({CS})</label>
                   <input
                     type="number"
                     min="0"
@@ -1707,14 +1912,14 @@ export function WebPosView({
                       </button>
                       {glovoBreakdown && (
                         <p className="text-[10px] font-bold text-emerald-700">
-                          Glovo KES {Number(glovoBreakdown.glovoFee || 0).toLocaleString()} + VAT ({glovoBreakdown.vatPercent ?? 16}%) KES {Number(glovoBreakdown.vatAmount || 0).toLocaleString()} + ManiPOS KES {Number(glovoBreakdown.markup ?? 50).toLocaleString()}
+                          Glovo {CS} {Number(glovoBreakdown.glovoFee || 0).toLocaleString()} + VAT ({glovoBreakdown.vatPercent ?? 16}%) {CS} {Number(glovoBreakdown.vatAmount || 0).toLocaleString()} + ManiPOS {CS} {Number(glovoBreakdown.markup ?? 50).toLocaleString()}
                         </p>
                       )}
                     </div>
                   )}
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">Packaging Fee (KES)</label>
+                  <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">Packaging Fee ({CS})</label>
                   <input
                     type="number"
                     min="0"
@@ -1747,7 +1952,7 @@ export function WebPosView({
                 {promoError && <p className="text-xs text-rose-600 mt-1">{promoError}</p>}
                 {appliedDiscount && (
                   <p className="text-xs text-amber-700 font-bold mt-1">
-                    Applied {appliedDiscount.code}: -KES {promoDiscountAmount.toLocaleString()}
+                    Applied {appliedDiscount.code}: -{CS} {promoDiscountAmount.toLocaleString()}
                   </p>
                 )}
               </div>
@@ -1803,7 +2008,7 @@ export function WebPosView({
                         : 'text-slate-600 hover:text-slate-900'
                         }`}
                     >
-                      KES Amount
+                      {CS} Amount
                     </button>
                   </div>
                 </div>
@@ -1819,7 +2024,7 @@ export function WebPosView({
                         : 'bg-white text-slate-700 border-slate-200 hover:bg-amber-50'
                         }`}
                     >
-                      {manualDiscountType === 'percent' ? `${preset}%` : `KES ${preset}`}
+                      {manualDiscountType === 'percent' ? `${preset}%` : `${CS} ${preset}`}
                     </button>
                   ))}
                 </div>
@@ -1832,11 +2037,11 @@ export function WebPosView({
                       max={manualDiscountType === 'percent' ? '100' : String(subtotal)}
                       value={manualDiscountValue}
                       onChange={(e) => setManualDiscountValue(e.target.value)}
-                      placeholder={manualDiscountType === 'percent' ? 'Discount % (0–100)' : 'Discount amount (KES)'}
+                      placeholder={manualDiscountType === 'percent' ? 'Discount % (0–100)' : `Discount amount (${CS})`}
                       className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 pr-12"
                     />
                     <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-black text-slate-400">
-                      {manualDiscountType === 'percent' ? '%' : 'KES'}
+                      {manualDiscountType === 'percent' ? '%' : CS}
                     </span>
                   </div>
                   <div className="flex gap-1.5">
@@ -1864,7 +2069,7 @@ export function WebPosView({
 
                 {manualDiscountAmount > 0 && (
                   <p className="text-xs text-amber-700 font-bold">
-                    Discount applied: -KES {manualDiscountAmount.toLocaleString()}
+                    Discount applied: -{CS} {manualDiscountAmount.toLocaleString()}
                     {manualDiscountType === 'percent' ? ` (${manualDiscountValue}%)` : ''}
                   </p>
                 )}
@@ -1892,7 +2097,7 @@ export function WebPosView({
                           >
                             <p className="text-xs font-bold text-slate-900 truncate">{c.name}</p>
                             <p className="text-[11px] font-black text-amber-700 mt-1">
-                              KES {Number(c.price || 0).toLocaleString()}
+                              {CS} {Number(c.price || 0).toLocaleString()}
                             </p>
                           </button>
                         ))}
@@ -1935,7 +2140,7 @@ export function WebPosView({
                           <div className="mt-2 flex items-center justify-between gap-1">
                             <div>
                               <span className="text-xs font-black text-amber-700">
-                                KES {effPrice.toLocaleString()}
+                                {CS} {effPrice.toLocaleString()}
                               </span>
                               {hasSpecial && (
                                 <span className="ml-1 text-[10px] line-through text-slate-400">
@@ -2218,7 +2423,7 @@ export function WebPosView({
 
                   <div className="flex items-center justify-between">
                     <label className="block text-[11px] font-bold uppercase text-slate-500">
-                      {splitMode === 'guests' ? `Guests (${splitGuests.length}) — KES` : 'Split Breakdown (KES)'}
+                      {splitMode === 'guests' ? `Guests (${splitGuests.length}) — ${CS}` : `Split Breakdown (${CS})`}
                     </label>
                     {(() => {
                       const entered = splitMode === 'guests' ? guestSplitEntered : tenderSplitEntered;
@@ -2232,8 +2437,8 @@ export function WebPosView({
                           {Math.abs(diff) <= 0.5
                             ? 'Matched exact total'
                             : diff > 0
-                              ? `Remaining: KES ${diff.toLocaleString()}`
-                              : `Over by: KES ${Math.abs(diff).toLocaleString()}`}
+                              ? `Remaining: ${CS} ${diff.toLocaleString()}`
+                              : `Over by: ${CS} ${Math.abs(diff).toLocaleString()}`}
                         </span>
                       );
                     })()}
@@ -2351,7 +2556,7 @@ export function WebPosView({
                                       {line.title} ×{Number(line.quantity || 1)}
                                     </p>
                                     <p className="text-[10px] text-slate-500">
-                                      KES {(Number(line.unitPrice || 0) * Number(line.quantity || 1)).toLocaleString()}
+                                      {CS} {(Number(line.unitPrice || 0) * Number(line.quantity || 1)).toLocaleString()}
                                     </p>
                                   </div>
                                   <div className="flex items-center gap-1 shrink-0">
@@ -2502,11 +2707,11 @@ export function WebPosView({
                           )}
                           <div className="flex flex-wrap items-center gap-1.5 mt-1">
                             <span className="text-[11px] font-bold text-amber-700">
-                              KES {(item.unitPrice * item.quantity).toLocaleString()}
+                              {CS} {(item.unitPrice * item.quantity).toLocaleString()}
                             </span>
                             {item.quantity > 1 && (
                               <span className="text-[10px] text-slate-400">
-                                ({item.quantity} × KES {Number(item.unitPrice || 0).toLocaleString()})
+                                ({item.quantity} × {CS} {Number(item.unitPrice || 0).toLocaleString()})
                               </span>
                             )}
                             {unitDiff !== 0 && (
@@ -2564,7 +2769,7 @@ export function WebPosView({
                           <div className="grid grid-cols-2 gap-2">
                             <div>
                               <label className="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">
-                                Unit Price (KES)
+                                Unit Price ({CS})
                               </label>
                               <input
                                 type="number"
@@ -2577,7 +2782,7 @@ export function WebPosView({
                             </div>
                             <div>
                               <label className="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">
-                                + Markup (KES)
+                                + Markup ({CS})
                               </label>
                               <input
                                 type="number"
@@ -2606,7 +2811,7 @@ export function WebPosView({
                               onClick={() => updateCartItemUnitPrice(item.key, baseUnit)}
                               className="px-2 py-0.5 rounded bg-white hover:bg-slate-100 border border-slate-200 text-[10px] font-bold text-slate-600 cursor-pointer"
                             >
-                              Reset (KES {baseUnit.toLocaleString()})
+                              Reset ({CS} {baseUnit.toLocaleString()})
                             </button>
                           </div>
                         </div>
@@ -2697,7 +2902,7 @@ export function WebPosView({
                       manualDiscountType === 'amount' ? 'bg-amber-400 text-black' : 'text-slate-600'
                     }`}
                   >
-                    KES
+                    {CS}
                   </button>
                   <button
                     type="button"
@@ -2744,7 +2949,7 @@ export function WebPosView({
                         : 'bg-white text-slate-700 border-amber-200 hover:border-amber-400'
                     }`}
                   >
-                    {manualDiscountType === 'percent' ? `${preset}%` : `KES ${preset}`}
+                    {manualDiscountType === 'percent' ? `${preset}%` : `${CS} ${preset}`}
                   </button>
                 ))}
               </div>
@@ -2763,24 +2968,24 @@ export function WebPosView({
             <div className="space-y-1 text-xs">
               <div className="flex justify-between text-slate-600">
                 <span>Subtotal</span>
-                <span className="font-bold">KES {subtotal.toLocaleString()}</span>
+                <span className="font-bold">{CS} {subtotal.toLocaleString()}</span>
               </div>
               {discountAmount > 0 && (
                 <div className="flex justify-between text-amber-700">
                   <span>Discount</span>
-                  <span className="font-bold">-KES {discountAmount.toLocaleString()}</span>
+                  <span className="font-bold">-{CS} {discountAmount.toLocaleString()}</span>
                 </div>
               )}
               {appliedDeliveryFee > 0 && (
                 <div className="flex justify-between text-slate-600">
                   <span>Delivery Fee</span>
-                  <span className="font-bold">KES {appliedDeliveryFee.toLocaleString()}</span>
+                  <span className="font-bold">{CS} {appliedDeliveryFee.toLocaleString()}</span>
                 </div>
               )}
               {Number(packagingFee || 0) > 0 && (
                 <div className="flex justify-between text-slate-600">
                   <span>Packaging Fee</span>
-                  <span className="font-bold">KES {Number(packagingFee || 0).toLocaleString()}</span>
+                  <span className="font-bold">{CS} {Number(packagingFee || 0).toLocaleString()}</span>
                 </div>
               )}
               {chargesComputation.lines.map((chg, idx) => (
@@ -2789,12 +2994,12 @@ export function WebPosView({
                     {chg.title}
                     {chg.is_percentage_charge ? ` (${chg.charge_percent}%)` : ''}
                   </span>
-                  <span className="font-bold">KES {Number(chg.amount || 0).toLocaleString()}</span>
+                  <span className="font-bold">{CS} {Number(chg.amount || 0).toLocaleString()}</span>
                 </div>
               ))}
               <div className="flex justify-between text-base font-black text-slate-900 pt-1.5 border-t border-slate-200">
                 <span>Total</span>
-                <span>KES {grandTotal.toLocaleString()}</span>
+                <span>{CS} {grandTotal.toLocaleString()}</span>
               </div>
             </div>
 
@@ -2832,7 +3037,7 @@ export function WebPosView({
                   className="w-full py-3 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-black text-sm font-black flex items-center justify-center gap-2 disabled:opacity-50"
                 >
                   {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                  {initialOrder ? `Settle Tab · KES ${grandTotal.toLocaleString()}` : `Place Order · KES ${grandTotal.toLocaleString()}`}
+                  {initialOrder ? `Settle Tab · ${CS} ${grandTotal.toLocaleString()}` : `Place Order · ${CS} ${grandTotal.toLocaleString()}`}
                 </button>
                 <button
                   type="button"
@@ -2855,7 +3060,7 @@ export function WebPosView({
             <p className="text-[11px] font-bold text-slate-500">
               {cart.reduce((s, c) => s + Number(c.quantity || 1), 0)} item(s) in cart
             </p>
-            <p className="text-sm font-black text-slate-900 truncate">KES {grandTotal.toLocaleString()}</p>
+            <p className="text-sm font-black text-slate-900 truncate">{CS} {grandTotal.toLocaleString()}</p>
           </div>
           <button
             type="button"
@@ -2906,7 +3111,7 @@ export function WebPosView({
                             }`}
                         >
                           <div>{v.name}</div>
-                          <div className="text-[11px] text-amber-700">KES {Number(v.price || 0).toLocaleString()}</div>
+                          <div className="text-[11px] text-amber-700">{CS} {Number(v.price || 0).toLocaleString()}</div>
                         </button>
                       );
                     })}
@@ -2950,7 +3155,7 @@ export function WebPosView({
                               <span className="font-bold text-slate-900">{optName}</span>
                               {Number(opt.price || 0) > 0 && (
                                 <span className="ml-2 text-amber-700 font-semibold">
-                                  +KES {Number(opt.price).toLocaleString()}
+                                  +{CS} {Number(opt.price).toLocaleString()}
                                 </span>
                               )}
                             </div>
@@ -3006,7 +3211,7 @@ export function WebPosView({
                           <span className="font-bold text-slate-900">
                             {add.name}{' '}
                             {Number(add.price || 0) > 0 && (
-                              <span className="text-amber-700">+KES {Number(add.price).toLocaleString()}</span>
+                              <span className="text-amber-700">+{CS} {Number(add.price).toLocaleString()}</span>
                             )}
                           </span>
                           <input
@@ -3032,7 +3237,7 @@ export function WebPosView({
                     Price Override / Platform Markup (Optional)
                   </label>
                   <span className="text-[11px] font-semibold text-slate-500">
-                    Base: KES {modalUnitPrice.toLocaleString()}
+                    Base: {CS} {modalUnitPrice.toLocaleString()}
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -3042,7 +3247,7 @@ export function WebPosView({
                     step="10"
                     value={modalPriceOverride}
                     onChange={(e) => setModalPriceOverride(e.target.value)}
-                    placeholder={`Charge KES (e.g. ${modalUnitPrice})`}
+                    placeholder={`Charge ${CS} (e.g. ${modalUnitPrice})`}
                     className="flex-1 min-w-[140px] bg-white border border-amber-300 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-900"
                   />
                   {[20, 30, 50].map((pct) => (
@@ -3110,7 +3315,7 @@ export function WebPosView({
                 onClick={confirmCustomItem}
                 className="flex-1 py-2.5 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-black text-xs font-black"
               >
-                Add to Order · KES {(finalModalUnitPrice * itemQty).toLocaleString()}
+                Add to Order · {CS} {(finalModalUnitPrice * itemQty).toLocaleString()}
               </button>
             </div>
           </div>
@@ -3147,7 +3352,7 @@ export function WebPosView({
                 onClick={() => { setManualDiscountType('amount'); setManualDiscountValue(''); }}
                 className={`px-3 py-1.5 rounded-md text-xs font-bold ${manualDiscountType === 'amount' ? 'bg-amber-400 text-black' : 'text-slate-600'}`}
               >
-                KES Amount
+                {CS} Amount
               </button>
             </div>
 
@@ -3159,7 +3364,7 @@ export function WebPosView({
                   onClick={() => setManualDiscountValue(String(preset))}
                   className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold ${Number(manualDiscountValue) === preset ? 'bg-amber-400 text-black border-amber-400' : 'bg-white text-slate-700 border-slate-200'}`}
                 >
-                  {manualDiscountType === 'percent' ? `${preset}%` : `KES ${preset}`}
+                  {manualDiscountType === 'percent' ? `${preset}%` : `${CS} ${preset}`}
                 </button>
               ))}
             </div>
@@ -3171,7 +3376,7 @@ export function WebPosView({
                 max={manualDiscountType === 'percent' ? '100' : String(subtotal)}
                 value={manualDiscountValue}
                 onChange={(e) => setManualDiscountValue(e.target.value)}
-                placeholder={manualDiscountType === 'percent' ? 'Discount %' : 'Amount (KES)'}
+                placeholder={manualDiscountType === 'percent' ? 'Discount %' : `Amount (${CS})`}
                 className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm font-bold text-slate-900"
               />
               <input
@@ -3185,7 +3390,7 @@ export function WebPosView({
 
             {manualDiscountAmount > 0 && (
               <p className="text-xs font-bold text-amber-700">
-                Discount: -KES {manualDiscountAmount.toLocaleString()}
+                Discount: -{CS} {manualDiscountAmount.toLocaleString()}
                 {manualDiscountType === 'percent' ? ` (${manualDiscountValue}%)` : ''}
               </p>
             )}
@@ -3229,7 +3434,7 @@ export function WebPosView({
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">Delivery Fee (KES)</label>
+                <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">Delivery Fee ({CS})</label>
                 <input
                   type="number"
                   min="0"
@@ -3252,14 +3457,14 @@ export function WebPosView({
                     </button>
                     {glovoBreakdown && (
                       <p className="text-[10px] font-bold text-emerald-700">
-                        Glovo KES {Number(glovoBreakdown.glovoFee || 0).toLocaleString()} + VAT ({glovoBreakdown.vatPercent ?? 16}%) KES {Number(glovoBreakdown.vatAmount || 0).toLocaleString()} + ManiPOS KES {Number(glovoBreakdown.markup ?? 50).toLocaleString()}
+                        Glovo {CS} {Number(glovoBreakdown.glovoFee || 0).toLocaleString()} + VAT ({glovoBreakdown.vatPercent ?? 16}%) {CS} {Number(glovoBreakdown.vatAmount || 0).toLocaleString()} + ManiPOS {CS} {Number(glovoBreakdown.markup ?? 50).toLocaleString()}
                       </p>
                     )}
                   </div>
                 )}
               </div>
               <div>
-                <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">Packaging Fee (KES)</label>
+                <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">Packaging Fee ({CS})</label>
                 <input
                   type="number"
                   min="0"

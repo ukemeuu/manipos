@@ -6,6 +6,7 @@ import {
 import { supabase } from '../../lib/supabase';
 import { BACHS_ENABLED, bachsConnect, isBachsNotConfigured } from '../../lib/bachs';
 import { PAYSTACK_ENABLED, paystackConnect, isPaystackNotConfigured } from '../../lib/paystack';
+import { COUNTRY_CURRENCIES, getCountryPreset } from '../../lib/currencies';
 import { DEFAULT_TENDERS } from '../../lib/orderCharges';
 import { SlideOverDrawer } from './SlideOverDrawer';
 import { CostingAndCommissionsPanel } from './CostingAndCommissionsPanel';
@@ -84,6 +85,32 @@ export function OrderAndPaymentSettingsView({
 
   // Microsite Payment Options: guest pays the restaurant directly (Paybill /
   // Till / Send Money number) and/or through ManiPOS Paystack online checkout.
+  // Regional settings: country drives the default currency across POS, microsite
+  // and receipts (e.g. Kenya → KES, Tanzania → TZS, Uganda → UGX).
+  const [region, setRegion] = useState({
+    country_code: 'KE',
+    currency: 'KES',
+    currency_symbol: 'KSh',
+  });
+
+  useEffect(() => {
+    const preset = getCountryPreset(settings.country_code) || getCountryPreset('KE');
+    setRegion({
+      country_code: settings.country_code || preset.country,
+      currency: settings.currency || preset.currency,
+      currency_symbol: settings.currency_symbol || preset.symbol,
+    });
+  }, [settings]);
+
+  const handleRegionCountryChange = (countryCode) => {
+    const preset = getCountryPreset(countryCode) || getCountryPreset('KE');
+    setRegion({
+      country_code: preset.country,
+      currency: preset.currency,
+      currency_symbol: preset.symbol,
+    });
+  };
+
   const [micrositePay, setMicrositePay] = useState({
     direct_enabled: true,
     direct_method: 'paybill',
@@ -819,6 +846,56 @@ export function OrderAndPaymentSettingsView({
           <Save size={14} /> Save Payout Account
         </button>
       </div>
+
+      {/* Country & Currency */}
+      {mode === 'payment-settings' && (
+        <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4 shadow-xs">
+          <div>
+            <h3 className="text-sm font-black text-slate-900">Country &amp; Currency</h3>
+            <p className="text-xs text-slate-500">
+              Choose the country your restaurant operates in. The currency is applied automatically across the POS, online microsite, receipts and reports.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+            <div className="sm:col-span-2">
+              <label className={labelCls}>Country</label>
+              <select
+                value={region.country_code}
+                onChange={(e) => handleRegionCountryChange(e.target.value)}
+                className={inputCls}
+              >
+                {COUNTRY_CURRENCIES.map((c) => (
+                  <option key={`${c.country}-${c.currency}`} value={c.country}>
+                    {c.countryName} — {c.name} ({c.currency})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="rounded-xl bg-slate-50 border border-slate-200 px-4 py-2.5">
+              <span className={labelCls}>Active currency</span>
+              <p className="text-sm font-black text-slate-900">{region.currency} <span className="text-slate-500 font-bold">· {region.currency_symbol}</span></p>
+            </div>
+          </div>
+          <p className="text-[11px] text-slate-400">
+            Existing menu prices and historical orders are stored as plain numbers and are not converted when you change currency — review your prices after switching country.
+          </p>
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => persistSettingsPatch(
+              {
+                country_code: region.country_code,
+                currency: region.currency,
+                currency_symbol: region.currency_symbol,
+              },
+              `Country & currency saved — prices now display in ${region.currency} (${region.currency_symbol}).`
+            )}
+            className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black inline-flex items-center gap-1.5 disabled:opacity-50"
+          >
+            <Save size={14} /> Save Country &amp; Currency
+          </button>
+        </div>
+      )}
 
       {/* Microsite Payment Options (tenant direct vs ManiPOS Paystack) */}
       {mode === 'payment-settings' && (

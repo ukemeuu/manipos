@@ -313,7 +313,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
     },
     {
       q: "Does the system work offline if internet drops?",
-      a: "ManiPOS is a cloud-based POS and currently needs an active internet connection to load and operate — offline billing is not supported today. We recommend a reliable primary connection plus a mobile-data backup hotspot during service hours. If you need an offline-first setup, talk to us before you subscribe so we can advise honestly."
+      a: "Yes — once the POS has been loaded online on a device, ManiPOS keeps a cached copy of the menu, tables, charges and staff PIN login. If the internet drops, the cashier can keep taking orders and printing receipts; orders are stored securely on the device and sync automatically when the connection returns. First-time setup, new staff logins and live M-Pesa/online card payments still require internet."
     },
     {
       q: "Can I manage multiple outlets and restaurant brands?",
@@ -332,12 +332,12 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
       name: 'Point of Sale',
       icon: <Receipt size={18} />,
       image: '/mockups/tablet-pos.png',
-      desc: 'The fast, reliable cloud till for your counter — built for Kenyan payment habits and busy service across any browser or device.',
+      desc: 'The fast, reliable cloud till — with offline mode after first sync: cached menu, local receipts and sales that sync automatically when internet returns.',
       features: [
         'Touchscreen & keyboard billing',
         'Split bills by guest or payment method',
         'Cash, card & M-Pesa tenders',
-        'Multi-terminal & multi-cashier support',
+        'Offline mode: cached menu, queued sales & auto-sync',
         'Thermal receipts & kitchen tickets',
         'Shifts, cash-ups & Z reports',
         'Cashier & waiter personal dashboards',
@@ -491,7 +491,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
       setup: '20,000',
       period: '/month',
       tagline: 'Simple POS for one outlet getting started.',
-      features: ['1 outlet & 1 brand', 'Simple Cloud POS (web-based)', 'Digital QR menu & microsite ordering', 'M-Pesa Paybill, Till & cash billing', 'Thermal receipt printing', 'Daily sales & shift reports'],
+      features: ['1 outlet & 1 brand', 'Cloud POS with offline mode (after first sync)', 'Digital QR menu & microsite ordering', 'M-Pesa Paybill, Till & cash billing', 'Thermal receipt printing', 'Daily sales & shift reports'],
       cta: 'Start 14-day trial',
       highlight: false,
     },
@@ -773,8 +773,8 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
               {/* Trust badges */}
               <motion.div variants={fadeUp} className="flex flex-wrap items-center gap-6 pt-2">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-white/40">
-                  <Wifi size={13} className="text-amber-400" />
-                  Cloud-Based · Live Sync
+                  <WifiOff size={13} className="text-amber-400" />
+                  Offline-Ready POS
                 </div>
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-white/40">
                   <Globe size={13} className="text-amber-400" />
@@ -1124,7 +1124,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
             </div>
             <h2 className="text-4xl sm:text-5xl font-black tracking-tight">One flat price. No commissions.</h2>
             <p className="text-white/50 text-lg max-w-2xl mx-auto font-medium">
-              Every plan includes unlimited staff, M-Pesa reconciliation and free updates. Cancel anytime. Cloud POS requires an internet connection.
+              Every plan includes unlimited staff, M-Pesa reconciliation and free updates. Cancel anytime. Offline mode works after the POS has loaded online once on that device.
             </p>
           </motion.div>
 

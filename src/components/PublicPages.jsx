@@ -196,7 +196,7 @@ const LEGAL = {
       },
       {
         heading: 'Availability and liability',
-        body: 'We target high availability, but the service requires an internet connection and is provided “as is” to the extent permitted by law. Our aggregate liability is limited to fees paid in the twelve months preceding a claim. Nothing in these terms limits liability that cannot be limited by Kenyan law, including your rights under the Consumer Protection Act, 2012.',
+        body: 'We target high availability. Offline mode is available on devices that have previously loaded the POS online; first-time setup, sync and live online payments require internet. The service is provided “as is” to the extent permitted by law. Our aggregate liability is limited to fees paid in the twelve months preceding a claim. Nothing in these terms limits liability that cannot be limited by Kenyan law, including your rights under the Consumer Protection Act, 2012.',
       },
       {
         heading: 'Termination',

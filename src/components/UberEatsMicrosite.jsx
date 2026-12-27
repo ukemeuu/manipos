@@ -342,7 +342,7 @@ const MicrositeOrderSuccessModal = ({ orderSuccess, setOrderSuccess, whatsappSet
     const showTill = directMethod === 'till' && Boolean(tillNo);
     const showDirect = directMethod === 'direct' && Boolean(directNo);
     const whatsappPhone = (tenant?.whatsapp || '').replace(/[^0-9]/g, '');
-    const currency = tenant?.currencySymbol || 'KES';
+    const currency = tenant?.currencySymbol || 'KSh';
 
     // Realtime WebSockets + 2s Polling Engine to automatically update customer screen when cashier accepts order
     useEffect(() => {
@@ -1054,6 +1054,7 @@ const MicrositeOrderSuccessModal = ({ orderSuccess, setOrderSuccess, whatsappSet
 
 export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, onBrowseRestaurants }) {
     const tenantSlug = tenant?.slug || 'online';
+    const currency = tenant?.currencySymbol || 'KSh';
     const guestKey = `manipos_guest_${tenantSlug}`;
     const cartKey = `manipos_cart_${tenantSlug}`;
     const recentOrdersKey = `manipos_recent_orders_${tenantSlug}`;
@@ -2158,12 +2159,12 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                     ? 'cod'
                     : false;
     const primaryPayLabel = (paystackOn && paymentChoice === 'paystack') || (bachsOn && paymentChoice === 'bachs')
-        ? `Pay securely • KES ${finalTotal.toLocaleString()}`
+        ? `Pay securely • ${currency} ${finalTotal.toLocaleString()}`
         : hasMicrositePayChoice && paymentChoice === 'cod'
-            ? `Place order — pay on delivery • KES ${finalTotal.toLocaleString()}`
+            ? `Place order — pay on delivery • ${currency} ${finalTotal.toLocaleString()}`
             : directEnabled && paymentChoice === 'direct'
-                ? `Pay via ${directOptionLabel} • KES ${finalTotal.toLocaleString()}`
-                : `Submit & Pay with M-Pesa • KES ${finalTotal.toLocaleString()}`;
+                ? `Pay via ${directOptionLabel} • ${currency} ${finalTotal.toLocaleString()}`
+                : `Submit & Pay with M-Pesa • ${currency} ${finalTotal.toLocaleString()}`;
 
     // Open Item Customization Modal
     const handleItemClick = (item) => {
@@ -2283,7 +2284,7 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                             const opt = mod.options.find(o => o.id === optId);
                             if (opt) {
                                 chosenModifierLabels.push(
-                                    `${qty > 1 ? `${qty}x ` : ''}${opt.name}${opt.price > 0 ? ` (+KES ${(opt.price * qty).toLocaleString()})` : ''}`
+                                    `${qty > 1 ? `${qty}x ` : ''}${opt.name}${opt.price > 0 ? ` (+${currency} ${(opt.price * qty).toLocaleString()})` : ''}`
                                 );
                             }
                         }
@@ -2294,13 +2295,13 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                         sel.forEach(optId => {
                             const opt = mod.options.find(o => o.id === optId);
                             if (opt) {
-                                chosenModifierLabels.push(`${opt.name}${opt.price > 0 ? ` (+KES ${opt.price.toLocaleString()})` : ''}`);
+                                chosenModifierLabels.push(`${opt.name}${opt.price > 0 ? ` (+${currency} ${opt.price.toLocaleString()})` : ''}`);
                             }
                         });
                     } else if (sel) {
                         const opt = mod.options.find(o => o.id === sel);
                         if (opt) {
-                            chosenModifierLabels.push(`${opt.name}${opt.price > 0 ? ` (+KES ${opt.price.toLocaleString()})` : ''}`);
+                            chosenModifierLabels.push(`${opt.name}${opt.price > 0 ? ` (+${currency} ${opt.price.toLocaleString()})` : ''}`);
                         }
                     }
                 }
@@ -2310,7 +2311,7 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
             modalAdditions.forEach(addName => {
                 const found = (selectedItem.additions || []).find(a => a.name === addName);
                 chosenModifierLabels.push(
-                    `+${addName}${found && Number(found.price) > 0 ? ` (+KES ${Number(found.price).toLocaleString()})` : ''}`
+                    `+${addName}${found && Number(found.price) > 0 ? ` (+${currency} ${Number(found.price).toLocaleString()})` : ''}`
                 );
             });
         }
@@ -2415,7 +2416,7 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
         setIsSubmitting(true);
         try {
             // Build notes
-            const promoNoteText = appliedDiscount ? `\n[Promo Applied: ${appliedDiscount.code} (-KES ${discountAmount.toLocaleString()})]` : '';
+            const promoNoteText = appliedDiscount ? `\n[Promo Applied: ${appliedDiscount.code} (-${currency} ${discountAmount.toLocaleString()})]` : '';
             let finalNotes = '';
             if (diningMode === 'delivery') {
                 finalNotes = orderNote.trim() ? `Delivery Address: ${deliveryAddress.trim()}\nNotes: ${orderNote.trim()}${promoNoteText}` : `Delivery Address: ${deliveryAddress.trim()}${promoNoteText}`;
@@ -2653,7 +2654,7 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
             // 5. Open WhatsApp if requested
             if (viaWhatsApp) {
                 const itemsListText = cart.map(i => {
-                    let desc = `• ${i.quantity}x ${i.title} (KES ${(i.totalPrice * i.quantity).toLocaleString()})`;
+                    let desc = `• ${i.quantity}x ${i.title} (${currency} ${(i.totalPrice * i.quantity).toLocaleString()})`;
                     if (i.modifiers && i.modifiers.length > 0) desc += `\n   ↳ ${i.modifiers.join(', ')}`;
                     if (i.specialInstructions) desc += `\n   ↳ Note: "${i.specialInstructions}"`;
                     return desc;
@@ -2677,14 +2678,14 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                 message += `─────────────────────────\n`;
                 message += `*ORDER ITEMS:*\n${itemsListText}\n`;
                 message += `─────────────────────────\n`;
-                message += `💵 *Subtotal:* KES ${subtotal.toLocaleString()}\n`;
+                message += `💵 *Subtotal:* ${currency} ${subtotal.toLocaleString()}\n`;
                 if (appliedDiscount) {
-                    message += `🏷️ *Promo (${appliedDiscount.code}):* -KES ${discountAmount.toLocaleString()}\n`;
+                    message += `🏷️ *Promo (${appliedDiscount.code}):* -${currency} ${discountAmount.toLocaleString()}\n`;
                 }
                 message += `🛵 *Delivery:* ${deliveryFee === 0
                     ? (diningMode === 'delivery' ? `FREE (${freeDeliveryRadius}km)` : 'FREE')
-                    : `KES ${deliveryFee.toLocaleString()}`}\n`;
-                message += `💰 *TOTAL PAYABLE:* KES ${finalTotal.toLocaleString()}\n`;
+                    : `${currency} ${deliveryFee.toLocaleString()}`}\n`;
+                message += `💰 *TOTAL PAYABLE:* ${currency} ${finalTotal.toLocaleString()}\n`;
                 message += `─────────────────────────\n`;
                 message += `_Sent via ${tenant?.name || 'ManiPOS'} Digital Store_`;
 
@@ -3118,11 +3119,11 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                                                     return (
                                                         <>
                                                             <span className="font-extrabold text-sm sm:text-base text-black">
-                                                                KES {displayPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                                                {currency} {displayPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                                             </span>
                                                             {displayOriginal > displayPrice && (
                                                                 <span className="text-xs line-through text-[#8c8c8c]">
-                                                                    KES {displayOriginal.toLocaleString()}
+                                                                    {currency} {displayOriginal.toLocaleString()}
                                                                 </span>
                                                             )}
                                                             {itemDisc.hasDiscount && itemDisc.badge && (
@@ -3222,7 +3223,7 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                                 <div>
                                     <h2 className="text-xl sm:text-2xl font-black text-black tracking-tight">{selectedItem.title}</h2>
                                     <p className="text-sm font-extrabold text-black mt-1">
-                                        KES {selectedItem.price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                        {currency} {selectedItem.price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                     </p>
                                     <p className="text-xs sm:text-sm text-[#545454] mt-2 font-normal leading-relaxed">
                                         {selectedItem.description}
@@ -3260,7 +3261,7 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                                                     >
                                                         <div className="text-xs text-black">{v.name}</div>
                                                         <div className="text-[11px] font-extrabold text-[#047857]">
-                                                            KES {Number(v.price || 0).toLocaleString()}
+                                                            {currency} {Number(v.price || 0).toLocaleString()}
                                                         </div>
                                                     </button>
                                                 );
@@ -3342,7 +3343,7 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                                                                         <div>
                                                                             <p className="text-xs text-black font-semibold">{opt.name}</p>
                                                                             {opt.price > 0 && (
-                                                                                <p className="text-[11px] text-[#047857] font-bold">+KES {opt.price.toLocaleString()}</p>
+                                                                                <p className="text-[11px] text-[#047857] font-bold">+{currency} {opt.price.toLocaleString()}</p>
                                                                             )}
                                                                         </div>
                                                                         <div className="flex items-center gap-2">
@@ -3437,7 +3438,7 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                                                                         )}
                                                                     </div>
                                                                     <span className="text-xs font-bold text-[#545454]">
-                                                                        {opt.price > 0 ? `+KES ${opt.price.toLocaleString()}` : 'Free'}
+                                                                        {opt.price > 0 ? `+${currency} ${opt.price.toLocaleString()}` : 'Free'}
                                                                     </span>
                                                                 </label>
                                                             );
@@ -3465,7 +3466,7 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                                                         <span className="text-xs text-black">{add.name}</span>
                                                         <div className="flex items-center gap-2.5">
                                                             {Number(add.price || 0) > 0 && (
-                                                                <span className="text-xs font-bold text-[#047857]">+KES {Number(add.price).toLocaleString()}</span>
+                                                                <span className="text-xs font-bold text-[#047857]">+{currency} {Number(add.price).toLocaleString()}</span>
                                                             )}
                                                             <input
                                                                 type="checkbox"
@@ -3537,7 +3538,7 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                                     className="flex-1 bg-black hover:bg-[#262626] text-white py-3 px-4 rounded-full font-bold text-sm flex items-center justify-between shadow-lg transition-transform active:scale-98"
                                 >
                                     <span>Add {modalQuantity} to order</span>
-                                    <span>KES {(modalItemPrice * modalQuantity).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                                    <span>{currency} {(modalItemPrice * modalQuantity).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                                 </button>
                             </div>
                         </motion.div>
@@ -3565,7 +3566,7 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                             <span className="font-bold text-sm">View Cart</span>
                         </div>
                         <span className="font-extrabold text-sm sm:text-base">
-                            KES {subtotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            {currency} {subtotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </span>
                     </motion.button>
                 </div>
@@ -3627,7 +3628,7 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                                                             </p>
                                                         )}
                                                         <p className="text-xs font-bold text-black mt-1">
-                                                            KES {(item.totalPrice * item.quantity).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                                            {currency} {(item.totalPrice * item.quantity).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                                         </p>
                                                     </div>
 
@@ -3664,7 +3665,7 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                                                         <div key={up.id} className="w-36 shrink-0 bg-white border border-[#e2e2e2] rounded-xl p-2 flex flex-col justify-between gap-1.5">
                                                             <div>
                                                                 <p className="text-[11px] font-bold text-black line-clamp-1">{up.title}</p>
-                                                                <p className="text-[11px] font-extrabold text-[#047857]">KES {up.price.toLocaleString()}</p>
+                                                                <p className="text-[11px] font-extrabold text-[#047857]">{currency} {up.price.toLocaleString()}</p>
                                                             </div>
                                                             <button
                                                                 type="button"
@@ -3707,7 +3708,7 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                                                     <span>
                                                         Applied!{' '}
                                                         {(appliedDiscount.promo_rule_type === 'cart_fixed' || appliedDiscount.promo_rule_type === 'product_fixed' || appliedDiscount.type === 'fixed')
-                                                            ? `KES ${Number(appliedDiscount.value || 0).toLocaleString()} off`
+                                                            ? `${currency} ${Number(appliedDiscount.value || 0).toLocaleString()} off`
                                                             : `${appliedDiscount.value}% off`}
                                                         {appliedDiscount.name ? ` (${appliedDiscount.name})` : appliedDiscount.code ? ` with ${appliedDiscount.code}` : ''}
                                                     </span>
@@ -3905,12 +3906,12 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                                         <div className="bg-[#f9f9f9] border border-[#e2e2e2] rounded-2xl p-4 space-y-2 text-xs">
                                             <div className="flex justify-between text-[#545454]">
                                                 <span>Subtotal</span>
-                                                <span className="font-bold text-black">KES {subtotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                                                <span className="font-bold text-black">{currency} {subtotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                                             </div>
                                             {discountAmount > 0 && (
                                                 <div className="flex justify-between text-[#047857] font-bold">
                                                     <span>Promo Discount</span>
-                                                    <span>-KES {discountAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                                                    <span>-{currency} {discountAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                                                 </div>
                                             )}
                                             <div className="flex justify-between text-[#545454]">
@@ -3918,7 +3919,7 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                                                 <span className="font-bold text-[#06C167]">
                                                     {deliveryFee === 0
                                                         ? (diningMode === 'delivery' ? `FREE (${freeDeliveryRadius}km)` : 'FREE')
-                                                        : `KES ${deliveryFee.toLocaleString()}`}
+                                                        : `${currency} ${deliveryFee.toLocaleString()}`}
                                                 </span>
                                             </div>
                                             {diningMode === 'delivery' && (
@@ -3935,12 +3936,12 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                                             {chargesComputation.lines.map((chg, idx) => (
                                                 <div key={chg.charge_id || idx} className="flex justify-between text-[#545454]">
                                                     <span>{chg.title}{chg.is_percentage_charge ? ` (${chg.charge_percent}%)` : ''}</span>
-                                                    <span className="font-bold text-black">KES {Number(chg.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                                                    <span className="font-bold text-black">{currency} {Number(chg.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                                                 </div>
                                             ))}
                                             <div className="border-t border-[#e2e2e2] pt-2 flex justify-between font-black text-sm text-black">
                                                 <span>Total Payable</span>
-                                                <span>KES {finalTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                                                <span>{currency} {finalTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                                             </div>
                                         </div>
                                     </>
@@ -3997,7 +3998,7 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                                         className="w-full bg-[#25D366] hover:bg-[#20bd5a] text-white py-3 px-4 rounded-2xl font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-transform active:scale-98 disabled:opacity-50 cursor-pointer"
                                     >
                                         <Phone size={15} />
-                                        <span>Order via WhatsApp • KES {finalTotal.toLocaleString()}</span>
+                                        <span>Order via WhatsApp • {currency} {finalTotal.toLocaleString()}</span>
                                     </button>
 
                                     <p className="text-[10px] text-center text-[#757575]">
@@ -4143,7 +4144,7 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                                                 </div>
                                                 <div className="bg-white rounded-2xl p-3.5 border border-[#e2e2e2] text-center">
                                                     <span className="text-[10px] font-bold text-[#757575] uppercase tracking-wider block">Total Spend</span>
-                                                    <span className="text-sm font-black text-black font-mono mt-1.5 block">KES {Math.round(guestUser.lifetime_spend || 0).toLocaleString()}</span>
+                                                    <span className="text-sm font-black text-black font-mono mt-1.5 block">{currency} {Math.round(guestUser.lifetime_spend || 0).toLocaleString()}</span>
                                                 </div>
                                             </div>
                                         </div>
@@ -4366,13 +4367,13 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                                                     </p>
                                                 </div>
                                                 <span className="text-xs font-black text-black">
-                                                    KES {Number(order.total_amount).toLocaleString()}
+                                                    {currency} {Number(order.total_amount).toLocaleString()}
                                                 </span>
                                             </div>
                                             {order.pos_order_items && order.pos_order_items.length > 0 && (
                                                 <div className="text-[11px] text-[#545454] space-y-0.5 pt-1 border-t border-[#ededed]">
                                                     {order.pos_order_items.map((it, idx) => (
-                                                        <p key={idx}>• {it.quantity}x {it.item_name} (KES {Number(it.price).toLocaleString()})</p>
+                                                        <p key={idx}>• {it.quantity}x {it.item_name} ({currency} {Number(it.price).toLocaleString()})</p>
                                                     ))}
                                                 </div>
                                             )}

@@ -169,6 +169,7 @@ Deno.serve(async (req) => {
     let plan: string | null = null;
     let billingCycle: string | null = null;
     let customerEmail: string | null = null;
+    let currency = 'KES';
     let callbackUrl = '';
     const metadata: Record<string, unknown> = { purpose };
 
@@ -186,12 +187,13 @@ Deno.serve(async (req) => {
       restaurantId = order.restaurant_id || null;
       if (!restaurantId) return json({ ok: false, error: 'Order has no restaurant.' }, 400);
       const setRes = await rest(
-        `/restaurant_settings?restaurant_id=eq.${encodeURIComponent(restaurantId)}&select=paystack_payments_enabled&limit=1`,
+        `/restaurant_settings?restaurant_id=eq.${encodeURIComponent(restaurantId)}&select=paystack_payments_enabled,currency&limit=1`,
       );
       const setRow = setRes.ok && Array.isArray(setRes.body) && setRes.body[0] ? setRes.body[0] : null;
       if (!setRow?.paystack_payments_enabled) {
         return json({ ok: false, error: 'Paystack payments are not enabled for this store.' }, 409);
       }
+      currency = String(setRow?.currency || 'KES').toUpperCase();
       amount = Number(order.total_amount || 0);
       metadata.order_id = order.id;
       metadata.restaurant_id = restaurantId;
@@ -224,6 +226,11 @@ Deno.serve(async (req) => {
         amount = monthly ? (billingCycle === 'annual' ? monthly * 10 : monthly) : 0;
       }
       if (!amount) return json({ ok: false, error: `Unknown plan: ${plan}` }, 400);
+      const curRes = await rest(
+        `/restaurant_settings?restaurant_id=eq.${encodeURIComponent(restaurantId)}&select=currency&limit=1`,
+      );
+      const curRow = curRes.ok && Array.isArray(curRes.body) && curRes.body[0] ? curRes.body[0] : null;
+      currency = String(curRow?.currency || 'KES').toUpperCase();
       metadata.restaurant_id = restaurantId;
       metadata.plan = plan;
       if (billingCycle) metadata.billing_cycle = billingCycle;
@@ -268,7 +275,7 @@ Deno.serve(async (req) => {
         reference,
         paystack_reference: reference,
         amount: amount.toFixed(2),
-        currency: 'KES',
+        currency,
         status: 'created',
         metadata,
       }),
@@ -280,7 +287,7 @@ Deno.serve(async (req) => {
     const initBody: Record<string, unknown> = {
       email: customerEmail,
       amount: String(toSubunit(amount)),
-      currency: 'KES',
+      currency,
       reference,
       callback_url: callbackUrl,
       metadata,

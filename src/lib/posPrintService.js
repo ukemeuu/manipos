@@ -149,6 +149,8 @@ export async function loadReceiptBrandForTenant(restaurantId, fallbackName = 'Ma
       tillNumber: setting?.till_number || '',
       paybill: setting?.mpesa_paybill || waChannel?.paybill_number || (isPoj ? '542542' : ''),
       account: setting?.mpesa_account || waChannel?.account_number || (isPoj ? '992422' : ''),
+      currency: setting?.currency || 'KES',
+      currencySymbol: setting?.currency_symbol || 'KSh',
     };
     setReceiptBrand(merged);
     return merged;
@@ -350,6 +352,9 @@ function buildOrderMetaBlock(receipt, dateFormatted) {
 
 export function buildCashierSlipsHTML(rawReceipt, brandOverride = null, { includeKot = false } = {}) {
   const receipt = normalizeReceipt(rawReceipt);
+  const currencySymbol = String(
+    receipt.currency_symbol || receipt.currencySymbol || brandOverride?.currencySymbol || receiptBrand?.currencySymbol || 'KSh'
+  );
   const items = deduplicateCorruptedOrderItems(
     normalizeItems(receipt.items || receipt.pos_order_items),
     receipt.total_amount,
@@ -405,16 +410,16 @@ export function buildCashierSlipsHTML(rawReceipt, brandOverride = null, { includ
   `).join('');
 
   const totalsHtml = `
-    <div class="meta"><span>SUBTOTAL:</span><span>KES ${Math.max(0, totalAmount + discount - deliveryFee - packagingFee).toLocaleString()}</span></div>
-    ${deliveryFee > 0 ? `<div class="meta"><span>DELIVERY FEE:</span><span>KES ${deliveryFee.toLocaleString()}</span></div>` : ''}
-    ${packagingFee > 0 ? `<div class="meta"><span>PACKAGING FEE:</span><span>KES ${packagingFee.toLocaleString()}</span></div>` : ''}
-    ${discount > 0 ? `<div class="meta"><span>DISCOUNT:</span><span>- KES ${discount.toLocaleString()}</span></div>` : ''}
+    <div class="meta"><span>SUBTOTAL:</span><span>${currencySymbol} ${Math.max(0, totalAmount + discount - deliveryFee - packagingFee).toLocaleString()}</span></div>
+    ${deliveryFee > 0 ? `<div class="meta"><span>DELIVERY FEE:</span><span>${currencySymbol} ${deliveryFee.toLocaleString()}</span></div>` : ''}
+    ${packagingFee > 0 ? `<div class="meta"><span>PACKAGING FEE:</span><span>${currencySymbol} ${packagingFee.toLocaleString()}</span></div>` : ''}
+    ${discount > 0 ? `<div class="meta"><span>DISCOUNT:</span><span>- ${currencySymbol} ${discount.toLocaleString()}</span></div>` : ''}
     <div class="divider-solid"></div>
-    <div class="meta big"><span>TOTAL:</span><span>KES ${totalAmount.toLocaleString()}</span></div>
+    <div class="meta big"><span>TOTAL:</span><span>${currencySymbol} ${totalAmount.toLocaleString()}</span></div>
     <div class="divider"></div>
-    <div class="meta" style="font-size:9px;"><span>TAXABLE AMT:</span><span>KES ${netBase.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
-    <div class="meta" style="font-size:9px;"><span>VAT (16% INCL):</span><span>KES ${vatAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
-    <div class="meta" style="font-size:9px;"><span>CAT. LEVY (2% INCL):</span><span>KES ${cateringLevy.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
+    <div class="meta" style="font-size:9px;"><span>TAXABLE AMT:</span><span>${currencySymbol} ${netBase.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
+    <div class="meta" style="font-size:9px;"><span>VAT (16% INCL):</span><span>${currencySymbol} ${vatAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
+    <div class="meta" style="font-size:9px;"><span>CAT. LEVY (2% INCL):</span><span>${currencySymbol} ${cateringLevy.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
     <div class="divider"></div>
     <div class="meta"><span>PAYMENT:</span><span>${escapeReceiptHtml(String(receipt.payment_method || 'CASH').toUpperCase())}</span></div>
     <div class="meta"><span>STATUS:</span><span>${escapeReceiptHtml(String(receipt.payment_status || 'PAID').toUpperCase())}</span></div>
@@ -517,6 +522,7 @@ export function buildKitchenSlipsHTML(rawReceipt, brandOverride = null) {
 }
 
 export function buildZReportHTML(zReport, brandOverride = null) {
+  const zCurrency = String(brandOverride?.currencySymbol || receiptBrand?.currencySymbol || 'KSh');
   const shift = zReport?.shift || {};
   const closedAt = new Date(shift.closed_at || Date.now()).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi' });
   const openedAt = shift.opened_at ? new Date(shift.opened_at).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi' }) : 'Business Day Start';
@@ -530,17 +536,17 @@ export function buildZReportHTML(zReport, brandOverride = null) {
       <div class="meta"><span>CLOSED:</span><span>${escapeReceiptHtml(closedAt)}</span></div>
       <div class="divider"></div>
       <div class="meta"><span>ORDERS COUNT:</span><span>${Number(zReport?.ordersCount || 0)}</span></div>
-      <div class="meta"><span>OPENING FLOAT:</span><span>KES ${Number(shift.opening_cash || 0).toLocaleString()}</span></div>
-      <div class="meta"><span>CASH SALES:</span><span>KES ${Number(zReport?.cashSales || 0).toLocaleString()}</span></div>
-      <div class="meta"><span>MPESA SALES:</span><span>KES ${Number(zReport?.mpesaSales || 0).toLocaleString()}</span></div>
-      <div class="meta"><span>CARD SALES:</span><span>KES ${Number(zReport?.cardSales || 0).toLocaleString()}</span></div>
-      <div class="meta"><span>OTHER SALES:</span><span>KES ${Number(zReport?.otherSales || 0).toLocaleString()}</span></div>
+      <div class="meta"><span>OPENING FLOAT:</span><span>${zCurrency} ${Number(shift.opening_cash || 0).toLocaleString()}</span></div>
+      <div class="meta"><span>CASH SALES:</span><span>${zCurrency} ${Number(zReport?.cashSales || 0).toLocaleString()}</span></div>
+      <div class="meta"><span>MPESA SALES:</span><span>${zCurrency} ${Number(zReport?.mpesaSales || 0).toLocaleString()}</span></div>
+      <div class="meta"><span>CARD SALES:</span><span>${zCurrency} ${Number(zReport?.cardSales || 0).toLocaleString()}</span></div>
+      <div class="meta"><span>OTHER SALES:</span><span>${zCurrency} ${Number(zReport?.otherSales || 0).toLocaleString()}</span></div>
       <div class="divider-solid"></div>
-      <div class="meta big"><span>TOTAL SALES:</span><span>KES ${Number(zReport?.totalSales || 0).toLocaleString()}</span></div>
+      <div class="meta big"><span>TOTAL SALES:</span><span>${zCurrency} ${Number(zReport?.totalSales || 0).toLocaleString()}</span></div>
       <div class="divider"></div>
-      <div class="meta"><span>EXPECTED CASH:</span><span>KES ${Number(shift.expected_cash || 0).toLocaleString()}</span></div>
-      <div class="meta"><span>COUNTED CASH:</span><span>KES ${Number(shift.closing_cash || 0).toLocaleString()}</span></div>
-      <div class="meta"><span>DISCREPANCY:</span><span>KES ${Number(shift.discrepancy || 0).toLocaleString()}</span></div>
+      <div class="meta"><span>EXPECTED CASH:</span><span>${zCurrency} ${Number(shift.expected_cash || 0).toLocaleString()}</span></div>
+      <div class="meta"><span>COUNTED CASH:</span><span>${zCurrency} ${Number(shift.closing_cash || 0).toLocaleString()}</span></div>
+      <div class="meta"><span>DISCREPANCY:</span><span>${zCurrency} ${Number(shift.discrepancy || 0).toLocaleString()}</span></div>
       <div class="divider"></div>
       <div class="footer">SUPERVISOR SIGN: _______________</div>
     </div>
