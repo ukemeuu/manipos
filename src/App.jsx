@@ -145,6 +145,8 @@ function resolveRoute() {
   // Explicit page routing wins so new modules work on every host.
   if (page && PAGE_ROUTES[page]) return PAGE_ROUTES[page];
 
+  // Short shareable feedback/questionnaire links: manipos.com/f/<slug>
+  if (path === '/f' || path.startsWith('/f/')) return 'form';
   if (path === '/superadmin' || hash === '#/superadmin') return 'superadmin';
   if (path === '/invoices' || hash === '#/invoices') return 'trader-invoices';
   if (path.startsWith('/inv/') || hash.startsWith('#/inv/')) return 'trader-invoice-public';
@@ -885,9 +887,11 @@ function App() {
     );
   }
 
-  // ROUTE 0.1: Public questionnaire (Typeform-style) — manipos.com/?page=form&slug=<slug>
+  // ROUTE 0.1: Public questionnaire (Typeform-style)
+  // Short link: manipos.com/f/<slug> · legacy: /?page=form&slug=<slug>
   if (currentRoute === 'form') {
-    const slug = new URLSearchParams(window.location.search).get('slug') || '';
+    const pathSlug = (window.location.pathname.match(/^\/f\/([^/]+)\/?$/i) || [])[1] || '';
+    const slug = new URLSearchParams(window.location.search).get('slug') || decodeURIComponent(pathSlug);
     return (
       <Suspense fallback={<RouteFallback label="Loading questionnaire…" />}>
         <QuestionnaireFormView slug={slug} />

@@ -6,9 +6,16 @@ import { supabase } from '../lib/supabase';
  * Public questionnaire page (Typeform-style, one question per screen).
  * Opened via /?page=form&slug=<slug>&src=email|whatsapp&name=..&email=..
  */
+// Legacy slugs keep working after a form is given a shorter share code.
+const FORM_SLUG_ALIASES = {
+  'chop-now-now-feedback': 'chop',
+};
+
 export function QuestionnaireFormView({ slug: slugProp = '' }) {
   const params = useMemo(() => new URLSearchParams(window.location.search), []);
-  const slug = slugProp || params.get('slug') || '';
+  const pathSlug = (window.location.pathname.match(/^\/f\/([^/]+)\/?$/i) || [])[1] || '';
+  const rawSlug = slugProp || params.get('slug') || decodeURIComponent(pathSlug);
+  const slug = FORM_SLUG_ALIASES[String(rawSlug || '').toLowerCase()] || rawSlug;
   const source = params.get('src') || 'link';
 
   const [loading, setLoading] = useState(true);

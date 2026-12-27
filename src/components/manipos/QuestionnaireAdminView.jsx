@@ -155,7 +155,7 @@ export function QuestionnaireAdminView({
   const selectedForm = forms.find((f) => f.id === selectedFormId) || null;
   const selectedResponses = responses.filter((r) => r.form_id === selectedFormId);
   const formLink = (form) =>
-    form ? `${window.location.origin}/?page=form&slug=${encodeURIComponent(form.slug)}` : '';
+    form ? `${window.location.origin}/f/${encodeURIComponent(form.slug)}` : '';
 
   const copyText = async (text, label) => {
     try {
