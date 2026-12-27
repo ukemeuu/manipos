@@ -251,7 +251,7 @@ export function WebPosView({
   const handleCalculateGlovoFee = async () => {
     const address = String(deliveryAddress || '').trim();
     if (!address) {
-      alert('Enter the delivery address first — the Glovo fee is calculated from the dropoff location.');
+      alert('Enter the delivery address first — the courier fee is calculated from the dropoff location.');
       return;
     }
     if (!restaurantId) return;
@@ -269,12 +269,12 @@ export function WebPosView({
       });
       if (error) throw error;
       if (!data || data.error || data.customerFee == null) {
-        throw new Error(data?.message || data?.error || 'Glovo quote unavailable — enter the fee manually.');
+        throw new Error(data?.message || data?.error || 'Courier quote unavailable — enter the fee manually.');
       }
       setDeliveryFee(Math.round(Number(data.customerFee)));
       setGlovoBreakdown(data);
     } catch (err) {
-      alert(err?.message || 'Could not calculate the Glovo delivery fee. Enter it manually.');
+      alert(err?.message || 'Could not calculate the courier delivery fee. Enter it manually.');
     } finally {
       setGlovoQuoteBusy(false);
     }
@@ -1906,13 +1906,13 @@ export function WebPosView({
                         disabled={glovoQuoteBusy}
                         onClick={handleCalculateGlovoFee}
                         className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-black inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
-                        title="Price this delivery from the address via Glovo On-Demand (fee + VAT + ManiPOS margin)"
+                        title="Price this delivery from the address via one of our couriers"
                       >
-                        <Bike size={12} /> <Calculator size={12} /> {glovoQuoteBusy ? 'Calculating…' : 'Calculate with Glovo'}
+                        <Bike size={12} /> <Calculator size={12} /> {glovoQuoteBusy ? 'Calculating…' : 'Calculate with courier'}
                       </button>
                       {glovoBreakdown && (
                         <p className="text-[10px] font-bold text-emerald-700">
-                          Glovo {CS} {Number(glovoBreakdown.glovoFee || 0).toLocaleString()} + VAT ({glovoBreakdown.vatPercent ?? 16}%) {CS} {Number(glovoBreakdown.vatAmount || 0).toLocaleString()} + ManiPOS {CS} {Number(glovoBreakdown.markup ?? 50).toLocaleString()}
+                          Courier fee {CS} {Number(glovoBreakdown.customerFee || 0).toLocaleString()}
                         </p>
                       )}
                     </div>
@@ -3453,11 +3453,11 @@ export function WebPosView({
                       onClick={handleCalculateGlovoFee}
                       className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-black inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                     >
-                      <Bike size={12} /> <Calculator size={12} /> {glovoQuoteBusy ? 'Calculating…' : 'Calculate with Glovo'}
+                      <Bike size={12} /> <Calculator size={12} /> {glovoQuoteBusy ? 'Calculating…' : 'Calculate with courier'}
                     </button>
                     {glovoBreakdown && (
                       <p className="text-[10px] font-bold text-emerald-700">
-                        Glovo {CS} {Number(glovoBreakdown.glovoFee || 0).toLocaleString()} + VAT ({glovoBreakdown.vatPercent ?? 16}%) {CS} {Number(glovoBreakdown.vatAmount || 0).toLocaleString()} + ManiPOS {CS} {Number(glovoBreakdown.markup ?? 50).toLocaleString()}
+                        Courier fee {CS} {Number(glovoBreakdown.customerFee || 0).toLocaleString()}
                       </p>
                     )}
                   </div>

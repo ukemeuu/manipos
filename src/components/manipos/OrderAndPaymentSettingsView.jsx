@@ -509,14 +509,14 @@ export function OrderAndPaymentSettingsView({
 
           <div className="pt-4 border-t border-slate-100 space-y-3">
             <h3 className="text-sm font-black text-slate-900 flex items-center gap-1.5">
-              <Truck size={15} className="text-emerald-600" /> Glovo On-Demand Pricing
+              <Truck size={15} className="text-emerald-600" /> Courier Delivery Pricing
             </h3>
             <p className="text-[11px] text-slate-500">
-              When on, the microsite checkout and the POS “Calculate with Glovo” button price delivery from the Glovo On-Demand API for the customer’s address: <span className="font-bold text-slate-700">customer fee = Glovo fee + VAT% + ManiPOS margin</span>. When off, your distance brackets above apply. Requires Glovo credentials configured by ManiPOS.
+              When on, the microsite checkout and the POS “Calculate with courier” button price delivery from our courier network for the customer’s address. When off, your distance brackets above apply.
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
               <label className="flex items-center justify-between p-3 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
-                <span className="text-xs font-bold text-slate-800">Use Glovo pricing</span>
+                <span className="text-xs font-bold text-slate-800">Use courier pricing</span>
                 <input
                   type="checkbox"
                   checked={Boolean(orderCfg.use_glovo_pricing)}
@@ -535,7 +535,7 @@ export function OrderAndPaymentSettingsView({
                 />
               </div>
               <div>
-                <label className={labelCls}>VAT on Glovo fee (%)</label>
+                <label className={labelCls}>Tax on courier fee (%)</label>
                 <input
                   type="number"
                   min="0"

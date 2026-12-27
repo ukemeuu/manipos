@@ -396,10 +396,10 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
       desc: 'Bring every delivery channel into one queue and dispatch riders from the same POS screen.',
       features: [
         'Uber Eats, Glovo & Bolt Food order intake',
-        'Glovo On-Demand rider request from POS',
+        'Request one of our couriers from POS',
         'Managed rider dispatch & Rider app',
         'Live customer tracking link',
-        'Address-based delivery fee + VAT + margin',
+        'Address-based delivery fee',
         'Delivery fee shown as a line on receipts',
       ],
     },

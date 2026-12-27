@@ -8,7 +8,7 @@ import { supabase, setTenantContext } from '../../lib/supabase';
 const RIDER_PROVIDERS = [
   'Internal Rider',
   'Offline / Boda Rider',
-  'Glovo On-Demand',
+  'Our Courier',
   'Uber Package',
   'Bolt Send',
   'Supplier Delivery',

@@ -282,7 +282,7 @@ export function LiveOrdersView({
       const quote = await glovoQuoteRider(order.id);
       setRiderQuote({ order, quote });
     } catch (err) {
-      alert(err?.message || 'Could not price a Glovo rider for this order. Check the delivery address/coords and Glovo configuration.');
+      alert(err?.message || 'Could not price one of our couriers for this order. Check the delivery address and try again.');
     } finally {
       setRiderBusyId(null);
     }
@@ -297,7 +297,7 @@ export function LiveOrdersView({
       setRiderQuote(null);
       await onRefresh?.();
     } catch (err) {
-      alert(err?.message || 'Could not dispatch the Glovo rider. The quote may have expired — please try again.');
+      alert(err?.message || 'Could not dispatch our courier. The quote may have expired — please try again.');
     } finally {
       setRiderBusyId(null);
     }
@@ -1441,7 +1441,7 @@ export function LiveOrdersView({
                       {order.courier_order_id ? (
                         <>
                           <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-black uppercase">
-                            Glovo rider: {order.courier_status || 'assigned'}
+                            Courier: {order.courier_status || 'assigned'}
                           </span>
                           {order.rider_name && (
                             <span className="text-[11px] font-semibold text-slate-600">
@@ -1453,7 +1453,7 @@ export function LiveOrdersView({
                             disabled={riderBusyId === order.id}
                             onClick={() => handleRefreshRider(order)}
                             className="px-2 py-1 rounded-lg border border-slate-200 bg-white text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
-                            title="Refresh rider status from Glovo"
+                            title="Refresh courier status"
                           >
                             <RefreshCw size={11} /> Refresh
                           </button>
@@ -1469,9 +1469,9 @@ export function LiveOrdersView({
                           disabled={riderBusyId === order.id}
                           onClick={() => handleQuoteRider(order)}
                           className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-black inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                          title="Request a Glovo On-Demand rider for pickup"
+                          title="Request one of our couriers for pickup"
                         >
-                          <Bike size={13} /> {riderBusyId === order.id ? 'Pricing rider…' : 'Deliver Now — Glovo rider'}
+                          <Bike size={13} /> {riderBusyId === order.id ? 'Pricing rider…' : 'Deliver Now — our courier'}
                         </button>
                       )}
                     </div>
@@ -1676,7 +1676,7 @@ export function LiveOrdersView({
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
-                  <Bike size={18} className="text-emerald-600" /> Glovo rider quote
+                  <Bike size={18} className="text-emerald-600" /> Courier quote
                 </h3>
                 <p className="text-xs text-slate-500 mt-1">
                   Order #{riderQuote.order.ticket_number || ''} · {riderQuote.order.customer_name || 'Guest Customer'}
