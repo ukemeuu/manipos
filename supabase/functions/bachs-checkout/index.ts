@@ -307,7 +307,7 @@ Deno.serve(async (req) => {
       return json({ ok: false, error: String(msg), bachs_status: created.status }, 502);
     }
 
-    await rest(`/payment_transactions?reference=eq.${encodeURIComponent(reference)}`, {
+    const syncRes = await rest(`/payment_transactions?reference=eq.${encodeURIComponent(reference)}`, {
       method: 'PATCH',
       body: JSON.stringify({
         status: 'pending',
@@ -316,6 +316,18 @@ Deno.serve(async (req) => {
         updated_at: new Date().toISOString(),
       }),
     });
+    if (!syncRes.ok) {
+      // Column may lag a code deploy (see 20261227 migration); retry without it
+      // so checkout_id/status still land for webhook matching.
+      await rest(`/payment_transactions?reference=eq.${encodeURIComponent(reference)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          status: 'pending',
+          checkout_id: checkoutId,
+          updated_at: new Date().toISOString(),
+        }),
+      });
+    }
 
     return json({ ok: true, checkout_url: checkoutUrl, checkout_id: checkoutId, reference });
   } catch (err) {
