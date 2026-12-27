@@ -69,17 +69,28 @@ export function QuestionnaireFormView({ slug: slugProp = '' }) {
         }
         if (cancelled) return;
         setForm(data);
-        const { data: rest } = await supabase
-          .from('restaurants')
-          .select('name, logo_url')
-          .eq('id', data.restaurant_id)
-          .limit(1)
-          .maybeSingle();
+        const [{ data: rest }, { data: tenantSettings }] = await Promise.all([
+          supabase
+            .from('restaurants')
+            .select('name, logo_url')
+            .eq('id', data.restaurant_id)
+            .limit(1)
+            .maybeSingle(),
+          supabase
+            .from('restaurant_settings')
+            .select('logo_url')
+            .eq('restaurant_id', data.restaurant_id)
+            .limit(1)
+            .maybeSingle(),
+        ]);
         if (rest) {
           setTenantName(rest.name || '');
-          if (rest.logo_url) {
-            setLogoUrl(rest.logo_url.startsWith('http') ? rest.logo_url : `https://manipos.com/${String(rest.logo_url).replace(/^\//, '')}`);
-          }
+        }
+        // Prefer the tenant's configured brand logo (the exact uploaded brand
+        // mark) over the default/fallback icon stored on the restaurant row.
+        const brandLogo = String(tenantSettings?.logo_url || rest?.logo_url || '').trim();
+        if (brandLogo) {
+          setLogoUrl(brandLogo.startsWith('http') ? brandLogo : `https://manipos.com/${brandLogo.replace(/^\//, '')}`);
         }
       } catch (err) {
         if (!cancelled) setError(err.message || 'Could not load this questionnaire.');
@@ -170,7 +181,7 @@ export function QuestionnaireFormView({ slug: slugProp = '' }) {
       <div className="min-h-screen bg-[#111111] text-white">
         <div className="h-1.5" style={{ background: accent }} />
         <div className="max-w-2xl mx-auto px-6 py-20 text-center space-y-4">
-          {logoUrl && <img src={logoUrl} alt={tenantName} className="h-20 w-auto mx-auto rounded-2xl" />}
+          {logoUrl && <img src={logoUrl} alt={tenantName} className="h-24 w-auto max-w-[240px] mx-auto object-contain" />}
           <CheckCircle2 size={56} className="mx-auto text-emerald-400" />
           <h1 className="text-3xl font-black">Thank you{contact.name ? `, ${contact.name.split(' ')[0]}` : ''}!</h1>
           <p className="text-slate-400 text-sm leading-relaxed">
@@ -290,7 +301,7 @@ export function QuestionnaireFormView({ slug: slugProp = '' }) {
       <div className="max-w-2xl w-full mx-auto px-6 pt-10 pb-16 flex-1 flex flex-col">
         {(logoUrl || tenantName) && (
           <div className="flex items-center gap-3">
-            {logoUrl && <img src={logoUrl} alt={tenantName} className="h-11 w-auto rounded-xl" />}
+            {logoUrl && <img src={logoUrl} alt={tenantName} className="h-12 w-auto max-w-[180px] object-contain" />}
             {tenantName && <span className="text-sm font-black tracking-wide text-slate-300">{tenantName}</span>}
           </div>
         )}
