@@ -325,9 +325,36 @@ async function handleEvent(event: any) {
     return;
   }
   if (type === 'checkout.completed') {
-    if (String(data?.payment_status || '').toLowerCase() === 'paid') {
+    // Real Bachs payload: no payment_status field — status:"completed" with
+    // nested charge.status:"succeeded". Accept any of these paid signals.
+    const chargeStatus = String(data?.charge?.status || '').toLowerCase();
+    const paidSignal =
+      String(data?.payment_status || '').toLowerCase() === 'paid' ||
+      chargeStatus === 'succeeded' ||
+      chargeStatus === 'paid' ||
+      String(data?.status || '').toLowerCase() === 'completed';
+    if (paidSignal) {
       const txn = await findTxn(data);
-      if (txn) await handlePaid(txn, data?.payment ? { ...data, charge_id: data.charge?.id || data.payment?.id } : data);
+      if (txn) {
+        // Re-read: collection.succeeded may have raced us and left status stale.
+        const freshRes = await rest(
+          `/payment_transactions?id=eq.${encodeURIComponent(txn.id)}&select=*&limit=1`,
+        );
+        const fresh = freshRes.ok && Array.isArray(freshRes.body) && freshRes.body[0]
+          ? freshRes.body[0]
+          : txn;
+        if (fresh.status !== 'paid' && fresh.paid_at) {
+          await patchTxn(fresh.id, { status: 'paid' });
+        } else if (fresh.status !== 'paid') {
+          await handlePaid(fresh, {
+            ...data,
+            charge_id: data.charge?.id || data.payment?.id || fresh.charge_id,
+            amount: data.charge?.amount || data.amount || fresh.amount,
+            payment_method: data.charge?.payment_method || data.payment_method,
+            fees: data.charge?.fees || data.fees,
+          });
+        }
+      }
     }
     return;
   }
