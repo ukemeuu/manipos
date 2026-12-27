@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { BACHS_ENABLED, bachsConnect, isBachsNotConfigured } from '../../lib/bachs';
+import { PAYSTACK_ENABLED, paystackConnect, isPaystackNotConfigured } from '../../lib/paystack';
 import { DEFAULT_TENDERS } from '../../lib/orderCharges';
 import { SlideOverDrawer } from './SlideOverDrawer';
 import { CostingAndCommissionsPanel } from './CostingAndCommissionsPanel';
@@ -119,6 +120,48 @@ export function OrderAndPaymentSettingsView({
       alert('Bachs: ' + (err.message || err));
     } finally {
       setBachsBusy('');
+    }
+  };
+
+  // Paystack online payments. Recipient + held payouts load from the
+  // paystack-connect Edge Function; the microsite flag lives in settings.
+  const [paystackInfo, setPaystackInfo] = useState(null);
+  const [paystackBusy, setPaystackBusy] = useState('');
+  const [paystackHeld, setPaystackHeld] = useState([]);
+  const [paystackForm, setPaystackForm] = useState({ type: 'mobile_money', account_name: '', account_number: '', bank_code: '' });
+
+  const loadPaystack = async () => {
+    if (!restaurantId) return;
+    try {
+      const status = await paystackConnect('recipient_status', { restaurant_id: restaurantId });
+      setPaystackInfo(status);
+      if (status?.connected) {
+        const held = await paystackConnect('list_held', { restaurant_id: restaurantId });
+        setPaystackHeld(Array.isArray(held?.held) ? held.held : []);
+      } else {
+        setPaystackHeld([]);
+      }
+    } catch (err) {
+      setPaystackInfo({ configured: false, error: isPaystackNotConfigured(err) ? 'not_configured' : String(err?.message || err) });
+      setPaystackHeld([]);
+    }
+  };
+
+  useEffect(() => {
+    if (mode === 'payment-settings') loadPaystack();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, restaurantId]);
+
+  const runPaystackAction = async (key, fn, successMsg) => {
+    setPaystackBusy(key);
+    try {
+      await fn();
+      if (successMsg) setNotice(successMsg);
+      await loadPaystack();
+    } catch (err) {
+      alert('Paystack: ' + (err.message || err));
+    } finally {
+      setPaystackBusy('');
     }
   };
 
@@ -844,6 +887,150 @@ export function OrderAndPaymentSettingsView({
                     className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-black disabled:opacity-50 inline-flex items-center gap-1"
                   >
                     {bachsBusy === `release-${h.order_id}` ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}
+                    Release Share
+                  </button>
+                </div>
+              ))}
+              <p className="text-[11px] text-slate-500">Release only after the order is delivered/completed and the customer has the food.</p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Paystack Online Payments (M-Pesa/Card checkout + payouts) */}
+      {mode === 'payment-settings' && (
+        <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-black text-slate-900">Paystack Online Payments (M-Pesa)</h3>
+              <p className="text-xs text-slate-500">
+                Customers pay by M-Pesa or card through a secure Paystack checkout on your microsite, settled in KES. The Paystack processing fee is deducted from your payout; ManiPOS platform fee is 0%. Your share is held safely and released after each order is completed, directly to your bank or M-Pesa number.
+              </p>
+            </div>
+            <span className={`px-2.5 py-1 rounded-full text-[11px] font-black ${paystackInfo?.connected ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}`}>
+              {paystackInfo === null ? 'Checking…' : paystackInfo.configured === false || paystackInfo.error === 'not_configured' ? 'Not configured yet' : paystackInfo.connected ? `Connected · ${paystackInfo.status || 'active'}` : 'Not connected'}
+            </span>
+          </div>
+
+          {paystackInfo?.error && paystackInfo.error !== 'not_configured' && (
+            <p className="text-xs text-rose-600 font-semibold">Paystack status could not be loaded: {paystackInfo.error}</p>
+          )}
+
+          {!paystackInfo?.connected && (
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <div>
+                <label className={labelCls}>Payout to</label>
+                <select
+                  value={paystackForm.type}
+                  onChange={(e) => setPaystackForm((f) => ({ ...f, type: e.target.value }))}
+                  className={inputCls}
+                >
+                  <option value="mobile_money">M-Pesa number</option>
+                  <option value="nuban">Bank account</option>
+                </select>
+              </div>
+              <div>
+                <label className={labelCls}>Account holder name</label>
+                <input
+                  type="text"
+                  value={paystackForm.account_name}
+                  onChange={(e) => setPaystackForm((f) => ({ ...f, account_name: e.target.value }))}
+                  placeholder="e.g. Pot of Jollof Ltd"
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>{paystackForm.type === 'mobile_money' ? 'M-Pesa number' : 'Account number'}</label>
+                <input
+                  type="text"
+                  value={paystackForm.account_number}
+                  onChange={(e) => setPaystackForm((f) => ({ ...f, account_number: e.target.value }))}
+                  placeholder={paystackForm.type === 'mobile_money' ? 'e.g. 0712345678' : 'e.g. 01300007469001'}
+                  className={`${inputCls} font-mono`}
+                />
+              </div>
+              {paystackForm.type === 'nuban' && (
+                <div>
+                  <label className={labelCls}>Bank code</label>
+                  <input
+                    type="text"
+                    value={paystackForm.bank_code}
+                    onChange={(e) => setPaystackForm((f) => ({ ...f, bank_code: e.target.value }))}
+                    placeholder="Paystack bank code"
+                    className={`${inputCls} font-mono`}
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="flex flex-wrap gap-2">
+            {!paystackInfo?.connected && (
+              <button
+                type="button"
+                disabled={Boolean(paystackBusy) || !PAYSTACK_ENABLED}
+                onClick={() => runPaystackAction('add_recipient', async () => {
+                  const res = await paystackConnect('resolve_account', { restaurant_id: restaurantId, ...paystackForm });
+                  await paystackConnect('add_recipient', {
+                    restaurant_id: restaurantId,
+                    type: paystackForm.type,
+                    account_name: res?.account_name || paystackForm.account_name,
+                    account_number: paystackForm.account_number,
+                    bank_code: paystackForm.bank_code,
+                  });
+                }, 'Payout destination saved. You can now enable Paystack on your microsite.')}
+                className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black inline-flex items-center gap-1.5 disabled:opacity-50"
+              >
+                {paystackBusy === 'add_recipient' ? <Loader2 size={14} className="animate-spin" /> : <Building2 size={14} />}
+                Add Payout Destination &amp; Connect
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={Boolean(paystackBusy) || !PAYSTACK_ENABLED}
+              onClick={() => loadPaystack()}
+              className="px-4 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-800 disabled:opacity-50"
+            >
+              Refresh Status
+            </button>
+          </div>
+
+          <label className="flex items-center gap-2.5 text-xs font-bold text-slate-700 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={Boolean(settings.paystack_payments_enabled)}
+              disabled={!PAYSTACK_ENABLED || !paystackInfo?.connected}
+              onChange={(e) => persistSettingsPatch(
+                { paystack_payments_enabled: e.target.checked },
+                e.target.checked ? 'Paystack payments enabled on your microsite.' : 'Paystack payments disabled on your microsite.'
+              )}
+              className="w-4 h-4 accent-emerald-600"
+            />
+            Show “Pay now · M-Pesa” at microsite checkout (Paystack)
+            {!PAYSTACK_ENABLED && <span className="text-slate-400 font-semibold">(goes live once Paystack is activated)</span>}
+          </label>
+
+          {paystackInfo?.connected && (
+            <p className="text-[11px] text-slate-500">
+              Payout destination: {paystackInfo.account_name || ''} {paystackInfo.account_number ? `· ${paystackInfo.account_number}` : ''}{paystackInfo.bank_name ? ` · ${paystackInfo.bank_name}` : ''} · Recipient: <span className="font-mono">{paystackInfo.recipient_code}</span>
+            </p>
+          )}
+
+          {paystackHeld.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-xs font-black text-slate-900">Held payouts — completed orders waiting for release</p>
+              {paystackHeld.map((h) => (
+                <div key={h.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs">
+                  <span className="font-bold text-slate-800">
+                    Order #{h.ticket_number ?? '—'} · {h.order_status || ''} · Gross {h.currency} {Number(h.amount || 0).toLocaleString()} · Your share {h.seller_share_currency} {Number(h.seller_share_amount || 0).toLocaleString()}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={paystackBusy === `release-${h.order_id}`}
+                    onClick={() => runPaystackAction(`release-${h.order_id}`, () => paystackConnect('release_order_share', { order_id: h.order_id }), 'Share release initiated to your payout destination.')}
+                    className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-black disabled:opacity-50 inline-flex items-center gap-1"
+                  >
+                    {paystackBusy === `release-${h.order_id}` ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}
                     Release Share
                   </button>
                 </div>

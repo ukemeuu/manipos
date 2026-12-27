@@ -18,6 +18,7 @@ import {
 } from '../../lib/traderInvoices';
 import { generateTraderInvoicePdf } from '../../lib/traderInvoicePdf';
 import { BACHS_ENABLED, createBachsTraderCheckout } from '../../lib/bachs';
+import { PAYSTACK_ENABLED, createPaystackTraderCheckout } from '../../lib/paystack';
 import { canNativeSharePdfFile, sharePdfViaWhatsApp } from '../../lib/whatsappPdfShare';
 import {
   TraderAuthScreen,
@@ -1431,16 +1432,18 @@ export function TraderInvoicesApp() {
                       <p className="text-lg font-black text-amber-700 mt-1">{plan.priceLabel}</p>
                       <p className="text-slate-500 mt-1">{plan.description}</p>
                     </div>
-                    {BACHS_ENABLED && (
+                    {(PAYSTACK_ENABLED || BACHS_ENABLED) && (
                       <button
                         type="button"
                         disabled={bachsBusyPlan === plan.id}
                         onClick={async () => {
                           setBachsBusyPlan(plan.id);
                           try {
-                            const res = await createBachsTraderCheckout(plan.id);
+                            const res = PAYSTACK_ENABLED
+                              ? await createPaystackTraderCheckout(plan.id)
+                              : await createBachsTraderCheckout(plan.id);
                             if (res?.checkout_url) { window.location.href = res.checkout_url; return; }
-                            throw new Error('Bachs checkout could not be started.');
+                            throw new Error('Secure checkout could not be started.');
                           } catch (e) {
                             alert('Could not start secure M-Pesa payment: ' + (e.message || e) + '. You can activate via WhatsApp below instead.');
                           } finally {
@@ -1449,7 +1452,7 @@ export function TraderInvoicesApp() {
                         }}
                         className="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-black text-center disabled:opacity-50 cursor-pointer"
                       >
-                        {bachsBusyPlan === plan.id ? 'Starting secure payment…' : 'Pay now with M-Pesa (Bachs)'}
+                        {bachsBusyPlan === plan.id ? 'Starting secure payment…' : PAYSTACK_ENABLED ? 'Pay now with M-Pesa (Paystack)' : 'Pay now with M-Pesa (Bachs)'}
                       </button>
                     )}
                     <a

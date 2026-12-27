@@ -61,6 +61,7 @@ jobs:
           # credentials are in place; flip the repo variable to turn it on.
           VITE_MPESA_ENABLED: ${{ github.event.inputs.environment == 'production' && (vars.VITE_MPESA_ENABLED || 'false') || 'true' }}
           VITE_BACHS_ENABLED: ${{ github.event.inputs.environment == 'production' && (vars.VITE_BACHS_ENABLED || 'false') || 'true' }}
+          VITE_PAYSTACK_ENABLED: ${{ github.event.inputs.environment == 'production' && (vars.VITE_PAYSTACK_ENABLED || 'false') || 'true' }}
         run: npm run build -- --base "$BASE"
 
       - name: Upload build artifact

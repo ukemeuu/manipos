@@ -10,6 +10,7 @@ import {
 import { supabase, setTenantContext } from '../lib/supabase';
 import { initiateStkPush } from '../lib/mpesa';
 import { BACHS_ENABLED, createBachsOrderCheckout } from '../lib/bachs';
+import { PAYSTACK_ENABLED, createPaystackOrderCheckout } from '../lib/paystack';
 import { fetchActiveOrderCharges, computeOrderCharges, recordOrderChargeLines } from '../lib/orderCharges';
 import {
     fetchDeliveryZones,
@@ -881,8 +882,12 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
     const [promoError, setPromoError] = useState('');
     const [promoLoading, setPromoLoading] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
-    // 'bachs' (secure M-Pesa checkout) | 'paybill' (manual till) | 'cod'
-    const [paymentChoice, setPaymentChoice] = useState(() => (BACHS_ENABLED && tenant?.bachsPaymentsEnabled ? 'bachs' : 'paybill'));
+    // 'paystack' (secure checkout) | 'bachs' (secure M-Pesa checkout) | 'paybill' (manual till) | 'cod'
+    const [paymentChoice, setPaymentChoice] = useState(() => (
+        PAYSTACK_ENABLED && tenant?.paystackPaymentsEnabled ? 'paystack'
+        : BACHS_ENABLED && tenant?.bachsPaymentsEnabled ? 'bachs'
+        : 'paybill'
+    ));
     const submitInFlightRef = useRef(false);
     const draftIdempotencyKeyRef = useRef(null);
     const createdOrderRef = useRef(null);
@@ -895,7 +900,7 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
     }, [cart.length]);
     const [orderSuccess, setOrderSuccess] = useState(null);
 
-    // Returning from the Bachs hosted checkout: reopen the verification
+    // Returning from the Bachs/Paystack hosted checkout: reopen the verification
     // modal for the order. The webhook (not this redirect) marks it paid;
     // the modal's polling/realtime flips it to confirmed once it lands.
     useEffect(() => {
@@ -903,13 +908,17 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
         (async () => {
             try {
                 const params = new URLSearchParams(window.location.search);
-                const bachsReturn = params.get('bachs_return');
+                const bachsReturn = params.get('bachs_return') || params.get('paystack_return');
+                const providerReturn = params.get('paystack_return') ? 'paystack' : (params.get('bachs_return') ? 'bachs' : null);
                 const returnOrderId = params.get('order_id');
                 if (!bachsReturn || !returnOrderId) return;
                 const clean = new URL(window.location.href);
                 clean.searchParams.delete('bachs_return');
+                clean.searchParams.delete('paystack_return');
                 clean.searchParams.delete('order_id');
                 clean.searchParams.delete('checkout_id');
+                clean.searchParams.delete('reference');
+                clean.searchParams.delete('trxref');
                 window.history.replaceState({}, '', clean.toString());
                 const { data } = await supabase
                     .from('pos_orders')
@@ -931,6 +940,7 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                     customerPhone: data.customer_phone || '',
                     stage: paid ? 'confirmed' : 'verifying',
                     bachsReturn,
+                    providerReturn,
                     mpesaCode: '',
                 });
             } catch (e) {
@@ -1945,6 +1955,7 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
 
     const handleSubmitOrder = async (isWhatsApp = false) => {
         const payViaBachs = isWhatsApp === 'bachs';
+        const payViaPaystack = isWhatsApp === 'paystack';
         const payOnDelivery = isWhatsApp === 'cod';
         const viaWhatsApp = isWhatsApp === true;
         if (!storeStatus.isOpen) {
@@ -2024,8 +2035,8 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                 delivery_fee: diningMode === 'delivery' ? deliveryFee : 0,
                 delivery_address: diningMode === 'delivery' ? deliveryAddress.trim() : null,
                 table_number: diningMode === 'dine_in' && tableNumber.trim() ? tableNumber.trim() : null,
-                payment_method: payViaBachs ? 'M-Pesa via Bachs' : payOnDelivery ? 'Cash on Delivery' : 'Mpesa Paybill',
-                ...(payViaBachs ? { payment_provider: 'bachs' } : {}),
+                payment_method: payViaPaystack ? 'M-Pesa via Paystack' : payViaBachs ? 'M-Pesa via Bachs' : payOnDelivery ? 'Cash on Delivery' : 'Mpesa Paybill',
+                ...(payViaPaystack ? { payment_provider: 'paystack' } : payViaBachs ? { payment_provider: 'bachs' } : {}),
                 payment_status: 'Pending',
                 status: 'Pending',
                 total_amount: finalTotal,
@@ -2229,7 +2240,24 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
             //    manual paybill instructions shown in the modal.
             let stkPending = false;
             let stkError = '';
-            if (payViaBachs) {
+            if (payViaPaystack) {
+                // Secure Paystack hosted checkout (M-Pesa/card). The verified
+                // webhook marks the order paid — never this redirect.
+                try {
+                    const checkout = await createPaystackOrderCheckout(orderData.id, {
+                        customerName: customerName.trim() || undefined,
+                        customerEmail: guestUser?.email || undefined,
+                    });
+                    if (checkout?.checkout_url) {
+                        window.location.href = checkout.checkout_url;
+                        return;
+                    }
+                    stkError = 'Secure checkout could not be started. You can pay with the M-Pesa till below instead.';
+                } catch (e) {
+                    console.warn('Paystack checkout could not be started:', e);
+                    stkError = 'Secure checkout could not be started. You can pay with the M-Pesa till below instead.';
+                }
+            } else if (payViaBachs) {
                 // Secure Bachs hosted checkout (M-Pesa). The webhook marks the
                 // order paid — never this redirect. On any failure we fall
                 // through to the manual paybill instructions below.
@@ -3467,10 +3495,14 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                                             Store Closed — Not accepting checkout right now.{storeStatus.nextOpenLabel ? ` (${storeStatus.nextOpenLabel})` : ''}
                                         </div>
                                     )}
-                                    {BACHS_ENABLED && tenant?.bachsPaymentsEnabled && (
+                                    {((PAYSTACK_ENABLED && tenant?.paystackPaymentsEnabled) || (BACHS_ENABLED && tenant?.bachsPaymentsEnabled)) && (
                                         <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Payment method">
                                             {[
-                                                { code: 'bachs', label: 'Pay now · M-Pesa', sub: 'Secure via Bachs' },
+                                                ...(PAYSTACK_ENABLED && tenant?.paystackPaymentsEnabled
+                                                    ? [{ code: 'paystack', label: 'Pay now · M-Pesa', sub: 'Secure via Paystack' }]
+                                                    : BACHS_ENABLED && tenant?.bachsPaymentsEnabled
+                                                        ? [{ code: 'bachs', label: 'Pay now · M-Pesa', sub: 'Secure via Bachs' }]
+                                                        : []),
                                                 { code: 'paybill', label: 'M-Pesa Till', sub: 'Paybill manual' },
                                                 { code: 'cod', label: 'On delivery', sub: 'Pay rider/counter' },
                                             ].map((opt) => (
@@ -3491,7 +3523,7 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                                     <button
                                         type="button"
                                         disabled={isSubmitting || !storeStatus.isOpen}
-                                        onClick={() => handleSubmitOrder(BACHS_ENABLED && tenant?.bachsPaymentsEnabled && paymentChoice === 'bachs' ? 'bachs' : BACHS_ENABLED && tenant?.bachsPaymentsEnabled && paymentChoice === 'cod' ? 'cod' : false)}
+                                        onClick={() => handleSubmitOrder(PAYSTACK_ENABLED && tenant?.paystackPaymentsEnabled && paymentChoice === 'paystack' ? 'paystack' : BACHS_ENABLED && tenant?.bachsPaymentsEnabled && paymentChoice === 'bachs' ? 'bachs' : ((PAYSTACK_ENABLED && tenant?.paystackPaymentsEnabled) || (BACHS_ENABLED && tenant?.bachsPaymentsEnabled)) && paymentChoice === 'cod' ? 'cod' : false)}
                                         className="w-full bg-[#06C167] hover:bg-[#05a357] text-white py-3.5 px-4 rounded-2xl font-black text-sm flex items-center justify-center gap-2 shadow-lg transition-transform active:scale-98 disabled:opacity-50 cursor-pointer"
                                     >
                                         {isSubmitting ? (
@@ -3501,7 +3533,7 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                                             </>
                                         ) : (
                                             <>
-                                                <span>{BACHS_ENABLED && tenant?.bachsPaymentsEnabled && paymentChoice === 'bachs' ? `Pay securely with M-Pesa • KES ${finalTotal.toLocaleString()}` : BACHS_ENABLED && tenant?.bachsPaymentsEnabled && paymentChoice === 'cod' ? `Place order — pay on delivery • KES ${finalTotal.toLocaleString()}` : `Submit & Pay with M-Pesa • KES ${finalTotal.toLocaleString()}`}</span>
+                                                <span>{((PAYSTACK_ENABLED && tenant?.paystackPaymentsEnabled && paymentChoice === 'paystack') || (BACHS_ENABLED && tenant?.bachsPaymentsEnabled && paymentChoice === 'bachs')) ? `Pay securely with M-Pesa • KES ${finalTotal.toLocaleString()}` : ((PAYSTACK_ENABLED && tenant?.paystackPaymentsEnabled) || (BACHS_ENABLED && tenant?.bachsPaymentsEnabled)) && paymentChoice === 'cod' ? `Place order — pay on delivery • KES ${finalTotal.toLocaleString()}` : `Submit & Pay with M-Pesa • KES ${finalTotal.toLocaleString()}`}</span>
                                             </>
                                         )}
                                     </button>
