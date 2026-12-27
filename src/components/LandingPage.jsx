@@ -34,10 +34,13 @@ import {
   Bike,
   QrCode,
   Share2,
+  BookOpen,
+  Clock,
 } from 'lucide-react';
 import { authenticateStaffLogin } from '../services/data/staffService';
 import { provisionTenant, slugify } from '../services/tenantProvisioning';
 import { getMicrositeUrl, getTenantPosUrl } from '../lib/tenantConfig';
+import { getPublishedPosts, formatPostDate } from '../content/blogPosts';
 import { readActivePortalCookie, writeActivePortalCookie, writePendingSessionHandoffCookie } from '../lib/crossTabSession';
 import { isAdminAccount, isStaffPortalAccount } from '../lib/posRouting';
 
@@ -294,7 +297,19 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
   const faqData = [
     {
       q: "What is ManiPOS software?",
-      a: "ManiPOS is a modern cloud-based restaurant POS and management system that helps restaurants, cloud kitchens, cafes, and multi-location brands boost sales, speed up kitchen prep, reduce costs, and manage operations seamlessly."
+      a: "ManiPOS is a cloud-based restaurant POS and management system built in Kenya for restaurants, cafés, cloud kitchens and multi-location brands across East Africa. It combines point of sale, kitchen display, online ordering, M-Pesa payments, inventory, HR, reporting and guest feedback in one platform."
+    },
+    {
+      q: "What is the best restaurant POS system in Kenya?",
+      a: "The best restaurant POS system in Kenya fits how your kitchen actually works: it should handle M-Pesa Paybill, Till and online checkout, work offline when the internet drops, send orders to a kitchen display, track inventory and recipes, and report true profit after channel commissions. ManiPOS includes all of these in one cloud platform and runs on laptops, tablets and touchscreen terminals."
+    },
+    {
+      q: "How much does a restaurant POS system cost in Kenya?",
+      a: "ManiPOS restaurant POS plans start at KSh 7,500 per month (Starter) and KSh 12,500 per month (Growth), with one-time onboarding from KSh 20,000. Prices exclude VAT and every plan starts with a 14-day free trial. Delivery-only ordering starts at KSh 2,500/month and feedback-only forms at KSh 1,500/month. Read our full POS system price guide at manipos.com/blog/pos-system-price-kenya-restaurant-guide."
+    },
+    {
+      q: "Does ManiPOS work with M-Pesa Paybill, Till and Paystack?",
+      a: "Yes. ManiPOS supports M-Pesa Paybill, Till numbers, Send Money numbers, STK Push and card payments. Restaurants can choose to collect microsite payments directly to their own Paybill, Till or M-Pesa number, or accept online payments through ManiPOS Paystack checkout. On the POS, cashiers can also record cash, card, split payments and cash on delivery."
     },
     {
       q: "Does the system work offline if internet drops?",
@@ -302,12 +317,38 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
     },
     {
       q: "Can I manage multiple outlets and restaurant brands?",
-      a: "Absolutely. ManiPOS supports multi-location setups and multi-brand menus under one master account, allowing you to track inventory, staff access, and sales analytics across all your branches."
+      a: "Absolutely. ManiPOS supports multi-location setups and multi-brand menus under one master account, allowing you to track inventory, staff access, and sales analytics across all your branches in Nairobi, Mombasa, Kisumu or anywhere in East Africa."
     },
     {
       q: "What hardware is supported?",
       a: "You can run ManiPOS on any standard Windows PC, Mac, iPad, Android tablet, or POS terminal — including the touch monitors, all-in-one terminals and thermal receipt printers in our Hardware section above. Receipts and kitchen tickets print over USB/LAN/Bluetooth thermal printers via QZ Tray."
     }
+  ];
+
+  // Everything that ships inside the ManiPOS restaurant operating system.
+  const platformModules = [
+    { title: 'Cloud POS & Billing', desc: 'Touchscreen billing, split bills by guest or tender, cash, card and offline fallback.' },
+    { title: 'Kitchen Display System (KDS)', desc: 'Live tickets, loud native order alerts and auto-print KOTs on Accept.' },
+    { title: 'Tableside Waiter App', desc: 'Take orders at the table from any phone or tablet; waiters get personal shift totals.' },
+    { title: 'Floor Plan & Tables', desc: 'Live table status, reservations and QR table ordering.' },
+    { title: 'Microsite & QR Menu', desc: 'Your own branded ordering page for dine-in, takeaway and delivery — zero commission.' },
+    { title: 'ManiEats Directory', desc: "Get discovered by hungry guests browsing local kitchens on ManiPOS's ordering directory." },
+    { title: 'M-Pesa Payments', desc: 'Paybill, Till, Send Money numbers, STK Push, M-Pesa receipts and reconciliation.' },
+    { title: 'Paystack Online Checkout', desc: 'Secure M-Pesa and card payment option for microsite orders, confirmed automatically.' },
+    { title: 'Delivery & Rider Dispatch', desc: 'Uber Eats, Glovo, Bolt Food intake, managed rider dispatch and live tracking.' },
+    { title: 'Inventory ERP & COGS', desc: 'Recipes, stores, batches, transfers, physical counts and food-cost tracking.' },
+    { title: 'Purchase Orders & Suppliers', desc: 'Raise, duplicate and share POs by email or WhatsApp plus recurring supplier reorders.' },
+    { title: 'Closing Stock & Usage', desc: 'Daily closing stock, kitchen usage tracker, refills and waste logging.' },
+    { title: 'Expenses & Receipt Upload', desc: 'Capture receipts with or without a PO, link POs later and browse receipt history.' },
+    { title: 'HR & Staff Portal', desc: 'Staff self-service leave, salary advances, loans, overtime and approval workflows.' },
+    { title: 'Staff ID Cards', desc: 'Branded staff IDs with photos, staff codes, hire dates and admin-controlled design.' },
+    { title: 'Guest CRM & Loyalty', desc: 'Guest profiles, repeat-visit rewards, discounts and promotions.' },
+    { title: 'Feedback & Questionnaires', desc: 'QR feedback forms, custom questionnaires, instant alerts and response dashboards.' },
+    { title: 'Reports & Profit Dashboard', desc: 'Branded daily, weekly and monthly sales, kitchen and inventory reports by email.' },
+    { title: 'Wallet, Billing & Plans', desc: 'Subscriptions, invoices, billing history and hardware finance requests.' },
+    { title: 'Trader Invoices & Receipts', desc: 'Standalone supplier invoices and receipts for traders and small businesses.' },
+    { title: 'Multi-Branch & Multi-Brand', desc: 'Outlets, brands, roles, permissions and cross-branch reporting under one login.' },
+    { title: 'Integrations & API Keys', desc: 'WhatsApp, thermal printers, merchant API keys and webhook events.' },
   ];
 
   const featureTabs = [
@@ -316,8 +357,8 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
       icon: <Receipt size={18} />,
       image: '/mockups/tablet-pos.png',
       title: 'Superfast Cloud POS & M-Pesa Billing',
-      desc: 'Touch-optimised POS screen with quick cashier billing, split-by-guest or tender, M-Pesa STK & Paybill, and instant thermal receipt printing.',
-      points: ['Touchscreen & keyboard billing', 'Split bills by guest or payment method', 'M-Pesa STK Push, Paybill, Till & Card', 'Offline fallback with auto-sync']
+      desc: 'Touch-optimised POS screen with quick cashier billing, split-by-guest or tender, M-Pesa STK, Paybill, Till and Paystack online checkout, plus instant thermal receipt printing.',
+      points: ['Touchscreen & keyboard billing', 'Split bills by guest or payment method', 'M-Pesa STK Push, Paybill, Till, Card & Paystack', 'Offline fallback with auto-sync']
     },
     {
       label: 'Kitchen & Orders',
@@ -339,9 +380,9 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
       label: 'Waiter & Invoices',
       icon: <Tablet size={18} />,
       image: '/mockups/waiter-tablet.png',
-      title: 'Waiter App, Guest Feedback & Trader Invoices',
-      desc: 'Waiters get tableside ordering and their own shift breakdown dashboard. Plus Guest CRM, Feedback tracking, and standalone Supplier Invoices at manipos.com/#/invoices.',
-      points: ['Cashier & Waiter personal shift dashboard', 'Floor map with live table status', 'Guest CRM, Loyalty & Feedback Hub', 'Free Forever Supplier Invoice & Receipt tool']
+      title: 'Waiter App, HR, Guest Feedback & Trader Invoices',
+      desc: 'Waiters get tableside ordering and their own shift breakdown dashboard. Plus HR & staff self-service, Guest CRM, Feedback questionnaires, and standalone Supplier Invoices at manipos.com/#/invoices.',
+      points: ['Cashier & Waiter personal shift dashboard', 'Floor map with live table status', 'HR: leave, advances, loans & overtime', 'Guest CRM, QR feedback & Trader Invoices']
     },
   ];
 
@@ -379,10 +420,12 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
   ];
 
   const integrations = [
-    { name: 'M-Pesa Paybill', desc: 'Reconcile Paybill & Till payments automatically.', color: 'from-emerald-500/20 to-emerald-500/5 border-emerald-500/20' },
+    { name: 'M-Pesa Paybill, Till & Send Money', desc: 'Direct payments to your own number, reconciled in Live Orders.', color: 'from-emerald-500/20 to-emerald-500/5 border-emerald-500/20' },
+    { name: 'Paystack', desc: 'Online M-Pesa & card checkout on your microsite, confirmed automatically.', color: 'from-sky-500/20 to-sky-500/5 border-sky-500/20' },
     { name: 'Uber Eats', desc: 'Menu sync and order intake in one queue.', color: 'from-white/10 to-white/[0.02] border-white/10' },
     { name: 'Glovo', desc: 'Delivery orders without a second tablet.', color: 'from-yellow-500/20 to-yellow-500/5 border-yellow-500/20' },
     { name: 'Bolt Food', desc: 'Push menus and accept orders instantly.', color: 'from-lime-500/20 to-lime-500/5 border-lime-500/20' },
+    { name: 'ManiEats Directory', desc: 'Order food online from kitchens near you.', color: 'from-orange-500/20 to-orange-500/5 border-orange-500/20' },
     { name: 'Thermal printers', desc: 'ESC/POS receipts & kitchen tickets over QZ Tray.', color: 'from-sky-500/20 to-sky-500/5 border-sky-500/20' },
     { name: 'WhatsApp', desc: 'Order confirmations, receipts and feedback links.', color: 'from-emerald-500/20 to-emerald-500/5 border-emerald-500/20' },
   ];
@@ -500,11 +543,13 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
   ];
 
   const stats = [
-    { value: '4', label: 'Connected workspaces', suffix: '' },
-    { value: '99.9', label: 'Uptime SLA', suffix: '%' },
+    { value: '22', label: 'Core modules', suffix: '' },
+    { value: '30', label: 'System screens', suffix: '+' },
     { value: '0', label: 'Hardware lock-in', suffix: '' },
-    { value: '24/7', label: 'Support access', suffix: '' },
+    { value: '14', label: 'Day free trial', suffix: '' },
   ];
+
+  const recentPosts = getPublishedPosts(new Date()).slice(0, 3);
 
   return (
     <div className="min-h-screen bg-[#0d0d0d] text-white font-sans antialiased selection:bg-amber-400 selection:text-black overflow-x-hidden">
@@ -518,12 +563,13 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
           </div>
 
           {/* Desktop Nav */}
-          <nav className="hidden lg:flex items-center gap-7 text-sm font-semibold text-white/60">
+          <nav className="hidden lg:flex items-center gap-6 text-sm font-semibold text-white/60">
             <a href="#features" className="hover:text-amber-400 transition-colors">Features</a>
+            <a href="#modules" className="hover:text-amber-400 transition-colors">Modules</a>
             <a href="#pricing" className="hover:text-amber-400 transition-colors">Pricing</a>
-            <a href="#outlets" className="hover:text-amber-400 transition-colors">Who it’s for</a>
             <a href="#hardware" className="hover:text-amber-400 transition-colors">Hardware</a>
             <a href="#integrations" className="hover:text-amber-400 transition-colors">Integrations</a>
+            <a href="#blog" className="hover:text-amber-400 transition-colors">Blog</a>
             <a href="#faq" className="hover:text-amber-400 transition-colors">FAQ</a>
           </nav>
 
@@ -576,10 +622,11 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
             >
               <div className="px-6 py-4 flex flex-col gap-4 text-sm font-semibold text-white/60">
                 <a href="#features" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 transition-colors">Features</a>
+                <a href="#modules" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 transition-colors">Modules (22)</a>
                 <a href="#pricing" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 transition-colors">Pricing</a>
-                <a href="#outlets" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 transition-colors">Who it’s for</a>
                 <a href="#hardware" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 transition-colors">Hardware</a>
                 <a href="#integrations" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 transition-colors">Integrations</a>
+                <a href="#blog" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 transition-colors">Blog</a>
                 <a href="#faq" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 transition-colors">FAQ</a>
                 <button onClick={() => { setMobileMenuOpen(false); onBrowseRestaurants?.(); }} className="text-left text-amber-400 font-bold">Order food →</button>
                 {activePortal?.tenantSlug && (
@@ -612,17 +659,17 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
             <div className="flex-1 space-y-7 text-left">
               <motion.div variants={fadeUp} className="inline-flex items-center gap-2 text-xs font-bold text-amber-400 bg-amber-400/10 border border-amber-400/20 px-4 py-2 rounded-full uppercase tracking-wider">
                 <Sparkles size={13} />
-                Cloud-Based POS & Restaurant Management
+                Cloud Restaurant POS System · Kenya &amp; East Africa
               </motion.div>
 
               <motion.h1 variants={fadeUp} className="text-5xl sm:text-6xl lg:text-7xl font-black leading-[1.05] tracking-tight">
-                Supercharge Your<br />
-                <span className="text-amber-400">Restaurant Operations</span><br />
-                & Sales.
+                Restaurant POS System<br />
+                in <span className="text-amber-400">Kenya</span> &amp; <br />
+                East Africa.
               </motion.h1>
 
               <motion.p variants={fadeUp} className="text-white/60 text-lg leading-relaxed max-w-xl font-medium">
-                A cloud-based POS and restaurant management software system that helps you grow your sales. Built for single outlets, multi-brand cloud kitchens, and multi-location dining groups to manage billing, kitchen displays, and guest menus in real time.
+                The cloud POS and restaurant management software for cafés, restaurants and cloud kitchens in Nairobi, Mombasa, Kisumu and across East Africa. Run billing, kitchen displays, online ordering, M-Pesa &amp; Paystack payments, inventory, HR and reports — all in real time.
               </motion.p>
 
               <motion.div variants={fadeUp} className="flex flex-wrap gap-3">
@@ -788,6 +835,58 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
 
 
 
+      {/* ── ALL MODULES ── */}
+      <section id="modules" className="py-24 px-6 bg-white/[0.015] border-y border-white/[0.05]">
+        <div className="max-w-7xl mx-auto space-y-12">
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            className="text-center space-y-3 max-w-3xl mx-auto"
+          >
+            <div className="inline-block bg-amber-400/10 text-amber-400 font-bold text-xs px-4 py-1.5 rounded-full uppercase tracking-wider border border-amber-400/20">
+              Everything included
+            </div>
+            <h2 className="text-4xl sm:text-5xl font-black tracking-tight">
+              22 modules. One restaurant<br className="hidden sm:block" /> operating system.
+            </h2>
+            <p className="text-white/50 text-lg font-medium">
+              From the till and kitchen to inventory, HR, online ordering and feedback — ManiPOS replaces scattered tools and spreadsheets with one connected platform built for Kenyan restaurants.
+            </p>
+          </motion.div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {platformModules.map((mod, idx) => (
+              <motion.div
+                key={mod.title}
+                initial={{ opacity: 0, y: 16 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ delay: (idx % 3) * 0.04 }}
+                className="rounded-2xl border border-white/[0.07] bg-white/[0.025] hover:border-amber-400/30 hover:bg-white/[0.045] transition-colors p-5 flex gap-3.5"
+              >
+                <span className="w-8 h-8 rounded-xl bg-amber-400/10 border border-amber-400/25 text-amber-400 text-xs font-black flex items-center justify-center shrink-0">
+                  {String(idx + 1).padStart(2, '0')}
+                </span>
+                <div>
+                  <h3 className="text-sm font-black text-white leading-snug">{mod.title}</h3>
+                  <p className="text-xs text-white/45 font-medium leading-relaxed mt-1">{mod.desc}</p>
+                </div>
+              </motion.div>
+            ))}
+          </div>
+
+          <div className="text-center">
+            <a
+              href="#signup"
+              className="inline-flex items-center gap-2 bg-amber-400 hover:bg-amber-300 text-black font-black text-sm px-7 py-3.5 rounded-xl transition-all"
+            >
+              Book a walkthrough <ArrowRight size={15} />
+            </a>
+          </div>
+        </div>
+      </section>
+
       {/* ── KDS SHOWCASE ── */}
       <section className="py-24 px-6 bg-white/[0.015] border-y border-white/[0.05]">
         <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
@@ -811,8 +910,8 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
             </p>
             <div className="grid grid-cols-2 gap-4 pt-2">
               {[
-                { n: '10+', l: 'System Screens' },
-                { n: '4', l: 'Core Modules' },
+                { n: '30+', l: 'System Screens' },
+                { n: '22', l: 'Core Modules' },
                 { n: '100%', l: 'Cloud-Based' },
                 { n: '24/7', l: 'Live Support' },
               ].map((s, i) => (
@@ -1006,7 +1105,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
                   <span className="text-4xl font-black text-amber-400">KSh {plan.price}</span>
                   <span className="text-xs font-bold text-white/40 mb-1">{plan.period}</span>
                 </div>
-                <p className="text-[11px] font-bold text-white/40 -mt-3">+ KSh {plan.setup} one-time setup</p>
+                <p className="text-[10px] font-medium text-white/30 -mt-3">+ one-time setup from KSh {plan.setup}</p>
                 <ul className="space-y-2.5 flex-1">
                   {plan.features.map((feature) => (
                     <li key={feature} className="flex items-start gap-2 text-xs font-semibold text-white/70">
@@ -1382,6 +1481,62 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
         </div>
       </section>
 
+      {/* ── BLOG ── */}
+      <section id="blog" className="py-24 px-6 border-t border-white/[0.05]">
+        <div className="max-w-7xl mx-auto space-y-12">
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            className="flex flex-col sm:flex-row sm:items-end justify-between gap-5"
+          >
+            <div className="space-y-3 max-w-2xl">
+              <div className="inline-flex items-center gap-2 bg-amber-400/10 text-amber-400 font-bold text-xs px-4 py-1.5 rounded-full uppercase tracking-wider border border-amber-400/20">
+                <BookOpen size={13} /> ManiPOS Blog
+              </div>
+              <h2 className="text-4xl sm:text-5xl font-black tracking-tight">Restaurant POS insights for Kenya</h2>
+              <p className="text-white/50 text-lg font-medium">
+                Practical guides on POS pricing, restaurant software, M-Pesa payments, inventory and profit — written for food business owners in Nairobi and across Kenya.
+              </p>
+            </div>
+            <a
+              href="/blog"
+              className="shrink-0 inline-flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white font-black text-sm px-6 py-3.5 rounded-xl transition-all border border-white/10"
+            >
+              View all articles <ArrowRight size={15} />
+            </a>
+          </motion.div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {recentPosts.map((post, idx) => (
+              <motion.article
+                key={post.slug}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ delay: idx * 0.07 }}
+                className="rounded-2xl border border-white/[0.08] bg-white/[0.03] hover:border-amber-400/40 hover:bg-white/[0.05] transition-all p-6 flex flex-col"
+              >
+                <div className="flex flex-wrap items-center gap-2 text-[10px] font-black uppercase tracking-wider">
+                  <span className="px-2.5 py-1 rounded-full bg-amber-400/10 text-amber-400 border border-amber-400/20">{post.category}</span>
+                  <span className="text-white/35 inline-flex items-center gap-1"><Clock size={11} />{post.readTime}</span>
+                </div>
+                <h3 className="mt-3 text-lg font-black leading-snug">
+                  <a href={`/blog/${post.slug}`} className="hover:text-amber-400 transition-colors">{post.title}</a>
+                </h3>
+                <p className="text-white/50 text-sm font-medium leading-relaxed mt-2 flex-1">{post.excerpt}</p>
+                <div className="mt-4 pt-4 border-t border-white/[0.07] flex items-center justify-between gap-3">
+                  <span className="text-[11px] font-bold text-white/35">{formatPostDate(post.publishedAt)}</span>
+                  <a href={`/blog/${post.slug}`} className="inline-flex items-center gap-1.5 text-amber-400 text-xs font-black uppercase tracking-wider hover:gap-2.5 transition-all">
+                    Read article <ArrowRight size={13} />
+                  </a>
+                </div>
+              </motion.article>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* ── CTA BANNER ── */}
       <section className="py-12 px-6">
         <div className="max-w-7xl mx-auto">
@@ -1593,8 +1748,10 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
             </div>
             <div className="flex items-center gap-5 flex-wrap justify-center">
               <button onClick={onBrowseRestaurants} className="text-xs font-bold text-white/50 hover:text-amber-400 transition-colors cursor-pointer">Order food</button>
+              <a href="#modules" className="text-xs font-bold text-white/50 hover:text-amber-400 transition-colors">Modules</a>
               <a href="#pricing" className="text-xs font-bold text-white/50 hover:text-amber-400 transition-colors">Pricing</a>
               <a href="#hardware" className="text-xs font-bold text-white/50 hover:text-amber-400 transition-colors">Hardware</a>
+              <a href="/blog" className="text-xs font-bold text-white/50 hover:text-amber-400 transition-colors">Blog</a>
               <a href="?page=status" className="text-xs font-bold text-white/50 hover:text-amber-400 transition-colors">Status</a>
             </div>
           </div>

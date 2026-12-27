@@ -43,6 +43,8 @@ const TraderInvoicesApp = lazy(() => import('./components/invoices/TraderInvoice
 const PublicTraderInvoiceView = lazy(() => import('./components/invoices/PublicTraderInvoiceView').then(m => ({ default: m.PublicTraderInvoiceView })));
 const QuestionnaireFormView = lazy(() => import('./components/QuestionnaireFormView').then(m => ({ default: m.QuestionnaireFormView })));
 const ResetPasswordView = lazy(() => import('./components/ResetPasswordView').then(m => ({ default: m.ResetPasswordView })));
+const BlogListPage = lazy(() => import('./components/BlogPages').then(m => ({ default: m.BlogListPage })));
+const BlogPostPage = lazy(() => import('./components/BlogPages').then(m => ({ default: m.BlogPostPage })));
 
 const RouteFallback = ({ label = 'Opening workspace…' }) => (
   <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center gap-3 text-slate-400">
@@ -95,6 +97,7 @@ const PAGE_ROUTES = {
   'reset-password': 'reset-password',
   reset: 'reset-password',
   questionnaires: 'dashboard',
+  blog: 'blog',
 };
 
 function resolveRoute() {
@@ -147,6 +150,9 @@ function resolveRoute() {
 
   // Short shareable feedback/questionnaire links: manipos.com/f/<slug>
   if (path === '/f' || path.startsWith('/f/')) return 'form';
+  // SEO-friendly blog routes: manipos.com/blog and manipos.com/blog/<slug>
+  if (path === '/blog' || path === '/blog/' || hash === '#/blog') return 'blog';
+  if (path.startsWith('/blog/') || hash.startsWith('#/blog/')) return 'blog-post';
   if (path === '/superadmin' || hash === '#/superadmin') return 'superadmin';
   if (path === '/invoices' || hash === '#/invoices') return 'trader-invoices';
   if (path.startsWith('/inv/') || hash.startsWith('#/inv/')) return 'trader-invoice-public';
@@ -883,6 +889,25 @@ function App() {
     return (
       <Suspense fallback={<RouteFallback label="Loading password reset…" />}>
         <ResetPasswordView />
+      </Suspense>
+    );
+  }
+
+  // ROUTE 0.05: Public blog (SEO landing pages) — manipos.com/blog & /blog/<slug>
+  if (currentRoute === 'blog') {
+    return (
+      <Suspense fallback={<RouteFallback label="Loading blog…" />}>
+        <BlogListPage />
+      </Suspense>
+    );
+  }
+  if (currentRoute === 'blog-post') {
+    const fromPath = (window.location.pathname.match(/^\/blog\/([^/]+)\/?$/i) || [])[1] || '';
+    const fromHash = (window.location.hash.match(/^#\/blog\/([^/]+)\/?$/i) || [])[1] || '';
+    const slug = decodeURIComponent(fromPath || fromHash || new URLSearchParams(window.location.search).get('slug') || '');
+    return (
+      <Suspense fallback={<RouteFallback label="Loading article…" />}>
+        <BlogPostPage slug={slug} />
       </Suspense>
     );
   }
