@@ -326,7 +326,7 @@ export function OrderRatingWidget({ order, tenant, onRated }) {
 }
 
 // Interactive Order Success & M-Pesa Payment Verification Modal Component
-const MicrositeOrderSuccessModal = ({ orderSuccess, setOrderSuccess, whatsappSettings, tenant }) => {
+const MicrositeOrderSuccessModal = ({ orderSuccess, setOrderSuccess, whatsappSettings, tenant, onOpenHistory }) => {
     const [copiedPaybill, setCopiedPaybill] = useState(false);
     const [copiedAccount, setCopiedAccount] = useState(false);
     const [inputMpesaCode, setInputMpesaCode] = useState(orderSuccess?.mpesaCode || '');
@@ -854,8 +854,28 @@ const MicrositeOrderSuccessModal = ({ orderSuccess, setOrderSuccess, whatsappSet
                           restaurantId={tenant?.id || undefined}
                         />
 
-                        {/* Integrated Order Rating & Experience Feedback */}
-                        <OrderRatingWidget order={orderSuccess} tenant={tenant} />
+                        {/* Gentle rating reminder — rating happens later from Order History */}
+                        <div className="bg-amber-50/70 border border-amber-200/80 rounded-2xl p-4 text-left flex items-start gap-3">
+                            <span className="w-9 h-9 rounded-full bg-amber-100 border border-amber-200 flex items-center justify-center shrink-0">
+                                <Star size={16} className="fill-amber-400 text-amber-400" />
+                            </span>
+                            <div className="min-w-0">
+                                <p className="font-black text-xs text-gray-950 uppercase tracking-wider">Enjoy your meal! 🍽️</p>
+                                <p className="text-[11px] text-gray-600 font-medium mt-0.5 leading-relaxed">
+                                    Don&apos;t forget to come back and rate your order after the service.
+                                    You&apos;ll find it in your <span className="font-bold text-amber-900">Order History</span> — your feedback helps the kitchen serve you better.
+                                </p>
+                                {onOpenHistory && (
+                                    <button
+                                        type="button"
+                                        onClick={onOpenHistory}
+                                        className="mt-2 inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white border border-amber-300 hover:bg-amber-100 text-amber-900 text-[10px] font-black uppercase tracking-wider cursor-pointer"
+                                    >
+                                        View Order History <ChevronRight size={12} />
+                                    </button>
+                                )}
+                            </div>
+                        </div>
 
                         {(tenant?.confirmationCta?.text || tenant?.confirmationCta?.label) && tenant?.confirmationCta?.url && (
                             <a
@@ -983,6 +1003,7 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
     const tenantSlug = tenant?.slug || 'online';
     const guestKey = `manipos_guest_${tenantSlug}`;
     const cartKey = `manipos_cart_${tenantSlug}`;
+    const recentOrdersKey = `manipos_recent_orders_${tenantSlug}`;
     // A restaurant only ever sees its own menu. New restaurants start empty
     // until they publish items — never inherit another tenant's menu.
     const tenantMenu = useMemo(() => normaliseTenantMenu(tenant), [tenant]);
@@ -1633,9 +1654,31 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
         }
     }, []);
 
-    // Fetch guest order history
+    // Device-local recent orders let a guest who scanned a QR code (no account)
+    // come back later, see their orders, and rate them from Order History.
+    const readRecentOrders = () => {
+        try {
+            const raw = JSON.parse(localStorage.getItem(recentOrdersKey) || '[]');
+            return Array.isArray(raw) ? raw : [];
+        } catch {
+            return [];
+        }
+    };
+    const rememberRecentOrder = (entry) => {
+        try {
+            const existing = readRecentOrders();
+            const next = [entry, ...existing.filter((o) => String(o.ticket_number) !== String(entry.ticket_number))].slice(0, 20);
+            localStorage.setItem(recentOrdersKey, JSON.stringify(next));
+        } catch { /* storage unavailable */ }
+    };
+
+    // Fetch guest order history (server orders for signed-in guests + device-local recent orders)
     const fetchPastOrders = async (guestId) => {
-        if (!guestId) return;
+        const recent = readRecentOrders();
+        if (!guestId) {
+            if (recent.length) setPastOrders(recent);
+            return;
+        }
         try {
             const { data, error } = await supabase
                 .from('pos_orders')
@@ -1657,12 +1700,31 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                 .eq('guest_id', guestId)
                 .order('created_at', { ascending: false });
             if (!error && data) {
-                setPastOrders(data);
+                const merged = [...data];
+                for (const r of recent) {
+                    if (r?.ticket_number && !merged.some((o) => String(o.ticket_number) === String(r.ticket_number))) {
+                        merged.push(r);
+                    }
+                }
+                merged.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+                setPastOrders(merged);
+            } else if (error && recent.length) {
+                setPastOrders(recent);
             }
         } catch (e) {
             console.warn('Past orders load error:', e);
+            if (recent.length) setPastOrders(recent);
         }
     };
+
+    // On first load for a non-signed-in guest, show device-local order history.
+    useEffect(() => {
+        if (!guestUser) {
+            const recent = readRecentOrders();
+            if (recent.length) setPastOrders(recent);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [tenantSlug]);
 
     // Auto-fill customer info if logged in
     useEffect(() => {
@@ -1788,7 +1850,7 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
         setCustomerName('');
         setCustomerPhone('');
         setDeliveryAddress('');
-        setPastOrders([]);
+        setPastOrders(readRecentOrders());
         alert('You have logged out.');
     };
 
@@ -2384,6 +2446,22 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
             );
 
             if (itemsError) throw itemsError;
+
+            // Remember this order on the device so the guest can come back and rate it later.
+            rememberRecentOrder({
+                id: orderData.id,
+                ticket_number: orderData.ticket_number,
+                created_at: new Date().toISOString(),
+                dining_option: diningOptionValue,
+                total_amount: finalTotal,
+                notes: finalNotes,
+                pos_order_items: itemPayloads.map((p) => ({
+                    item_name: p.item_name,
+                    quantity: p.quantity,
+                    price: p.price,
+                    instructions: p.instructions,
+                })),
+            });
 
             draftIdempotencyKeyRef.current = null;
             createdOrderRef.current = null;
@@ -3829,6 +3907,10 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                         setOrderSuccess={setOrderSuccess}
                         whatsappSettings={whatsappSettings}
                         tenant={tenant}
+                        onOpenHistory={() => {
+                            setOrderSuccess(null);
+                            setShowHistory(true);
+                        }}
                     />
                 )}
             </AnimatePresence>
@@ -4196,7 +4278,10 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                                                     className="flex items-center gap-1 px-3 py-1 bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 rounded-full text-[10px] font-black transition-colors cursor-pointer"
                                                 >
                                                     <Star size={11} className="fill-amber-400 text-amber-400" />
-                                                    {typeof window !== 'undefined' && localStorage.getItem(`poj_rated_order_${order.ticket_number}`) === 'true' ? 'Rated ★' : 'Rate Order'}
+                                                    {typeof window !== 'undefined' && (
+                                                        localStorage.getItem(`manipos_rated_${tenant?.slug || 'online'}_${order.ticket_number}`) === 'true' ||
+                                                        localStorage.getItem(`poj_rated_order_${order.ticket_number}`) === 'true'
+                                                    ) ? 'Rated ★' : 'Rate Order'}
                                                 </button>
                                             </div>
                                         </div>
