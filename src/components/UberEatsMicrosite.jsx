@@ -345,13 +345,25 @@ const MicrositeOrderSuccessModal = ({ orderSuccess, setOrderSuccess, whatsappSet
             try {
                 const { data, error } = await supabase
                     .from('pos_orders')
-                    .select('id, status, payment_status')
+                    .select('id, status, payment_status, total_amount, amount_paid, table_number, dining_option, notes, pos_order_items(id, item_name, quantity, price, instructions, status, created_at)')
                     .eq('id', orderSuccess.orderId)
                     .maybeSingle();
 
                 if (data) {
                     const statusLower = (data.status || '').toLowerCase().trim();
                     const payStatusLower = (data.payment_status || '').toLowerCase().trim();
+                    // Keep the modal's bill live (extras added later bump the total).
+                    setOrderSuccess(prev => prev ? ({
+                        ...prev,
+                        total: Number(data.total_amount ?? prev.total ?? 0),
+                        amountPaid: Number(data.amount_paid ?? 0),
+                        orderStatus: data.status || prev.orderStatus,
+                        paymentStatus: data.payment_status || prev.paymentStatus,
+                        tableNumber: data.table_number ?? prev.tableNumber,
+                        diningOption: data.dining_option || prev.diningOption,
+                        liveItems: Array.isArray(data.pos_order_items) ? data.pos_order_items : prev.liveItems,
+                        liveNotes: data.notes ?? prev.liveNotes,
+                    }) : null);
 
                     // If operator/cashier accepted order or confirmed payment
                     if (
@@ -383,7 +395,7 @@ const MicrositeOrderSuccessModal = ({ orderSuccess, setOrderSuccess, whatsappSet
         // 2. High-frequency 2-second polling interval
         const pollInterval = setInterval(checkOrderStatus, 2000);
 
-        // 3. Realtime Supabase Subscription
+        // 3. Realtime Supabase Subscription (order row + appended items)
         const channel = supabase
             .channel(`microsite_order_status_${orderSuccess.orderId}`)
             .on(
@@ -393,6 +405,18 @@ const MicrositeOrderSuccessModal = ({ orderSuccess, setOrderSuccess, whatsappSet
                     schema: 'public',
                     table: 'pos_orders',
                     filter: `id=eq.${orderSuccess.orderId}`
+                },
+                () => {
+                    checkOrderStatus();
+                }
+            )
+            .on(
+                'postgres_changes',
+                {
+                    event: 'INSERT',
+                    schema: 'public',
+                    table: 'pos_order_items',
+                    filter: `order_id=eq.${orderSuccess.orderId}`
                 },
                 () => {
                     checkOrderStatus();
@@ -419,6 +443,121 @@ const MicrositeOrderSuccessModal = ({ orderSuccess, setOrderSuccess, whatsappSet
         } finally {
             setIsUpdating(false);
             setOrderSuccess(null);
+        }
+    };
+
+    // ---- Add extra items to this ongoing order (same bill, later round) ----
+    const [extrasOpen, setExtrasOpen] = useState(false);
+    const [extrasQty, setExtrasQty] = useState({});
+    const [extrasNote, setExtrasNote] = useState('');
+    const [extrasBusy, setExtrasBusy] = useState(false);
+    const [extrasError, setExtrasError] = useState('');
+
+    const extrasMenu = useMemo(() => {
+        const flat = [];
+        (tenant?.menu || []).forEach((item) => {
+            if (item.is_available === false || item.show_on_microsite === false) return;
+            const price = Number(item.effective_price !== undefined ? item.effective_price : item.price) || 0;
+            if (!(price > 0)) return;
+            flat.push({
+                id: item.id || null,
+                title: item.name || item.title || 'Menu item',
+                price,
+                cost_price: Number(item.cost_price) || 0,
+                cogs_percent: Number(item.cogs_percent) || 0,
+                commission_percent: Number(item.commission_percent) || 0,
+                category: item.category || '',
+            });
+        });
+        return flat;
+    }, [tenant]);
+
+    const extrasTotal = useMemo(
+        () => extrasMenu.reduce((sum, item) => sum + (Number(extrasQty[item.title] || 0) * item.price), 0),
+        [extrasMenu, extrasQty]
+    );
+
+    const liveOrderStatus = String(orderSuccess?.orderStatus || '').toLowerCase();
+    const livePaymentStatus = String(orderSuccess?.paymentStatus || '').toLowerCase();
+    const isDineOrPickup = ['dine in', 'dine-in', 'pickup', 'takeaway'].includes(String(orderSuccess?.diningOption || '').toLowerCase())
+        || Boolean(orderSuccess?.tableNumber);
+    const canAddExtras = isDineOrPickup
+        && !['cancelled', 'voided', 'completed'].includes(liveOrderStatus)
+        && extrasMenu.length > 0;
+
+    const submitExtras = async () => {
+        const chosen = extrasMenu.filter((item) => Number(extrasQty[item.title] || 0) > 0);
+        if (!chosen.length || extrasBusy) return;
+        setExtrasBusy(true);
+        setExtrasError('');
+        try {
+            // Re-read the live order so totals/settlement state are current.
+            const { data: fresh, error: freshErr } = await supabase
+                .from('pos_orders')
+                .select('id,total_amount,amount_paid,status,payment_status,notes,payment_provider,pos_order_items(id,item_name)')
+                .eq('id', orderSuccess.orderId)
+                .maybeSingle();
+            if (freshErr) throw freshErr;
+            if (!fresh) throw new Error('This order could not be found anymore.');
+            const freshStatus = String(fresh.status || '').toLowerCase();
+            if (['cancelled', 'voided', 'completed'].includes(freshStatus)) {
+                throw new Error('This order is already closed — please ask our team to add items at the counter.');
+            }
+
+            const summary = chosen.map((item) => `${extrasQty[item.title]}x ${item.title}`).join(', ');
+            const stamp = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+            const roundLabel = `Added later · ${stamp}${extrasNote.trim() ? ` · ${extrasNote.trim()}` : ''}`;
+
+            const payloads = chosen.map((item) => ({
+                order_id: fresh.id,
+                item_name: item.title,
+                ...(item.id ? { menu_item_id: item.id } : {}),
+                quantity: Number(extrasQty[item.title] || 0),
+                price: item.price,
+                instructions: roundLabel,
+                status: 'Pending',
+                cost_price: item.cost_price,
+                cogs_percent: item.cogs_percent,
+                commission_percent: item.commission_percent,
+            }));
+
+            const { error: itemsErr } = await supabase.from('pos_order_items').insert(payloads);
+            if (itemsErr) throw itemsErr;
+
+            const extrasSum = chosen.reduce((s, item) => s + (Number(extrasQty[item.title] || 0) * item.price), 0);
+            const newTotal = Number(fresh.total_amount || 0) + extrasSum;
+            const alreadyPaid = Number(fresh.amount_paid || 0);
+            const wasPaid = String(fresh.payment_status || '').toLowerCase() === 'paid';
+            const auditLine = `\n[Added later ${stamp}: ${summary} (+${currency} ${extrasSum.toLocaleString()})]`;
+            const patch = {
+                total_amount: newTotal,
+                notes: `${fresh.notes || ''}${auditLine}`,
+            };
+            // Reopen the kitchen ticket if it had moved past cooking.
+            if (['ready', 'completed'].includes(freshStatus)) patch.status = 'Preparing';
+            // Settled bill + new items = balance due again (amount_paid preserved).
+            if (wasPaid) patch.payment_status = 'Pending';
+
+            const { error: updErr } = await supabase.from('pos_orders').update(patch).eq('id', fresh.id);
+            if (updErr) throw updErr;
+
+            setOrderSuccess((prev) => prev ? ({
+                ...prev,
+                total: newTotal,
+                amountPaid: alreadyPaid,
+                orderStatus: patch.status || prev.orderStatus,
+                paymentStatus: patch.payment_status || prev.paymentStatus,
+                liveNotes: patch.notes,
+                stage: prev.stage,
+            }) : null);
+            setExtrasQty({});
+            setExtrasNote('');
+            setExtrasOpen(false);
+        } catch (e) {
+            console.error('Add extras failed:', e);
+            setExtrasError(e.message || 'Could not add those items. Please try again or ask our team at the counter.');
+        } finally {
+            setExtrasBusy(false);
         }
     };
 
@@ -667,6 +806,47 @@ const MicrositeOrderSuccessModal = ({ orderSuccess, setOrderSuccess, whatsappSet
                             </div>
                         </div>
 
+                        {/* Standing order: what is on this bill right now (live) */}
+                        {Array.isArray(orderSuccess.liveItems) && orderSuccess.liveItems.length > 0 && (
+                            <div className="bg-gray-50 border border-gray-200 rounded-2xl p-4 text-left space-y-1.5">
+                                <div className="flex items-center justify-between">
+                                    <span className="text-[10px] font-black uppercase text-gray-500 tracking-widest">Your order so far</span>
+                                    {orderSuccess.tableNumber && <span className="text-[10px] font-black bg-black text-white px-2 py-0.5 rounded-full">Table {orderSuccess.tableNumber}</span>}
+                                </div>
+                                {orderSuccess.liveItems.filter((i) => String(i.item_name || '') !== 'Delivery Fee').map((i, idx) => (
+                                    <div key={i.id || idx} className="flex justify-between items-center text-xs">
+                                        <span className="font-bold text-gray-800">
+                                            {Number(i.quantity || 0)}x {i.item_name}
+                                            {String(i.instructions || '').startsWith('Added later') && (
+                                                <span className="ml-1.5 text-[9px] font-black bg-amber-100 text-amber-800 border border-amber-300 px-1.5 py-px rounded-full uppercase">added later</span>
+                                            )}
+                                        </span>
+                                        <span className="font-mono font-bold text-gray-700">{currency} {(Number(i.quantity || 0) * Number(i.price || 0)).toLocaleString()}</span>
+                                    </div>
+                                ))}
+                                <div className="border-t border-gray-200 pt-1.5 flex justify-between items-center text-xs">
+                                    <span className="font-black text-gray-900">Bill total</span>
+                                    <span className="font-mono font-black text-black">{currency} {Number(orderSuccess.total || 0).toLocaleString()}</span>
+                                </div>
+                                {Number(orderSuccess.amountPaid || 0) > 0 && Number(orderSuccess.amountPaid || 0) < Number(orderSuccess.total || 0) && (
+                                    <p className="text-[11px] font-bold text-amber-700">
+                                        Paid {currency} {Number(orderSuccess.amountPaid).toLocaleString()} · balance {currency} {Math.max(0, Number(orderSuccess.total || 0) - Number(orderSuccess.amountPaid || 0)).toLocaleString()} at the counter
+                                    </p>
+                                )}
+                            </div>
+                        )}
+
+                        {/* Add more items to this ongoing order (dine-in / pickup tabs) */}
+                        {canAddExtras && (
+                            <button
+                                type="button"
+                                onClick={() => { setExtrasOpen(true); setExtrasError(''); }}
+                                className="w-full py-4 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs uppercase tracking-wider rounded-xl transition-all shadow-lg cursor-pointer"
+                            >
+                                ➕ Add more items to this order
+                            </button>
+                        )}
+
                         {/* Push opt-in at the highest-intent moment (order just confirmed) */}
                         <CustomerPushOptIn
                           variant="order"
@@ -714,6 +894,87 @@ const MicrositeOrderSuccessModal = ({ orderSuccess, setOrderSuccess, whatsappSet
                     </div>
                 )}
             </motion.div>
+
+            {/* ADD MORE ITEMS SHEET — appends to the same ongoing order */}
+            {extrasOpen && (
+                <div className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={() => { if (!extrasBusy) setExtrasOpen(false); }}>
+                    <motion.div
+                        initial={{ opacity: 0, y: 30 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        onClick={(e) => e.stopPropagation()}
+                        className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl max-h-[88vh] flex flex-col text-gray-900 shadow-2xl overflow-hidden"
+                    >
+                        <div className="px-5 pt-5 pb-3 border-b border-gray-100 flex items-start justify-between gap-3">
+                            <div className="text-left">
+                                <p className="text-[10px] font-black uppercase tracking-widest text-emerald-700">Order #{orderSuccess.ticketNumber}{orderSuccess.tableNumber ? ` · Table ${orderSuccess.tableNumber}` : ''}</p>
+                                <h3 className="text-lg font-black text-gray-950 leading-tight">Add more items</h3>
+                                <p className="text-[11px] text-gray-500 mt-0.5">They go on this same bill and straight to the kitchen.</p>
+                            </div>
+                            <button type="button" disabled={extrasBusy} onClick={() => setExtrasOpen(false)} className="p-1.5 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-600 cursor-pointer">
+                                <X size={16} />
+                            </button>
+                        </div>
+
+                        <div className="flex-1 overflow-y-auto px-5 py-3 space-y-1.5">
+                            {extrasMenu.map((item) => {
+                                const qty = Number(extrasQty[item.title] || 0);
+                                return (
+                                    <div key={item.title} className="flex items-center justify-between gap-2 py-2 border-b border-gray-50">
+                                        <div className="min-w-0 text-left">
+                                            <p className="text-xs font-bold text-gray-900 truncate">{item.title}</p>
+                                            <p className="text-[11px] text-gray-500 font-mono">{currency} {item.price.toLocaleString()}</p>
+                                        </div>
+                                        <div className="flex items-center gap-1.5 shrink-0">
+                                            {qty > 0 && (
+                                                <>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setExtrasQty((q) => ({ ...q, [item.title]: Math.max(0, qty - 1) }))}
+                                                        className="w-7 h-7 rounded-full border border-gray-200 bg-white text-gray-700 flex items-center justify-center cursor-pointer"
+                                                    >
+                                                        −
+                                                    </button>
+                                                    <span className="w-5 text-center text-xs font-black">{qty}</span>
+                                                </>
+                                            )}
+                                            <button
+                                                type="button"
+                                                onClick={() => setExtrasQty((q) => ({ ...q, [item.title]: qty + 1 }))}
+                                                className="w-7 h-7 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center cursor-pointer"
+                                            >
+                                                +
+                                            </button>
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+
+                        <div className="px-5 py-4 border-t border-gray-100 space-y-2.5 bg-gray-50/70">
+                            <input
+                                type="text"
+                                value={extrasNote}
+                                onChange={(e) => setExtrasNote(e.target.value)}
+                                placeholder="Note (optional) — e.g. no onions, serve with mains"
+                                className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs text-gray-900 focus:outline-none focus:border-emerald-500"
+                            />
+                            {extrasError && <p className="text-[11px] font-bold text-rose-600 text-left">{extrasError}</p>}
+                            <div className="flex items-center justify-between text-sm">
+                                <span className="text-xs font-bold text-gray-500">Extra to pay now</span>
+                                <span className="font-mono font-black text-gray-950">{currency} {extrasTotal.toLocaleString()}</span>
+                            </div>
+                            <button
+                                type="button"
+                                disabled={extrasBusy || !(extrasTotal > 0)}
+                                onClick={submitExtras}
+                                className="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs uppercase tracking-wider disabled:opacity-40 cursor-pointer"
+                            >
+                                {extrasBusy ? 'Adding to order…' : `Add to order • ${currency} ${extrasTotal.toLocaleString()}`}
+                            </button>
+                        </div>
+                    </motion.div>
+                </div>
+            )}
         </div>
     );
 };
