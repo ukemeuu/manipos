@@ -297,7 +297,7 @@ Deno.serve(async (req) => {
       const staff = await assertTenantAdmin(caller, restaurantId);
       if (!staff) return json({ ok: false, error: 'Not authorised for this restaurant.' }, 403);
       const res = await rest(
-        `/payment_transactions?restaurant_id=eq.${encodeURIComponent(restaurantId)}&purpose=eq.order&status=eq.paid&share_status=eq.held&select=id,order_id,amount,currency,fee_amount,seller_share_amount,seller_share_currency,paid_at,created_at&order=created_at.desc&limit=50`,
+        `/payment_transactions?restaurant_id=eq.${encodeURIComponent(restaurantId)}&purpose=eq.order&status=eq.paid&share_status=eq.held&select=id,order_id,amount,currency,fee_amount,seller_share_amount,seller_share_currency,settlement_amount,settlement_currency,settlement_share_amount,paid_at,created_at&order=created_at.desc&limit=50`,
       );
       const rows = res.ok && Array.isArray(res.body) ? res.body : [];
       const orderIds = rows.map((r: any) => r.order_id).filter(Boolean);
@@ -322,6 +322,9 @@ Deno.serve(async (req) => {
           fee_amount: r.fee_amount,
           seller_share_amount: r.seller_share_amount,
           seller_share_currency: r.seller_share_currency,
+          settlement_amount: r.settlement_amount,
+          settlement_currency: r.settlement_currency,
+          settlement_share_amount: r.settlement_share_amount,
           paid_at: r.paid_at,
         })),
       });
@@ -339,9 +342,15 @@ Deno.serve(async (req) => {
       if (txn.share_status === 'released') return json({ ok: true, already: true, transfer_id: txn.share_transfer_id });
       const row = await getBachsAccountRow(String(txn.restaurant_id));
       if (!row?.bachs_account_id) return json({ ok: false, error: 'Restaurant has no Bachs account yet.' }, 409);
-      const share = Number(txn.seller_share_amount || 0);
+      // KES (and other MoMo currencies) settle converted to USD — balances
+      // only hold USD/NGN, so a KES transfer would fail. When settlement
+      // data exists, release the net settled share in that currency.
+      const settledShare = Number(txn.settlement_share_amount || 0);
+      const settledCurrency = String(txn.settlement_currency || '');
+      const useSettlement = settledShare > 0 && settledCurrency && settledCurrency !== String(txn.currency || '');
+      const share = useSettlement ? settledShare : Number(txn.seller_share_amount || 0);
       if (!(share > 0)) return json({ ok: false, error: 'No releasable share recorded for this order.' }, 409);
-      const currency = String(txn.seller_share_currency || txn.currency || 'KES');
+      const currency = useSettlement ? settledCurrency : String(txn.seller_share_currency || txn.currency || 'KES');
       const transfer = await bachs('/v1/transfers', {
         method: 'POST',
         idempotencyKey: `release-${orderId}`,
@@ -350,7 +359,7 @@ Deno.serve(async (req) => {
           amount: share.toFixed(2),
           currency,
           description: `ManiPOS microsite order share ${orderId}`,
-          metadata: { order_id: orderId, payment_transaction_id: txn.id },
+          metadata: { order_id: orderId, payment_transaction_id: txn.id, kes_share: txn.seller_share_amount ?? null, kes_currency: txn.currency ?? null },
         },
       });
       if (!transfer.ok) return json({ ok: false, error: bachsError(transfer), bachs_status: transfer.status }, 502);
@@ -380,15 +389,21 @@ Deno.serve(async (req) => {
 
       let clawback: string = 'not_needed';
       const row = await getBachsAccountRow(String(txn.restaurant_id));
-      if (txn.share_status === 'released' && row?.bachs_account_id && Number(txn.seller_share_amount || 0) > 0) {
+      // Claw back in the currency the share was actually released in.
+      const settledShare = Number(txn.settlement_share_amount || 0);
+      const settledCurrency = String(txn.settlement_currency || '');
+      const useSettlementClawback = settledShare > 0 && settledCurrency && settledCurrency !== String(txn.currency || '');
+      const clawAmount = useSettlementClawback ? settledShare : Number(txn.seller_share_amount || 0);
+      const clawCurrency = useSettlementClawback ? settledCurrency : String(txn.seller_share_currency || txn.currency || 'KES');
+      if (txn.share_status === 'released' && row?.bachs_account_id && clawAmount > 0) {
         const back = await bachs('/v1/transfers', {
           method: 'POST',
           accountId: row.bachs_account_id,
           idempotencyKey: `clawback-${orderId}`,
           body: {
             destination: 'self',
-            amount: Number(txn.seller_share_amount).toFixed(2),
-            currency: String(txn.seller_share_currency || txn.currency || 'KES'),
+            amount: clawAmount.toFixed(2),
+            currency: clawCurrency,
             description: `Refund clawback for order ${orderId}`,
             metadata: { order_id: orderId },
           },

@@ -248,8 +248,14 @@ async function handlePaid(txn: any, data: any) {
   const feeObj = src.fees && typeof src.fees === 'object' ? src.fees : null;
   const feeAmount = Number(feeObj?.amount ?? src.fee_amount ?? src.fees_amount ?? data?.fee_amount ?? 0) || 0;
   const feeCurrency = String(feeObj?.currency || src.fee_currency || data?.fee_currency || txn.currency || 'KES');
-  const amountPaid = Number(src.amount ?? data?.amount ?? txn.amount) || 0;
+  const amountPaid = Number(src.amount_paid ?? src.amount ?? data?.amount ?? txn.amount) || 0;
   const expected = Number(txn.amount || 0);
+  // KES collections settle converted (USD): payment carries
+  // settlement_amount/settlement_currency (+ fee_usd). Record them so the
+  // restaurant share release transfers in the settlement currency.
+  const settlementAmount = Number(src.settlement_amount ?? data?.settlement_amount ?? 0) || null;
+  const settlementCurrency = String(src.settlement_currency || data?.settlement_currency || '');
+  const feeUsd = Number(src.fee_usd ?? 0) || 0;
 
   if (expected > 0 && amountPaid + 0.01 < expected) {
     await patchTxn(txn.id, {
@@ -274,12 +280,19 @@ async function handlePaid(txn: any, data: any) {
     raw_payment: src,
     paid_at: new Date().toISOString(),
   };
+  if (settlementAmount) patch.settlement_amount = settlementAmount;
+  if (settlementCurrency) patch.settlement_currency = settlementCurrency;
 
   if (txn.purpose === 'order') {
     const share = feeCurrency === txn.currency ? Math.max(0, amountPaid - feeAmount) : amountPaid;
     patch.seller_share_amount = share;
     patch.seller_share_currency = txn.currency;
     patch.share_status = 'held';
+    if (settlementCurrency && settlementAmount) {
+      // Net settled share (what actually landed in the platform balance).
+      const feeInSettlement = settlementCurrency === 'USD' && feeUsd > 0 ? feeUsd : 0;
+      patch.settlement_share_amount = Math.max(0, settlementAmount - feeInSettlement);
+    }
     await patchTxn(txn.id, patch);
     if (txn.order_id) {
       await rest(`/pos_orders?id=eq.${encodeURIComponent(txn.order_id)}`, {
