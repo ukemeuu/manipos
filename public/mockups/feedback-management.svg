@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" font-family="Inter, Arial, sans-serif">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b1220"/><stop offset="1" stop-color="#111827"/></linearGradient>
+  </defs>
+  <rect width="1200" height="760" rx="28" fill="url(#bg)"/>
+  <rect width="1200" height="64" fill="#0f172a"/>
+  <circle cx="34" cy="32" r="7" fill="#ef4444"/><circle cx="58" cy="32" r="7" fill="#f59e0b"/><circle cx="82" cy="32" r="7" fill="#22c55e"/>
+  <text x="120" y="39" fill="#94a3b8" font-size="19" font-weight="700">ManiPOS · Feedback &amp; Questionnaires</text>
+  <text x="44" y="122" fill="#ffffff" font-size="34" font-weight="900">Hear every guest — instantly</text>
+  <text x="44" y="156" fill="#94a3b8" font-size="18" font-weight="600">QR feedback forms, custom questionnaires and alerts to your managers</text>
+
+  <rect x="44" y="190" width="380" height="522" rx="22" fill="#0d1626" stroke="#1e293b" stroke-width="2"/>
+  <text x="72" y="236" fill="#fbbf24" font-size="15" font-weight="800" letter-spacing="1.5">GUEST FEEDBACK FORM</text>
+  <text x="72" y="278" fill="#ffffff" font-size="23" font-weight="900">How was your meal today?</text>
+  <g font-size="32" fill="#fbbf24">
+    <text x="76" y="332">★</text><text x="124" y="332">★</text><text x="172" y="332">★</text><text x="220" y="332">★</text><text x="268" y="332">★</text>
+  </g>
+  <text x="76" y="370" fill="#4ade80" font-size="15" font-weight="800">Excellent!</text>
+  <rect x="72" y="396" width="324" height="56" rx="12" fill="#111c30" stroke="#1e293b" stroke-width="1.5"/>
+  <text x="92" y="430" fill="#64748b" font-size="15" font-weight="600">What did you love or how can we improve?</text>
+  <rect x="72" y="472" width="324" height="50" rx="12" fill="#fbbf24"/>
+  <text x="234" y="503" text-anchor="middle" fill="#111827" font-size="16" font-weight="900">Submit feedback</text>
+  <rect x="72" y="548" width="324" height="136" rx="16" fill="#111c30" stroke="#1e293b" stroke-width="1.5"/>
+  <rect x="96" y="572" width="92" height="92" rx="10" fill="#ffffff"/>
+  <g fill="#0b1220">
+    <rect x="106" y="582" width="20" height="20"/><rect x="130" y="582" width="20" height="20"/><rect x="158" y="582" width="20" height="20"/>
+    <rect x="106" y="606" width="20" height="20"/><rect x="158" y="606" width="20" height="20"/>
+    <rect x="106" y="634" width="20" height="20"/><rect x="130" y="634" width="20" height="20"/><rect x="158" y="634" width="20" height="20"/>
+  </g>
+  <text x="208" y="604" fill="#ffffff" font-size="16" font-weight="900">Scan QR to rate</text>
+  <text x="208" y="628" fill="#94a3b8" font-size="14" font-weight="600">Tables · receipts ·</text>
+  <text x="208" y="648" fill="#94a3b8" font-size="14" font-weight="600">delivery bags</text>
+
+  <rect x="452" y="190" width="704" height="250" rx="22" fill="#111c30" stroke="#1e293b" stroke-width="2"/>
+  <text x="480" y="232" fill="#94a3b8" font-size="15" font-weight="800" letter-spacing="1.5">LATEST RESPONSES</text>
+  <g font-size="17" font-weight="700">
+    <rect x="480" y="252" width="648" height="54" rx="12" fill="#0d1626"/>
+    <text x="502" y="285" fill="#fbbf24">★★★★★</text>
+    <text x="600" y="285" fill="#e2e8f0">“Jollof was perfect — fast delivery!”</text>
+    <text x="1070" y="285" fill="#4ade80" font-size="14">New</text>
+
+    <rect x="480" y="314" width="648" height="54" rx="12" fill="#0d1626"/>
+    <text x="502" y="347" fill="#fbbf24">★★★★☆</text>
+    <text x="600" y="347" fill="#e2e8f0">“Great food, table service was quick.”</text>
+    <text x="1070" y="347" fill="#94a3b8" font-size="14">Read</text>
+
+    <rect x="480" y="376" width="648" height="46" rx="12" fill="#0d1626"/>
+    <text x="502" y="405" fill="#fbbf24">★★★★★</text>
+    <text x="600" y="405" fill="#e2e8f0">“Best Nigerian food in Nairobi.”</text>
+    <text x="1070" y="405" fill="#94a3b8" font-size="14">Read</text>
+  </g>
+
+  <rect x="452" y="462" width="340" height="250" rx="22" fill="#111c30" stroke="#1e293b" stroke-width="2"/>
+  <text x="480" y="504" fill="#38bdf8" font-size="15" font-weight="800" letter-spacing="1.5">QUESTIONNAIRE BUILDER</text>
+  <g font-size="16" font-weight="700" fill="#e2e8f0">
+    <text x="480" y="546">1 · How was your food? ★★★★★</text>
+    <text x="480" y="586">2 · How was our service? ★★★★★</text>
+    <text x="480" y="626">3 · Would you recommend us? Yes/No</text>
+    <text x="480" y="666">4 · Anything we can improve? ✎</text>
+  </g>
+  <rect x="480" y="680" width="150" height="26" rx="8" fill="#38bdf8" opacity="0.16"/>
+
+  <rect x="816" y="462" width="340" height="250" rx="22" fill="#111c30" stroke="#1e293b" stroke-width="2"/>
+  <text x="844" y="504" fill="#4ade80" font-size="15" font-weight="800" letter-spacing="1.5">INSTANT ALERTS</text>
+  <text x="844" y="548" fill="#ffffff" font-size="20" font-weight="900">New 5★ feedback</text>
+  <text x="844" y="580" fill="#94a3b8" font-size="15" font-weight="600">Sent instantly to up to 3</text>
+  <text x="844" y="602" fill="#94a3b8" font-size="15" font-weight="600">manager emails + dashboard</text>
+  <rect x="844" y="628" width="220" height="40" rx="10" fill="#22c55e" opacity="0.16"/>
+  <text x="866" y="654" fill="#4ade80" font-size="15" font-weight="800">Email delivered · just now</text>
+</svg>

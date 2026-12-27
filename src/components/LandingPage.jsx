@@ -369,20 +369,52 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
       points: ['Live KDS ticket streaming', 'Loud native Android & iOS order ringing', 'Auto-print KOT & receipt on Accept', 'Multi-brand digital menus']
     },
     {
+      label: 'Payments & Delivery',
+      icon: <Zap size={18} />,
+      image: '/mockups/payments-delivery.svg',
+      title: 'M-Pesa, Paystack & Every Delivery Channel',
+      desc: 'Let guests pay directly to your Paybill, Till or Send Money number, or through ManiPOS Paystack online checkout. Delivery orders from Glovo, Uber Eats and Bolt Food land in the same queue.',
+      points: ['Paybill, Till, Send Money & STK Push', 'Paystack online M-Pesa & card checkout', 'Glovo, Uber Eats, Bolt Food & WhatsApp orders', 'Payment rules configurable per restaurant']
+    },
+    {
+      label: 'Staff Management',
+      icon: <Users size={18} />,
+      image: '/mockups/staff-hr.svg',
+      title: 'HR, Staff Self-Service & Shift Control',
+      desc: 'Manage your whole team from one place: staff request leave, salary advances, loans and overtime from their phone while managers approve or decline with automatic email notifications and decision letters.',
+      points: ['Leave, advances, loans & overtime approvals', 'Staff portal with self-service requests', 'Per-tenant HR policies & document expiry alerts', 'Role permissions, shift dashboards & staff ID cards']
+    },
+    {
+      label: 'Inventory Management',
+      icon: <Layers size={18} />,
+      image: '/mockups/inventory-erp.svg',
+      title: 'Inventory ERP, Recipes & True Food Costing',
+      desc: 'Track every ingredient from supplier delivery to the plate. Recipes calculate plate cost and food cost %, while daily closing stock, usage tracking, waste logs and supplier POs stop stock loss.',
+      points: ['Recipes, COGS & food cost percentage', 'Daily closing stock & usage tracker', 'Purchase orders, suppliers & reorder templates', 'Waste logs, transfers & stock counts']
+    },
+    {
+      label: 'Feedback Management',
+      icon: <Star size={18} />,
+      image: '/mockups/feedback-management.svg',
+      title: 'Guest Feedback, Questionnaires & Instant Alerts',
+      desc: 'Collect feedback through QR codes on tables, receipts and delivery bags, or build custom Typeform-style questionnaires. New responses trigger instant email alerts to up to 3 managers.',
+      points: ['QR feedback forms & order-history ratings', 'Custom questionnaire builder & share links', 'Instant alerts to 3 manager emails', 'Responses dashboard, trends & CSV export']
+    },
+    {
       label: 'Profit & Costing',
       icon: <BarChart3 size={18} />,
       image: '/mockups/laptop-dashboard.png',
       title: 'Executive Dashboard, Commissions & COGS Tracking',
       desc: 'Track real-time sales, per-brand channel commissions, payment fees, 16% VAT, and ideal food cost from any browser — with manager approval on returned orders.',
-      points: ['Per-brand channel & payment commissions', 'Menu Builder bulk & item food cost (COGS)', 'Inventory ERP, recipes & supplier P&L', 'Admin/Manager approval for order returns']
+      points: ['Per-brand channel & payment commissions', 'Menu Builder bulk & item food cost (COGS)', 'Inventory ERP, recipes & supplier P&L', 'Branded daily, weekly & monthly reports']
     },
     {
       label: 'Waiter & Invoices',
       icon: <Tablet size={18} />,
       image: '/mockups/waiter-tablet.png',
-      title: 'Waiter App, HR, Guest Feedback & Trader Invoices',
-      desc: 'Waiters get tableside ordering and their own shift breakdown dashboard. Plus HR & staff self-service, Guest CRM, Feedback questionnaires, and standalone Supplier Invoices at manipos.com/#/invoices.',
-      points: ['Cashier & Waiter personal shift dashboard', 'Floor map with live table status', 'HR: leave, advances, loans & overtime', 'Guest CRM, QR feedback & Trader Invoices']
+      title: 'Waiter App, Tableside Ordering & Trader Invoices',
+      desc: 'Waiters get tableside ordering and their own shift breakdown dashboard. Guests can add extra items to an ongoing dine-in order, and standalone Supplier Invoices live at manipos.com/#/invoices.',
+      points: ['Cashier & Waiter personal shift dashboard', 'Floor map with live table status', 'Guest QR ordering & add-to-order extras', 'Standalone Supplier Invoices & Receipts']
     },
   ];
 

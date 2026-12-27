@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" font-family="Inter, Arial, sans-serif">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b1220"/><stop offset="1" stop-color="#111827"/></linearGradient>
+  </defs>
+  <rect width="1200" height="760" rx="28" fill="url(#bg)"/>
+  <rect width="1200" height="64" fill="#0f172a"/>
+  <circle cx="34" cy="32" r="7" fill="#ef4444"/><circle cx="58" cy="32" r="7" fill="#f59e0b"/><circle cx="82" cy="32" r="7" fill="#22c55e"/>
+  <text x="120" y="39" fill="#94a3b8" font-size="19" font-weight="700">ManiPOS · HR &amp; Staff Portal</text>
+  <text x="44" y="122" fill="#ffffff" font-size="34" font-weight="900">Your team, managed in one place</text>
+  <text x="44" y="156" fill="#94a3b8" font-size="18" font-weight="600">Leave, salary advances, loans, overtime, staff profiles &amp; ID cards</text>
+
+  <rect x="44" y="190" width="290" height="522" rx="22" fill="#0d1626" stroke="#1e293b" stroke-width="2"/>
+  <circle cx="112" cy="258" r="36" fill="#f59e0b"/>
+  <text x="112" y="268" text-anchor="middle" fill="#111827" font-size="26" font-weight="900">JM</text>
+  <text x="164" y="252" fill="#ffffff" font-size="19" font-weight="900">Jane Muthoni</text>
+  <text x="164" y="278" fill="#94a3b8" font-size="15" font-weight="600">Shift Supervisor</text>
+  <rect x="68" y="318" width="242" height="44" rx="10" fill="#fbbf24"/>
+  <text x="88" y="346" fill="#111827" font-size="16" font-weight="800">My Requests</text>
+  <text x="88" y="398" fill="#94a3b8" font-size="16" font-weight="700">Leave Balance</text>
+  <text x="88" y="430" fill="#94a3b8" font-size="16" font-weight="700">Salary Advance</text>
+  <text x="88" y="462" fill="#94a3b8" font-size="16" font-weight="700">Loans</text>
+  <text x="88" y="494" fill="#94a3b8" font-size="16" font-weight="700">Overtime</text>
+  <text x="88" y="526" fill="#94a3b8" font-size="16" font-weight="700">Staff ID Card</text>
+
+  <rect x="362" y="190" width="794" height="118" rx="20" fill="#111c30" stroke="#1e293b" stroke-width="2"/>
+  <text x="388" y="232" fill="#fbbf24" font-size="15" font-weight="800" letter-spacing="1.5">PENDING APPROVALS</text>
+  <text x="388" y="268" fill="#ffffff" font-size="20" font-weight="800">Annual Leave · 4 days · 12–15 Jan</text>
+  <rect x="948" y="240" width="86" height="38" rx="10" fill="#22c55e"/>
+  <text x="991" y="265" text-anchor="middle" fill="#052e16" font-size="15" font-weight="900">Approve</text>
+  <rect x="1044" y="240" width="86" height="38" rx="10" fill="#1e293b"/>
+  <text x="1087" y="265" text-anchor="middle" fill="#fca5a5" font-size="15" font-weight="800">Decline</text>
+
+  <rect x="362" y="326" width="794" height="118" rx="20" fill="#111c30" stroke="#1e293b" stroke-width="2"/>
+  <text x="388" y="368" fill="#38bdf8" font-size="15" font-weight="800" letter-spacing="1.5">SALARY ADVANCE REQUEST</text>
+  <text x="388" y="404" fill="#ffffff" font-size="20" font-weight="800">KES 10,000 · Repay in 2 cycles</text>
+  <rect x="948" y="376" width="86" height="38" rx="10" fill="#22c55e"/>
+  <text x="991" y="401" text-anchor="middle" fill="#052e16" font-size="15" font-weight="900">Approve</text>
+  <rect x="1044" y="376" width="86" height="38" rx="10" fill="#1e293b"/>
+  <text x="1087" y="401" text-anchor="middle" fill="#fca5a5" font-size="15" font-weight="800">Decline</text>
+
+  <rect x="362" y="462" width="386" height="250" rx="20" fill="#111c30" stroke="#1e293b" stroke-width="2"/>
+  <text x="388" y="504" fill="#94a3b8" font-size="15" font-weight="800" letter-spacing="1.5">POLICIES</text>
+  <g font-size="17" font-weight="700" fill="#e2e8f0">
+    <text x="388" y="544">Annual leave: 21 days</text>
+    <text x="388" y="578">Sick leave: 15 days</text>
+    <text x="388" y="612">Doctor's note after 2 days</text>
+    <text x="388" y="646">Loan eligibility: 12 months</text>
+  </g>
+  <rect x="388" y="666" width="160" height="30" rx="8" fill="#22c55e" opacity="0.15"/>
+  <text x="406" y="686" fill="#4ade80" font-size="14" font-weight="800">Auto decision letters</text>
+
+  <rect x="770" y="462" width="386" height="250" rx="20" fill="#111c30" stroke="#1e293b" stroke-width="2"/>
+  <text x="796" y="504" fill="#94a3b8" font-size="15" font-weight="800" letter-spacing="1.5">STAFF ID CARD</text>
+  <rect x="808" y="526" width="310" height="150" rx="14" fill="#fbbf24"/>
+  <rect x="824" y="546" width="40" height="40" rx="8" fill="#0b1220"/>
+  <text x="876" y="566" fill="#0b1220" font-size="13" font-weight="900">PEPPER TRIBE LTD</text>
+  <text x="876" y="584" fill="#0b1220" font-size="10" font-weight="700">MANIPOS</text>
+  <text x="824" y="622" fill="#0b1220" font-size="16" font-weight="900">JANE MUTHONI</text>
+  <text x="824" y="642" fill="#3f2d06" font-size="11" font-weight="800">SHIFT SUPERVISOR</text>
+  <text x="824" y="660" fill="#3f2d06" font-size="10" font-weight="700">STAFF · ID: K9F3A2C1 · EMPLOYED SINCE 2024</text>
+</svg>
