@@ -14,6 +14,9 @@ import {
   Check,
   Link2,
   Users,
+  QrCode,
+  Printer,
+  X,
 } from 'lucide-react';
 import { supabase, setTenantContext } from '../../lib/supabase';
 
@@ -60,6 +63,53 @@ export function QuestionnaireAdminView({
   const [selectedFormId, setSelectedFormId] = useState('');
   const [expandedResponseId, setExpandedResponseId] = useState(null);
   const [draft, setDraft] = useState(null);
+  const [qrForm, setQrForm] = useState(null);
+
+  const qrImgUrl = (url, size = '360x360') =>
+    `https://api.qrserver.com/v1/create-qr-code/?size=${size}&margin=12&data=${encodeURIComponent(url || '')}`;
+
+  const downloadQrPng = async (form) => {
+    if (!form) return;
+    try {
+      const res = await fetch(qrImgUrl(formLink(form), '900x900'));
+      const blob = await res.blob();
+      const objUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = objUrl;
+      a.download = `${slugify(form.title || 'feedback')}-qr.png`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(objUrl);
+      setNotice('QR code downloaded.');
+    } catch (err) {
+      setNotice('Could not download the QR code. Long-press the image to save it instead.');
+    }
+  };
+
+  const printQr = (form) => {
+    if (!form) return;
+    const url = formLink(form);
+    const win = window.open('', '_blank', 'width=640,height=760');
+    if (!win) return;
+    win.document.write(`<!doctype html><html><head><title>${form.title} — QR</title>
+      <style>
+        body{margin:0;font-family:Inter,Arial,sans-serif;background:#fff;color:#111;display:flex;align-items:center;justify-content:center;min-height:100vh}
+        .card{text-align:center;padding:48px 40px;max-width:480px}
+        h1{font-size:24px;font-weight:900;margin:0 0 6px;letter-spacing:-0.5px}
+        p{margin:0 0 22px;font-size:13px;color:#555;font-weight:600}
+        img{width:300px;height:300px;display:block;margin:0 auto 18px;border:1px solid #eee;border-radius:16px}
+        .url{font-size:11px;font-family:monospace;color:#444;word-break:break-all}
+        .brand{margin-top:26px;font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#f59e0b}
+      </style></head><body><div class="card">
+        <h1>${form.title.replace(/</g, '&lt;')}</h1>
+        <p>Scan with your phone camera to give us your feedback</p>
+        <img src="${qrImgUrl(url, '600x600')}" alt="QR code" onload="setTimeout(() => window.print(), 400)" />
+        <div class="url">${url.replace(/</g, '&lt;')}</div>
+        <div class="brand">${String(restaurantName || 'ManiPOS')}</div>
+      </div></body></html>`);
+    win.document.close();
+  };
 
   const actorName = staffUser?.name || 'Admin';
   const defaultAccent = settings?.brand_accent_color || '#F59E0B';
@@ -530,6 +580,7 @@ export function QuestionnaireAdminView({
               </p>
               <div className="flex items-center gap-1.5 mt-3" onClick={(e) => e.stopPropagation()}>
                 <button type="button" onClick={() => copyText(formLink(form), 'Form link')} className="px-2.5 py-1.5 rounded-lg bg-slate-900 text-white text-[11px] font-bold flex items-center gap-1"><Link2 size={12} /> Copy link</button>
+                <button type="button" onClick={() => { setSelectedFormId(form.id); setQrForm(form); }} className="px-2.5 py-1.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 text-[11px] font-bold flex items-center gap-1 hover:bg-amber-100"><QrCode size={12} /> QR</button>
                 <button type="button" onClick={() => { setSelectedFormId(form.id); setDraft({ ...form, questions: (form.questions || []).map((q) => ({ ...q })) }); }} className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-[11px] font-bold hover:bg-slate-50">Edit</button>
                 <button type="button" onClick={() => toggleActive(form)} className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-[11px] font-bold hover:bg-slate-50">{form.is_active === false ? 'Turn on' : 'Turn off'}</button>
                 <button type="button" onClick={() => deleteForm(form)} className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50" title="Delete"><Trash2 size={13} /></button>
@@ -557,7 +608,10 @@ export function QuestionnaireAdminView({
                     <Copy size={14} /> Copy link
                   </button>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+                  <button type="button" onClick={() => setQrForm(selectedForm)} className="px-4 py-3 rounded-xl bg-amber-400 text-black text-xs font-black flex items-center justify-center gap-1.5">
+                    <QrCode size={14} /> QR code
+                  </button>
                   <button type="button" onClick={sendEmailBroadcast} disabled={saving} className="px-4 py-3 rounded-xl bg-white text-black text-xs font-black flex items-center justify-center gap-1.5 disabled:opacity-50">
                     <Mail size={14} /> Email staff ({staffList.filter((s) => s.active !== false && s.email).length})
                   </button>
@@ -642,6 +696,39 @@ export function QuestionnaireAdminView({
           )}
         </div>
       </div>
+
+      {/* QR CODE MODAL */}
+      {qrForm && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setQrForm(null)}>
+          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl text-center space-y-4" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-3">
+              <div className="text-left">
+                <p className="text-[10px] font-black uppercase tracking-widest text-amber-600">Scan to open</p>
+                <h4 className="text-base font-black text-slate-900 leading-tight">{qrForm.title}</h4>
+              </div>
+              <button type="button" onClick={() => setQrForm(null)} className="p-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600">
+                <X size={15} />
+              </button>
+            </div>
+            <div className="mx-auto w-56 h-56 rounded-2xl border border-slate-200 bg-white p-2 flex items-center justify-center">
+              <img src={qrImgUrl(formLink(qrForm), '420x420')} alt={`${qrForm.title} QR code`} className="w-full h-full object-contain" />
+            </div>
+            <p className="text-[11px] font-mono text-slate-500 break-all bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">{formLink(qrForm)}</p>
+            <div className="grid grid-cols-3 gap-2">
+              <button type="button" onClick={() => downloadQrPng(qrForm)} className="px-3 py-2.5 rounded-xl bg-amber-400 text-black text-[11px] font-black flex items-center justify-center gap-1">
+                <Download size={13} /> PNG
+              </button>
+              <button type="button" onClick={() => printQr(qrForm)} className="px-3 py-2.5 rounded-xl bg-slate-900 text-white text-[11px] font-black flex items-center justify-center gap-1">
+                <Printer size={13} /> Print
+              </button>
+              <button type="button" onClick={() => copyText(formLink(qrForm), 'Form link')} className="px-3 py-2.5 rounded-xl border border-slate-200 text-slate-800 text-[11px] font-black flex items-center justify-center gap-1 hover:bg-slate-50">
+                <Copy size={13} /> Link
+              </button>
+            </div>
+            <p className="text-[11px] text-slate-400">Print it for tables, receipts, delivery bags or share the image on WhatsApp/socials.</p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
