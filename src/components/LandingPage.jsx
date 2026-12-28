@@ -399,7 +399,6 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
         'Request one of our couriers from POS',
         'Managed rider dispatch & Rider app',
         'Live customer tracking link',
-        'Address-based delivery fee',
         'Delivery fee shown as a line on receipts',
       ],
     },
