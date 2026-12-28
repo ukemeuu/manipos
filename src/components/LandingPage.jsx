@@ -1770,7 +1770,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
             <div className="flex items-center gap-4">
               <a href="?page=privacy" className="hover:text-white/60">Privacy</a>
               <a href="?page=terms" className="hover:text-white/60">Terms</a>
-              <a href="mailto:support@manipos.com" className="hover:text-white/60">support@manipos.com</a>
+              <a href="mailto:sales@manipos.com" className="hover:text-white/60">sales@manipos.com</a>
             </div>
           </div>
         </div>
