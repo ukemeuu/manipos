@@ -741,17 +741,21 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
             <div className="flex-1 space-y-7 text-left">
               <motion.div variants={fadeUp} className="inline-flex items-center gap-2 text-xs font-bold text-amber-400 bg-amber-400/10 border border-amber-400/20 px-4 py-2 rounded-full uppercase tracking-wider">
                 <Sparkles size={13} />
-                Cloud Restaurant POS System · Kenya &amp; East Africa
+                Cloud-Based POS &amp; Restaurant Management
               </motion.div>
 
               <motion.h1 variants={fadeUp} className="text-5xl sm:text-6xl lg:text-7xl font-black leading-[1.05] tracking-tight">
-                Restaurant POS System<br />
-                in <span className="text-amber-400">Kenya</span> &amp; <br />
-                East Africa.
+                Supercharge Your<br />
+                <span className="text-amber-400">Restaurant Operations</span><br />
+                &amp; Sales.
               </motion.h1>
 
+              <motion.p variants={fadeUp} className="-mt-4 text-sm sm:text-base font-black text-amber-400/90 uppercase tracking-[0.18em]">
+                Restaurant POS System in Kenya &amp; East Africa
+              </motion.p>
+
               <motion.p variants={fadeUp} className="text-white/60 text-lg leading-relaxed max-w-xl font-medium">
-                The cloud POS and restaurant management software for cafés, restaurants and cloud kitchens in Nairobi, Mombasa, Kisumu and across East Africa. Run billing, kitchen displays, online ordering, M-Pesa &amp; Paystack payments, inventory, HR and reports — all in real time.
+                A cloud-based POS and restaurant management software system that helps you grow your sales. Built for single outlets, multi-brand cloud kitchens, and multi-location dining groups to manage billing, kitchen displays, and guest menus in real time.
               </motion.p>
 
               <motion.div variants={fadeUp} className="flex flex-wrap gap-3">
