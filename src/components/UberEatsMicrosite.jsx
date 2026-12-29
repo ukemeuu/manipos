@@ -5,7 +5,7 @@ import {
     MapPin, ChevronRight, Check, AlertCircle, Sparkles,
     Share2, Info, Heart, ArrowLeft, Motorbike, UtensilsCrossed,
     SlidersHorizontal, Tag, Phone, User, Calendar, LogOut,
-    CheckCircle, Loader2, Copy
+    CheckCircle, Loader2, Copy, BellRing
 } from 'lucide-react';
 import { supabase, setTenantContext } from '../lib/supabase';
 import { initiateStkPush } from '../lib/mpesa';
@@ -333,6 +333,9 @@ const MicrositeOrderSuccessModal = ({ orderSuccess, setOrderSuccess, whatsappSet
     const [copiedDirect, setCopiedDirect] = useState(false);
     const [inputMpesaCode, setInputMpesaCode] = useState(orderSuccess?.mpesaCode || '');
     const [isUpdating, setIsUpdating] = useState(false);
+    const [serviceRequest, setServiceRequest] = useState(null);
+    const [serviceCallBusy, setServiceCallBusy] = useState(false);
+    const [serviceCallError, setServiceCallError] = useState('');
 
     const paybillNo = whatsappSettings?.paybill_number || tenant?.paybill || '';
     const accountNo = whatsappSettings?.account_number || tenant?.account || '';
@@ -352,7 +355,7 @@ const MicrositeOrderSuccessModal = ({ orderSuccess, setOrderSuccess, whatsappSet
             try {
                 const { data, error } = await supabase
                     .from('pos_orders')
-                    .select('id, status, payment_status, total_amount, amount_paid, table_number, dining_option, notes, pos_order_items(id, item_name, quantity, price, instructions, status, created_at)')
+                    .select('id, status, payment_status, total_amount, amount_paid, table_number, dining_option, notes, service_staff_name, pos_order_items(id, item_name, quantity, price, instructions, status, created_at)')
                     .eq('id', orderSuccess.orderId)
                     .maybeSingle();
 
@@ -368,6 +371,7 @@ const MicrositeOrderSuccessModal = ({ orderSuccess, setOrderSuccess, whatsappSet
                         paymentStatus: data.payment_status || prev.paymentStatus,
                         tableNumber: data.table_number ?? prev.tableNumber,
                         diningOption: data.dining_option || prev.diningOption,
+                        serviceStaffName: data.service_staff_name ?? prev.serviceStaffName,
                         liveItems: Array.isArray(data.pos_order_items) ? data.pos_order_items : prev.liveItems,
                         liveNotes: data.notes ?? prev.liveNotes,
                     }) : null);
@@ -436,6 +440,73 @@ const MicrositeOrderSuccessModal = ({ orderSuccess, setOrderSuccess, whatsappSet
             supabase.removeChannel(channel);
         };
     }, [orderSuccess?.orderId, setOrderSuccess]);
+
+    // Live status of the guest's "Call Service Team" request for this ongoing order.
+    useEffect(() => {
+        if (!orderSuccess?.orderId) return undefined;
+        let active = true;
+
+        const loadServiceRequest = async () => {
+            try {
+                const { data, error } = await supabase.rpc('guest_get_service_request', {
+                    p_order_id: orderSuccess.orderId,
+                });
+                if (!active || error) return;
+                const payload = typeof data === 'string' ? JSON.parse(data) : data;
+                const req = Array.isArray(payload) ? payload[0] : payload;
+                setServiceRequest(req && req.id ? req : null);
+            } catch (_) {
+                // Polling / realtime will retry automatically.
+            }
+        };
+
+        loadServiceRequest();
+        const pollInterval = setInterval(loadServiceRequest, 4000);
+        const channel = supabase
+            .channel(`microsite_service_request_${orderSuccess.orderId}`)
+            .on(
+                'postgres_changes',
+                { event: '*', schema: 'public', table: 'service_requests', filter: `order_id=eq.${orderSuccess.orderId}` },
+                () => loadServiceRequest()
+            )
+            .subscribe();
+
+        return () => {
+            active = false;
+            clearInterval(pollInterval);
+            supabase.removeChannel(channel);
+        };
+    }, [orderSuccess?.orderId]);
+
+    const handleCallServiceTeam = async () => {
+        if (!orderSuccess?.orderId || serviceCallBusy) return;
+        setServiceCallBusy(true);
+        setServiceCallError('');
+        try {
+            const { data, error } = await supabase.rpc('guest_call_service_team', {
+                p_order_id: orderSuccess.orderId,
+                p_reason: 'assistance',
+                p_note: null,
+            });
+            if (error) throw error;
+            const payload = typeof data === 'string' ? JSON.parse(data) : data;
+            if (payload?.ok === false) {
+                setServiceCallError(
+                    payload.error === 'order_closed'
+                        ? 'This order is already closed — please speak to a team member at the counter.'
+                        : 'Could not call the service team. Please try again.'
+                );
+                return;
+            }
+            const req = payload?.request || payload;
+            if (req && req.id) setServiceRequest(req);
+        } catch (e) {
+            console.error('Call service team failed:', e);
+            setServiceCallError(e?.message || 'Could not reach the service team. Please try again.');
+        } finally {
+            setServiceCallBusy(false);
+        }
+    };
 
     const handleCancelOrder = async () => {
         if (!window.confirm("Are you sure you want to cancel this order?")) return;
@@ -593,6 +664,46 @@ const MicrositeOrderSuccessModal = ({ orderSuccess, setOrderSuccess, whatsappSet
     };
 
     const stage = orderSuccess?.stage || 'payment_instructions';
+    const serviceTableLabel = orderSuccess?.tableNumber ? `Table ${orderSuccess.tableNumber}` : 'your table';
+    const serviceRequestStatus = String(serviceRequest?.status || '').toLowerCase();
+    const serviceRequestActive = serviceRequestStatus === 'pending' || serviceRequestStatus === 'acknowledged';
+    const canCallServiceTeam = Boolean(orderSuccess?.orderId) && (isDineOrPickup || Boolean(orderSuccess?.tableNumber));
+    const serviceCallSection = canCallServiceTeam && stage !== 'cancelled' ? (
+        serviceRequestActive ? (
+            <div className="w-full rounded-2xl border border-amber-300 bg-amber-50 p-4 text-left space-y-1">
+                <p className="font-black text-xs uppercase tracking-wider text-amber-900 flex items-center gap-1.5">
+                    {serviceRequestStatus === 'acknowledged' ? (
+                        <><CheckCircle size={14} /> Service team is on the way</>
+                    ) : (
+                        <><BellRing size={14} className="animate-bounce" /> Service team notified</>
+                    )}
+                </p>
+                <p className="text-[11px] text-amber-900/80 font-medium leading-relaxed">
+                    {serviceRequestStatus === 'acknowledged'
+                        ? `${serviceRequest?.assigned_staff_name || serviceRequest?.acknowledged_by_name || 'Your service team'} is heading to ${serviceTableLabel}.`
+                        : `We've alerted the service team for ${serviceTableLabel}. They'll be with you shortly.`}
+                </p>
+            </div>
+        ) : (
+            <div className="w-full space-y-1.5">
+                <button
+                    type="button"
+                    disabled={serviceCallBusy}
+                    onClick={handleCallServiceTeam}
+                    className="w-full py-3.5 bg-amber-400 hover:bg-amber-300 text-black font-black text-xs uppercase tracking-wider rounded-xl transition-all shadow-md disabled:opacity-60 cursor-pointer flex items-center justify-center gap-2"
+                >
+                    {serviceCallBusy ? <Loader2 size={15} className="animate-spin" /> : <BellRing size={15} />}
+                    Call Service Team
+                </button>
+                <p className="text-[10px] text-center text-gray-500 font-medium">
+                    Tap to let your service team know you need help at {serviceTableLabel} — no need to look around or wave.
+                </p>
+                {serviceCallError && (
+                    <p className="text-[11px] text-red-600 font-bold text-center">{serviceCallError}</p>
+                )}
+            </div>
+        )
+    ) : null;
 
     return (
         <div className="min-h-screen bg-gray-950/80 backdrop-blur-md text-gray-900 flex items-center justify-center p-4 z-50 fixed inset-0 overflow-y-auto">
@@ -775,6 +886,8 @@ const MicrositeOrderSuccessModal = ({ orderSuccess, setOrderSuccess, whatsappSet
                                 {isUpdating ? <Loader2 size={14} className="animate-spin" /> : '✅ Mark Paid'}
                             </button>
                         </div>
+
+                        {serviceCallSection}
                     </div>
                 )}
 
@@ -823,6 +936,8 @@ const MicrositeOrderSuccessModal = ({ orderSuccess, setOrderSuccess, whatsappSet
                         >
                             📲 Share Confirmation Code to WhatsApp
                         </a>
+
+                        {serviceCallSection}
 
                         <button
                             type="button"
@@ -888,6 +1003,14 @@ const MicrositeOrderSuccessModal = ({ orderSuccess, setOrderSuccess, whatsappSet
                                 )}
                             </div>
                         )}
+
+                        {orderSuccess.serviceStaffName && (
+                            <p className="text-[11px] font-bold text-emerald-700 text-center">
+                                Your service team: <span className="font-black">{orderSuccess.serviceStaffName}</span>
+                            </p>
+                        )}
+
+                        {serviceCallSection}
 
                         {/* Add more items to this ongoing order (dine-in / pickup tabs) */}
                         {canAddExtras && (
@@ -1156,6 +1279,8 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
     const [showHistory, setShowHistory] = useState(false);
     const [ratingOrder, setRatingOrder] = useState(null);
     const [pastOrders, setPastOrders] = useState([]);
+    const [historyCallBusyId, setHistoryCallBusyId] = useState(null);
+    const [historyCallStatus, setHistoryCallStatus] = useState({});
     const [loginInput, setLoginInput] = useState('');
     const [isRegistering, setIsRegistering] = useState(false);
     const [regFirstName, setRegFirstName] = useState('');
@@ -1755,8 +1880,28 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
     // Fetch guest order history (server orders for signed-in guests + device-local recent orders)
     const fetchPastOrders = async (guestId) => {
         const recent = readRecentOrders();
+        // Refresh device-local orders with live status/service-team info so the
+        // guest can reopen an ongoing order or call the service team from history.
+        let freshRecent = recent;
+        if (recent.length) {
+            try {
+                const ids = recent.map((r) => r.id).filter(Boolean);
+                if (ids.length) {
+                    const { data: freshRows } = await supabase
+                        .from('pos_orders')
+                        .select('id, status, payment_status, amount_paid, total_amount, table_number, dining_option, notes, delivery_address, service_staff_name')
+                        .in('id', ids);
+                    if (Array.isArray(freshRows) && freshRows.length) {
+                        freshRecent = recent.map((r) => {
+                            const fresh = freshRows.find((f) => f.id === r.id);
+                            return fresh ? { ...r, ...fresh } : r;
+                        });
+                    }
+                }
+            } catch (_) { /* offline fallback */ }
+        }
         if (!guestId) {
-            if (recent.length) setPastOrders(recent);
+            if (freshRecent.length) setPastOrders(freshRecent);
             return;
         }
         try {
@@ -1768,7 +1913,13 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                     created_at,
                     dining_option,
                     total_amount,
+                    amount_paid,
+                    payment_status,
+                    status,
+                    table_number,
+                    delivery_address,
                     notes,
+                    service_staff_name,
                     pos_order_items (
                         id,
                         item_name,
@@ -1781,27 +1932,84 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                 .order('created_at', { ascending: false });
             if (!error && data) {
                 const merged = [...data];
-                for (const r of recent) {
+                for (const r of freshRecent) {
                     if (r?.ticket_number && !merged.some((o) => String(o.ticket_number) === String(r.ticket_number))) {
                         merged.push(r);
                     }
                 }
                 merged.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
                 setPastOrders(merged);
-            } else if (error && recent.length) {
-                setPastOrders(recent);
+            } else if (error && freshRecent.length) {
+                setPastOrders(freshRecent);
             }
         } catch (e) {
             console.warn('Past orders load error:', e);
-            if (recent.length) setPastOrders(recent);
+            if (freshRecent.length) setPastOrders(freshRecent);
         }
+    };
+
+    const handleHistoryCallServiceTeam = async (order) => {
+        if (!order?.id || historyCallBusyId) return;
+        setHistoryCallBusyId(order.id);
+        try {
+            const { data, error } = await supabase.rpc('guest_call_service_team', {
+                p_order_id: order.id,
+                p_reason: 'assistance',
+                p_note: null,
+            });
+            if (error) throw error;
+            const payload = typeof data === 'string' ? JSON.parse(data) : data;
+            if (payload?.ok === false) {
+                setHistoryCallStatus((prev) => ({
+                    ...prev,
+                    [order.id]: payload.error === 'order_closed' ? 'This order is already closed.' : 'Could not call the service team. Try again.',
+                }));
+                return;
+            }
+            const req = payload?.request || payload;
+            setHistoryCallStatus((prev) => ({
+                ...prev,
+                [order.id]: req?.status === 'acknowledged'
+                    ? `On the way: ${req.assigned_staff_name || req.acknowledged_by_name || 'Service team'}`
+                    : 'Service team notified ✓',
+            }));
+        } catch (e) {
+            console.error('History service call failed:', e);
+            setHistoryCallStatus((prev) => ({ ...prev, [order.id]: 'Could not call the service team. Try again.' }));
+        } finally {
+            setHistoryCallBusyId(null);
+        }
+    };
+
+    const handleOpenOngoingOrder = (order) => {
+        if (!order?.id) return;
+        setShowHistory(false);
+        setRatingOrder(null);
+        setOrderSuccess({
+            orderId: order.id,
+            ticketNumber: order.ticket_number,
+            total: Number(order.total_amount || 0),
+            amountPaid: Number(order.amount_paid || 0),
+            brand: (tenant?.name || 'ManiPOS').toUpperCase(),
+            items: '',
+            diningOption: order.dining_option || 'Dine In',
+            deliveryAddress: order.delivery_address || '',
+            notes: order.notes || '',
+            mpesaCode: '',
+            tableNumber: order.table_number || '',
+            stage: 'confirmed',
+            orderStatus: order.status || 'Pending',
+            paymentStatus: order.payment_status || 'Pending',
+            liveItems: Array.isArray(order.pos_order_items) ? order.pos_order_items : [],
+            liveNotes: order.notes || '',
+            serviceStaffName: order.service_staff_name || '',
+        });
     };
 
     // On first load for a non-signed-in guest, show device-local order history.
     useEffect(() => {
         if (!guestUser) {
-            const recent = readRecentOrders();
-            if (recent.length) setPastOrders(recent);
+            fetchPastOrders(null);
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [tenantSlug]);
@@ -2574,6 +2782,10 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                 ticket_number: orderData.ticket_number,
                 created_at: new Date().toISOString(),
                 dining_option: diningOptionValue,
+                status: 'Pending',
+                payment_status: 'Pending',
+                amount_paid: 0,
+                table_number: diningMode === 'dine_in' && tableNumber.trim() ? tableNumber.trim() : null,
                 total_amount: finalTotal,
                 notes: finalNotes,
                 pos_order_items: itemPayloads.map((p) => ({
@@ -4357,7 +4569,12 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                                         <p className="text-[11px] mt-1">Orders placed under this account will appear here.</p>
                                     </div>
                                 ) : (
-                                    pastOrders.map(order => (
+                                    pastOrders.map(order => {
+                                        const orderStatusLower = String(order.status || '').toLowerCase().trim();
+                                        const orderClosed = ['completed', 'settled', 'cancelled', 'canceled', 'voided', 'void', 'returned', 'refunded', 'declined', 'rejected'].includes(orderStatusLower);
+                                        const isDineOrder = Boolean(order.table_number) || /dine/.test(String(order.dining_option || '').toLowerCase());
+                                        const callStatusNote = historyCallStatus[order.id];
+                                        return (
                                         <div key={order.id} className="bg-[#f9f9f9] border border-[#e2e2e2] rounded-2xl p-4 space-y-2.5">
                                             <div className="flex justify-between items-start">
                                                 <div>
@@ -4377,7 +4594,35 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                                                     ))}
                                                 </div>
                                             )}
-                                            <div className="pt-2 flex justify-between items-center border-t border-[#ededed]">
+                                            {!orderClosed && order.id && (
+                                                <div className="flex flex-wrap items-center gap-1.5">
+                                                    <span className="text-[10px] font-black uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                                                        Ongoing · {order.service_staff_name ? `Service team: ${order.service_staff_name}` : 'Service team unassigned'}
+                                                    </span>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleOpenOngoingOrder(order)}
+                                                        className="px-2.5 py-1 rounded-full bg-black text-white text-[10px] font-black uppercase tracking-wider hover:bg-neutral-800 cursor-pointer"
+                                                    >
+                                                        Open Order
+                                                    </button>
+                                                    {isDineOrder && (
+                                                        <button
+                                                            type="button"
+                                                            disabled={historyCallBusyId === order.id}
+                                                            onClick={() => handleHistoryCallServiceTeam(order)}
+                                                            className="flex items-center gap-1 px-2.5 py-1 bg-amber-400 hover:bg-amber-300 text-black rounded-full text-[10px] font-black uppercase tracking-wider disabled:opacity-50 cursor-pointer"
+                                                        >
+                                                            <BellRing size={10} />
+                                                            {historyCallBusyId === order.id ? 'Calling…' : 'Call Service Team'}
+                                                        </button>
+                                                    )}
+                                                </div>
+                                            )}
+                                            {callStatusNote && (
+                                                <p className="text-[10px] font-bold text-amber-800">{callStatusNote}</p>
+                                            )}
+                                            <div className="pt-2 flex flex-wrap justify-between items-center gap-2 border-t border-[#ededed]">
                                                 <span className="text-[10px] text-[#757575] font-bold uppercase tracking-wider">
                                                     {order.dining_option || 'Delivery'}
                                                 </span>
@@ -4399,7 +4644,8 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                                                 </button>
                                             </div>
                                         </div>
-                                    ))
+                                        );
+                                    })
                                 )}
                             </div>
                         </motion.div>

@@ -353,6 +353,152 @@ export function playSingleOrderRing() {
   }
 }
 
+const SERVICE_CALL_REASON_LABELS = {
+  assistance: 'Guest needs assistance',
+  bill: 'Guest requested the bill',
+  order_help: 'Guest needs help ordering',
+  water: 'Guest requested water',
+  other: 'Guest needs attention',
+};
+
+export async function triggerNativeServiceCallAlert(request) {
+  if (typeof window === 'undefined' || !request) return;
+  const table = request?.table_number ? `Table ${request.table_number}` : `Order #${request?.ticket_number || 'LIVE'}`;
+  const reason = SERVICE_CALL_REASON_LABELS[String(request?.reason || '').toLowerCase()] || 'Guest needs attention';
+  const title = `SERVICE CALL — ${table}`;
+  const body = `${reason}${request?.customer_name ? ` · ${request.customer_name}` : ''} — Tap to respond`;
+  const tag = `manipos-service-call-${request?.id || 'live'}`;
+
+  try {
+    const { Capacitor } = await import('@capacitor/core');
+    if (Capacitor.isNativePlatform()) {
+      await ensureAndroidAlarmChannel();
+      const { LocalNotifications } = await import('@capacitor/local-notifications');
+      const { Haptics } = await import('@capacitor/haptics');
+
+      await Haptics.vibrate({ duration: 700 }).catch(() => {});
+      const numericId = Math.abs(
+        Array.from(String(request?.id || Date.now())).reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 7)
+      ) % 2147483000;
+
+      await LocalNotifications.schedule({
+        notifications: [
+          {
+            id: numericId || 1201,
+            title,
+            body,
+            channelId: 'manipos_orders_alarm',
+            autoCancel: true,
+            extra: { serviceRequestId: request?.id || null, orderId: request?.order_id || null },
+          },
+        ],
+      });
+      return;
+    }
+  } catch {
+    // Fall back to Web Notification API below
+  }
+
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate([250, 100, 250, 100, 250]);
+    }
+  } catch {
+    // ignore vibrate failure
+  }
+
+  try {
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      const notifOptions = {
+        body,
+        icon: '/favicon.png',
+        badge: '/favicon.png',
+        tag,
+        requireInteraction: true,
+        renotify: true,
+        vibrate: [250, 100, 250, 100, 250],
+        data: {
+          serviceRequestId: request?.id || null,
+          orderId: request?.order_id || null,
+          url: window.location?.href || '/',
+        },
+      };
+      const swReg = await resolveServiceWorkerRegistration();
+      if (swReg) {
+        await swReg.showNotification(title, notifOptions);
+        return;
+      }
+      const notif = new Notification(title, notifOptions);
+      notif.onclick = () => {
+        try {
+          window.focus();
+          notif.close();
+        } catch {
+          // ignore
+        }
+      };
+    }
+  } catch {
+    // Notification blocked or unsupported
+  }
+}
+
+export function playServiceCallChime() {
+  let playedWebAudio = false;
+  try {
+    const ctx = getAudioContext();
+    if (ctx) {
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+      const now = ctx.currentTime;
+      // Friendly two-note "ding-dong" chime, distinct from the new-order alarm.
+      const notes = [
+        { freq: 880, start: 0, dur: 0.28 },
+        { freq: 659.25, start: 0.3, dur: 0.38 },
+      ];
+      for (const n of notes) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(n.freq, now + n.start);
+        gain.gain.setValueAtTime(0.001, now + n.start);
+        gain.gain.linearRampToValueAtTime(0.38, now + n.start + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + n.start + n.dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + n.start);
+        osc.stop(now + n.start + n.dur);
+      }
+      playedWebAudio = ctx.state === 'running';
+    }
+  } catch {
+    // Fallback below
+  }
+
+  if (!playedWebAudio) {
+    try {
+      const uri = buildAlarmWavDataUri();
+      if (uri) {
+        if (!fallbackAudioEl) fallbackAudioEl = new Audio(uri);
+        fallbackAudioEl.volume = 1.0;
+        fallbackAudioEl.currentTime = 0;
+        fallbackAudioEl.play().catch(() => {});
+      }
+    } catch {
+      // Blocked until user gesture
+    }
+  }
+
+  if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+    try {
+      navigator.vibrate([250, 100, 250]);
+    } catch {
+      // ignore
+    }
+  }
+}
+
 export function snoozeOrderAlarm(durationMs = 30000) {
   isMutedOrSnoozedUntil = Date.now() + durationMs;
 }

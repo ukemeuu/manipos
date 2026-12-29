@@ -2688,6 +2688,7 @@ export function AdminDashboard({
               canApproveReturns={isAdmin || String(effectiveStaffUser?.role || '').toLowerCase() === 'manager' || canDo('approve_returns')}
               canUploadReceipts={isAdmin || canDo('upload_receipts')}
               staffName={pinStaffName}
+              staffId={effectiveStaffUser?.id || null}
               onRefresh={() => fetchDashboardData({ silent: true })}
               onFetchDateRange={handleFetchDateRange}
               onCreateOrder={() => {

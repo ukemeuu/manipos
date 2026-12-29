@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Search, Clock, User, Package, MapPin, Truck, Store, UtensilsCrossed,
-  Check, X, XCircle, CheckCircle2, Ban, Printer, RefreshCw, ExternalLink, AlertCircle, Calendar, CreditCard, Bike
+  Check, X, XCircle, CheckCircle2, Ban, Printer, RefreshCw, ExternalLink, AlertCircle, Calendar, CreditCard, Bike,
+  ArrowRightLeft, BellRing, UserCheck
 } from 'lucide-react';
 import { glovoQuoteRider, glovoConfirmRider, glovoRiderStatus } from '../../lib/deliveryProviders';
 import { supabase, setTenantContext } from '../../lib/supabase';
@@ -28,6 +29,18 @@ const CHANNEL_OPTIONS = [
   'Bolt Food',
   'Microsite',
 ];
+
+const SERVICE_REQUEST_REASONS = {
+  assistance: 'Needs assistance',
+  bill: 'Requested the bill',
+  order_help: 'Needs help ordering',
+  water: 'Requested water',
+  other: 'Needs attention',
+};
+
+function serviceRequestReasonLabel(reason) {
+  return SERVICE_REQUEST_REASONS[String(reason || '').toLowerCase()] || SERVICE_REQUEST_REASONS.assistance;
+}
 
 function classifyOrderBucket(order) {
   const status = String(order?.status || 'Pending').toLowerCase().trim();
@@ -245,6 +258,7 @@ export function LiveOrdersView({
   canApproveReturns = false,
   canUploadReceipts = false,
   staffName = 'Staff',
+  staffId = null,
   onRefresh,
   onCreateOrder,
   onResumeOpenOrder,
@@ -259,6 +273,21 @@ export function LiveOrdersView({
   const [rangeLoading, setRangeLoading] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [updatingId, setUpdatingId] = useState(null);
+  const [serviceTeam, setServiceTeam] = useState([]);
+  const [handoverOpen, setHandoverOpen] = useState(false);
+  const [handoverNote, setHandoverNote] = useState('');
+  const [handoverBusy, setHandoverBusy] = useState(false);
+  const [handoverMessage, setHandoverMessage] = useState('');
+  const [handoverError, setHandoverError] = useState('');
+  const [selectedServiceRequest, setSelectedServiceRequest] = useState(null);
+  const [serviceReqBusy, setServiceReqBusy] = useState(false);
+  const currentStaffId = staffId || (() => {
+    try {
+      return JSON.parse(localStorage.getItem('pin_staff_user') || '{}')?.id || null;
+    } catch {
+      return null;
+    }
+  })();
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkConfirming, setBulkConfirming] = useState(false);
   const [dbActiveCount, setDbActiveCount] = useState(0);
@@ -987,6 +1016,183 @@ export function LiveOrdersView({
     }
   };
 
+  // Active service team directory for order assignment / shift handover.
+  useEffect(() => {
+    if (!restaurantId) {
+      setServiceTeam([]);
+      return undefined;
+    }
+    let active = true;
+    supabase
+      .rpc('service_team_list', { p_restaurant_id: restaurantId })
+      .then(({ data, error }) => {
+        if (!active || error) return;
+        const parsed = typeof data === 'string' ? JSON.parse(data) : data;
+        setServiceTeam(Array.isArray(parsed) ? parsed : []);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [restaurantId]);
+
+  // Track the open guest service call (if any) and reset handover UI per order.
+  useEffect(() => {
+    setHandoverOpen(false);
+    setHandoverNote('');
+    setHandoverMessage('');
+    setHandoverError('');
+    setSelectedServiceRequest(null);
+    if (!selectedOrder?.id) return undefined;
+    let active = true;
+    const loadServiceRequest = async () => {
+      const { data, error } = await supabase
+        .from('service_requests')
+        .select('id, order_id, table_number, ticket_number, reason, note, customer_name, status, assigned_staff_id, assigned_staff_name, acknowledged_at, acknowledged_by_name, created_at')
+        .eq('order_id', selectedOrder.id)
+        .in('status', ['pending', 'acknowledged'])
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (active && !error) setSelectedServiceRequest(data || null);
+    };
+    loadServiceRequest();
+    const channel = supabase
+      .channel(`live_service_request_${selectedOrder.id}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'service_requests', filter: `order_id=eq.${selectedOrder.id}` },
+        () => loadServiceRequest()
+      )
+      .subscribe();
+    const pollId = setInterval(loadServiceRequest, 5000);
+    return () => {
+      active = false;
+      clearInterval(pollId);
+      supabase.removeChannel(channel);
+    };
+  }, [selectedOrder?.id]);
+
+  const handleHandoverOrder = async (target) => {
+    if (!selectedOrder?.id || !target?.id) return;
+    if (!currentStaffId) {
+      setHandoverError('Your staff profile could not be identified. Please sign in again.');
+      return;
+    }
+    if (String(selectedOrder.service_staff_id || '') === String(target.id)) {
+      setHandoverMessage(`${target.name} already has this order.`);
+      setHandoverOpen(false);
+      return;
+    }
+    setHandoverBusy(true);
+    setHandoverError('');
+    setHandoverMessage('');
+    try {
+      setTenantContext(restaurantId);
+      const { data, error } = await supabase.rpc('handover_order_service', {
+        p_order_id: selectedOrder.id,
+        p_to_staff_id: target.id,
+        p_actor_id: currentStaffId,
+        p_note: handoverNote.trim() || null,
+      });
+      if (error) throw error;
+      const payload = typeof data === 'string' ? JSON.parse(data) : data;
+      if (payload?.ok === false) {
+        const msg = payload.error === 'order_closed'
+          ? 'This order is already closed and cannot be handed over.'
+          : payload.error === 'target_staff_not_found'
+            ? 'That service team member is no longer active.'
+            : payload.error === 'order_not_found'
+              ? 'This order is not available for handover.'
+              : payload.error || 'Could not hand over this order.';
+        throw new Error(msg);
+      }
+      const patch = {
+        service_staff_id: payload?.order?.service_staff_id || target.id,
+        service_staff_name: payload?.order?.service_staff_name || target.name,
+        service_assigned_at: payload?.order?.service_assigned_at || new Date().toISOString(),
+      };
+      const updatedOrder = { ...selectedOrder, ...patch };
+      setSelectedOrder(updatedOrder);
+      setHandoverOpen(false);
+      setHandoverNote('');
+      setHandoverMessage(`Order handed over to ${patch.service_staff_name}.`);
+      setSelectedServiceRequest((prev) => (prev ? {
+        ...prev,
+        assigned_staff_id: patch.service_staff_id,
+        assigned_staff_name: patch.service_staff_name,
+      } : prev));
+      logAuditEvent({
+        action: 'order_service_handover',
+        details: {
+          order_id: selectedOrder.id,
+          ticket_number: selectedOrder.ticket_number,
+          from_staff_id: selectedOrder.service_staff_id || null,
+          from_staff_name: selectedOrder.service_staff_name || selectedOrder.staff_name || selectedOrder.cashier_name || null,
+          to_staff_id: patch.service_staff_id,
+          to_staff_name: patch.service_staff_name,
+          note: handoverNote.trim() || null,
+        },
+        staff: { name: staffName, restaurantId },
+      });
+      window.dispatchEvent(
+        new CustomEvent('manipos:orders-updated', {
+          detail: { orderId: selectedOrder.id, updatedOrder },
+        })
+      );
+      window.dispatchEvent(
+        new CustomEvent('manipos:service-requests-updated', {
+          detail: { orderId: selectedOrder.id },
+        })
+      );
+      await onRefresh?.();
+    } catch (err) {
+      setHandoverError(err?.message || 'Could not hand over this order.');
+    } finally {
+      setHandoverBusy(false);
+    }
+  };
+
+  const handleSelectedServiceRequest = async (action) => {
+    if (!selectedServiceRequest?.id) return;
+    if (!currentStaffId) {
+      alert('Your staff profile could not be identified. Please sign in again.');
+      return;
+    }
+    setServiceReqBusy(true);
+    try {
+      const rpcName = action === 'acknowledge'
+        ? 'staff_acknowledge_service_request'
+        : 'staff_resolve_service_request';
+      const { data, error } = await supabase.rpc(rpcName, {
+        p_request_id: selectedServiceRequest.id,
+        p_actor_id: currentStaffId,
+      });
+      if (error) throw error;
+      const payload = typeof data === 'string' ? JSON.parse(data) : data;
+      if (payload?.ok === false) {
+        if (payload.error === 'request_closed' || payload.error === 'request_cancelled') {
+          setSelectedServiceRequest(null);
+          return;
+        }
+        throw new Error(payload.error || 'Could not update the service call.');
+      }
+      const updated = payload?.request || {};
+      if (action === 'resolve' || updated.status === 'resolved') {
+        setSelectedServiceRequest(null);
+      } else {
+        setSelectedServiceRequest((prev) => (prev ? { ...prev, ...updated } : prev));
+      }
+      window.dispatchEvent(
+        new CustomEvent('manipos:service-requests-updated', {
+          detail: { requestId: selectedServiceRequest.id, status: updated.status || action },
+        })
+      );
+    } catch (err) {
+      alert(err?.message || 'Could not update the service call.');
+    } finally {
+      setServiceReqBusy(false);
+    }
+  };
+
   const [hydratedItemsByOrderId, setHydratedItemsByOrderId] = useState({});
 
   const renderLines = (order) => {
@@ -1327,6 +1533,11 @@ export function LiveOrdersView({
                       <span className={`px-2 py-0.5 rounded-md text-[10px] font-black tracking-wider border ${channelBadgeStyle(chLabel)}`}>
                         {chLabel}
                       </span>
+                      {order.service_staff_name && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
+                          <UserCheck size={11} /> {order.service_staff_name}
+                        </span>
+                      )}
                     </div>
                     <div className="flex items-center gap-2">
                       <button
@@ -1884,6 +2095,126 @@ export function LiveOrdersView({
                 <div className="col-span-2">
                   <span className="text-slate-400 font-bold uppercase text-[10px]">Order Notes</span>
                   <p className="text-slate-700 mt-0.5 whitespace-pre-wrap">{selectedOrder.notes}</p>
+                </div>
+              )}
+            </div>
+
+            {selectedServiceRequest && (
+              <div className="bg-amber-50 border border-amber-300 rounded-xl p-4 text-xs space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-black text-amber-950 flex items-center gap-1.5">
+                    <BellRing size={14} /> Guest called service team
+                  </span>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800">
+                    {selectedServiceRequest.table_number ? `Table ${selectedServiceRequest.table_number} · ` : ''}
+                    {selectedServiceRequest.status}
+                  </span>
+                </div>
+                <p className="text-amber-900/80 font-medium">
+                  {serviceRequestReasonLabel(selectedServiceRequest.reason)}
+                  {selectedServiceRequest.customer_name ? ` — ${selectedServiceRequest.customer_name}` : ''}
+                  {selectedServiceRequest.acknowledged_by_name ? ` · Acknowledged by ${selectedServiceRequest.acknowledged_by_name}` : ''}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {selectedServiceRequest.status === 'pending' && (
+                    <button
+                      type="button"
+                      disabled={serviceReqBusy}
+                      onClick={() => handleSelectedServiceRequest('acknowledge')}
+                      className="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-black text-[11px] font-black cursor-pointer disabled:opacity-50"
+                    >
+                      On my way
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={serviceReqBusy}
+                    onClick={() => handleSelectedServiceRequest('resolve')}
+                    className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    Mark resolved
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs space-y-3">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <span className="text-slate-400 font-bold uppercase text-[10px] block">Service Team</span>
+                  <p className="font-black text-slate-900 mt-0.5">
+                    {selectedOrder.service_staff_name
+                      || (selectedOrder.staff_name && String(selectedOrder.staff_name).toLowerCase() !== 'self-service microsite' ? selectedOrder.staff_name : null)
+                      || 'Unassigned'}
+                  </p>
+                  {selectedOrder.service_assigned_at && (
+                    <p className="text-[10px] text-slate-500 mt-0.5">
+                      Assigned {new Date(selectedOrder.service_assigned_at).toLocaleString('en-KE')}
+                    </p>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {currentStaffId && String(selectedOrder.service_staff_id || '') !== String(currentStaffId) && (
+                    <button
+                      type="button"
+                      disabled={handoverBusy}
+                      onClick={() => handleHandoverOrder({ id: currentStaffId, name: staffName })}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-800 cursor-pointer disabled:opacity-50"
+                    >
+                      <UserCheck size={13} /> Take Order
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHandoverOpen((v) => !v);
+                      setHandoverError('');
+                      setHandoverMessage('');
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-[11px] font-bold text-amber-900 cursor-pointer"
+                  >
+                    <ArrowRightLeft size={13} /> {handoverOpen ? 'Cancel Handover' : 'Hand Over'}
+                  </button>
+                </div>
+              </div>
+              {handoverMessage && <p className="text-[11px] font-bold text-emerald-700">{handoverMessage}</p>}
+              {handoverError && <p className="text-[11px] font-bold text-rose-600">{handoverError}</p>}
+              {handoverOpen && (
+                <div className="space-y-2 border-t border-slate-200 pt-3">
+                  <p className="text-[11px] text-slate-600 font-medium">
+                    Ending your shift? Hand this ongoing order to another service team member. Any open guest call moves with it.
+                  </p>
+                  <input
+                    type="text"
+                    value={handoverNote}
+                    onChange={(e) => setHandoverNote(e.target.value)}
+                    placeholder="Handover note (optional) — e.g. guests waiting for dessert"
+                    className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900"
+                  />
+                  {serviceTeam.filter((member) => String(member.id) !== String(selectedOrder.service_staff_id || '')).length === 0 ? (
+                    <p className="text-[11px] text-slate-500">No other active service team members found.</p>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-44 overflow-y-auto">
+                      {serviceTeam
+                        .filter((member) => String(member.id) !== String(selectedOrder.service_staff_id || ''))
+                        .map((member) => (
+                          <button
+                            key={member.id}
+                            type="button"
+                            disabled={handoverBusy}
+                            onClick={() => handleHandoverOrder(member)}
+                            className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-slate-200 bg-white hover:border-amber-300 hover:bg-amber-50 text-left cursor-pointer disabled:opacity-50"
+                          >
+                            <span className="min-w-0">
+                              <span className="block text-xs font-bold text-slate-900 truncate">{member.name}</span>
+                              <span className="block text-[10px] font-semibold uppercase text-slate-400">{member.role}</span>
+                            </span>
+                            <ArrowRightLeft size={12} className="text-amber-600 shrink-0" />
+                          </button>
+                        ))}
+                    </div>
+                  )}
+                  {handoverBusy && <p className="text-[11px] font-bold text-amber-700">Handing over…</p>}
                 </div>
               )}
             </div>

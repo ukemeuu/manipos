@@ -138,6 +138,27 @@ export function canProcessOrders(staffUser, permissions = []) {
   return Array.isArray(perms) && perms.includes('view_orders');
 }
 
+/**
+ * Front-of-house roles that can be assigned orders and receive guest
+ * "call service team" table alerts. Kitchen roles (chef/kds) and back-office
+ * roles (HR, accountant, receiver) are excluded.
+ */
+const SERVICE_CALL_ROLES = new Set([
+  'admin',
+  'manager',
+  'supervisor',
+  'shift_supervisor',
+  'lead_cashier',
+  'cashier',
+  'waiter',
+  'front_desk',
+]);
+
+export function canReceiveServiceCalls(staffUser) {
+  if (!staffUser) return false;
+  return SERVICE_CALL_ROLES.has(String(staffUser.role || '').toLowerCase().trim());
+}
+
 const MENU_ENABLED_STAFF_ROLES = new Set([
   'cashier',
   'waiter',

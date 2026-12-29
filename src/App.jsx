@@ -7,6 +7,7 @@ import { AuthenticatedHome } from './components/AuthenticatedHome';
 import { StatusPage, LegalPage } from './components/PublicPages';
 import { ChangePasswordModal } from './components/ChangePasswordModal';
 import { IncomingOrderAlarmOverlay } from './components/IncomingOrderAlarmOverlay';
+import { ServiceTeamCallOverlay } from './components/ServiceTeamCallOverlay';
 import {
   getTenantInfo,
   getPosLoginUrl,
@@ -14,7 +15,7 @@ import {
 } from './lib/tenant';
 import { loadTenant, getActiveTenantSlug, getMicrositeUrl } from './lib/tenantConfig';
 import { can } from './lib/permissions';
-import { isAdminAccount, isStaffPortalAccount, canProcessOrders, buildAppUrl } from './lib/posRouting';
+import { isAdminAccount, isStaffPortalAccount, canProcessOrders, canReceiveServiceCalls, buildAppUrl } from './lib/posRouting';
 import {
   writeActivePortalCookie,
   readActivePortalCookie,
@@ -1439,6 +1440,14 @@ function App() {
         <IncomingOrderAlarmOverlay
           restaurantId={alarmRestaurantId}
           tenantSlug={tenant?.slug || activeStaff?.tenantSlug || tenantInfo?.slug || ''}
+          staffName={activeStaff?.name || 'Staff'}
+          staffRole={activeStaff?.role || 'cashier'}
+        />
+      )}
+      {alarmRestaurantId && canReceiveServiceCalls(activeStaff) && (
+        <ServiceTeamCallOverlay
+          restaurantId={alarmRestaurantId}
+          staffId={activeStaff?.id || null}
           staffName={activeStaff?.name || 'Staff'}
           staffRole={activeStaff?.role || 'cashier'}
         />
