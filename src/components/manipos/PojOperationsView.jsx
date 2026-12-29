@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { QRCodeGeneratorView } from '../QRCodeGeneratorView';
+import { notifyTenantAdmin } from '../../lib/adminNotifications';
 
 const EXPENSE_CATEGORIES = [
   'Food & Ingredients',
@@ -76,6 +77,7 @@ export function PojOperationsView({
   const [tempForm, setTempForm] = useState({ equipment_name: 'Walk-in Chiller', temp_celsius: '3.5', notes: '' });
   const [reqForm, setReqForm] = useState({ department: 'Kitchen', item_name: '', quantity: 1, unit: 'kg', notes: '' });
   const actorName = staffUser?.name || 'Staff';
+  const actorEmail = staffUser?.email || '';
   const [wasteForm, setWasteForm] = useState({
     item_name: '',
     chef_name: staffUser?.name || '',
@@ -257,6 +259,22 @@ export function PojOperationsView({
       }
       if (res?.error) throw res.error;
 
+      await notifyTenantAdmin({
+        restaurantId,
+        eventType: 'waste_log',
+        title: 'Waste log recorded',
+        actorName: chefName || actorName,
+        actorEmail,
+        details: [
+          { label: 'Item', value: itemName },
+          { label: 'Quantity', value: `${qty} ${unit}` },
+          { label: 'Reason', value: finalReason },
+          ...(estCost > 0 ? [{ label: 'Estimated cost', value: `KES ${estCost.toLocaleString()}` }] : []),
+          { label: 'Waste date', value: wasteForm.waste_date || new Date().toISOString().slice(0, 10) },
+          ...(wasteForm.proof_url ? [{ label: 'Photo proof', value: 'Uploaded' }] : []),
+        ],
+      });
+
       setWasteForm({
         item_name: '',
         chef_name: actorName,
@@ -298,6 +316,54 @@ export function PojOperationsView({
         ({ error } = await supabase.from(table).insert([cleanPayload]));
       }
       if (error) throw error;
+
+      if (table === 'temperature_logs') {
+        await notifyTenantAdmin({
+          restaurantId,
+          eventType: 'temperature_log',
+          title: 'Temperature log recorded',
+          actorName,
+          actorEmail,
+          details: [
+            { label: 'Equipment / unit', value: cleanPayload.equipment_name || '—' },
+            { label: 'Temperature', value: `${cleanPayload.temp_celsius ?? '—'}°C` },
+            { label: 'Status', value: cleanPayload.status || '—' },
+            ...(cleanPayload.notes ? [{ label: 'Notes', value: cleanPayload.notes }] : []),
+          ],
+        });
+      } else if (table === 'stock_requisitions') {
+        await notifyTenantAdmin({
+          restaurantId,
+          eventType: 'stock_requisition',
+          title: 'Stock requisition submitted',
+          actorName,
+          actorEmail,
+          details: [
+            { label: 'Department', value: cleanPayload.department || '—' },
+            { label: 'Item', value: cleanPayload.item_name || '—' },
+            { label: 'Quantity', value: `${cleanPayload.quantity ?? 1} ${cleanPayload.unit || ''}`.trim() },
+            ...(cleanPayload.notes ? [{ label: 'Notes', value: cleanPayload.notes }] : []),
+          ],
+        });
+      } else if (table === 'expenses') {
+        await notifyTenantAdmin({
+          restaurantId,
+          eventType: 'expense_log',
+          title: 'Expense logged',
+          actorName,
+          actorEmail,
+          details: [
+            { label: 'Category', value: cleanPayload.category || '—' },
+            { label: 'Description', value: cleanPayload.description || '—' },
+            { label: 'Amount', value: `KES ${Number(cleanPayload.amount || 0).toLocaleString()}` },
+            { label: 'Payment method', value: cleanPayload.payment_method || '—' },
+            ...(cleanPayload.vendor_name ? [{ label: 'Vendor', value: cleanPayload.vendor_name }] : []),
+            ...(cleanPayload.expense_date ? [{ label: 'Expense date', value: cleanPayload.expense_date }] : []),
+            ...(cleanPayload.po_number ? [{ label: 'Purchase order', value: cleanPayload.po_number }] : []),
+          ],
+        });
+      }
+
       resetCb?.();
       setNotice(msg);
       await loadData();

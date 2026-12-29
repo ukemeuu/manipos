@@ -27,6 +27,7 @@ import { supabase, setTenantContext } from '../../lib/supabase';
 import { generateRequestPDF } from '../../lib/pdfGenerator';
 import { StaffProfileEditor, docExpiryStatus } from './StaffProfileEditor';
 import { resolveIdCardDesign, printStaffIdCard as printIdCardDoc, buildStaffIdCardHtml } from '../../lib/idCard';
+import { notifyTenantAdmin } from '../../lib/adminNotifications';
 
 const DEFAULT_CHECKLIST_ITEMS = [
   'Sanitize prep counters & handwash stations',
@@ -467,8 +468,56 @@ export function HrAndStaffPortalView({
     setNotice('');
     try {
       const rows = Array.isArray(payloadOrRows) ? payloadOrRows : [payloadOrRows];
-      const { error } = await supabase.from(table).insert(rows.map((r) => ({ restaurant_id: restaurantId, ...r })));
+      const fullRows = rows.map((r) => ({ restaurant_id: restaurantId, ...r }));
+      const { data: insertedRows, error } = await supabase.from(table).insert(fullRows).select();
       if (error) throw error;
+      const savedRow = Array.isArray(insertedRows) && insertedRows[0] ? insertedRows[0] : fullRows[0];
+
+      // Notify the tenant admin email on staff applications/submissions.
+      if (['leave_requests', 'salary_advances', 'loan_requests', 'overtime_records'].includes(table) && savedRow) {
+        let title = 'Staff application submitted';
+        const details = [
+          { label: 'Staff', value: savedRow.staff_name || savedRow.staff_email || actorName },
+        ];
+        if (table === 'leave_requests') {
+          title = `${savedRow.leave_type || 'Leave'} request submitted`;
+          details.push(
+            { label: 'Leave type', value: savedRow.leave_type || 'Leave' },
+            { label: 'Dates', value: `${savedRow.start_date || '?'} → ${savedRow.end_date || '?'} (${savedRow.days_count ?? 1} day(s))` }
+          );
+          if (String(savedRow.leave_type || '').toLowerCase().includes('sick')) {
+            details.push({ label: 'Doctor’s sick note', value: savedRow.pdf_url ? 'Uploaded' : 'Not attached' });
+          }
+        } else if (table === 'salary_advances') {
+          title = 'Salary advance request submitted';
+          details.push(
+            { label: 'Amount', value: `KES ${Number(savedRow.amount || 0).toLocaleString()}` },
+            { label: 'Repayment', value: savedRow.repayment_month || 'Next payroll' }
+          );
+        } else if (table === 'loan_requests') {
+          title = 'Loan request submitted';
+          details.push(
+            { label: 'Amount', value: `KES ${Number(savedRow.amount || 0).toLocaleString()}` },
+            { label: 'Installments', value: `${savedRow.installments_months || savedRow.repayment_months || 3} month(s)` }
+          );
+        } else if (table === 'overtime_records') {
+          title = 'Overtime request submitted';
+          details.push(
+            { label: 'Work date', value: savedRow.work_date || '?' },
+            { label: 'Hours', value: `${savedRow.hours ?? '?'} hour(s)` }
+          );
+        }
+        if (savedRow.reason) details.push({ label: 'Reason / notes', value: savedRow.reason });
+        await notifyTenantAdmin({
+          restaurantId,
+          eventType: 'hr_request',
+          title,
+          actorName: savedRow.staff_name || actorName,
+          actorEmail: savedRow.staff_email || actorEmail,
+          details,
+        });
+      }
+
       resetCb?.();
       setNotice(msg);
       await loadAll();

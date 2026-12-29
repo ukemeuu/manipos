@@ -33,6 +33,13 @@ const ALLOWED_ROLES = new Set([
   'accountant', 'receiver', 'store_clerk', 'stock_controller', 'expense_clerk', 'kds',
 ]);
 
+const esc = (v: unknown) =>
+  String(v ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+
 async function sha256Hex(value: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
   return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -132,7 +139,7 @@ Deno.serve(async (req) => {
     }
 
     const restRes = await restGet(
-      `/restaurants?id=eq.${encodeURIComponent(invite.restaurant_id)}&select=id,name,slug,is_active,status&limit=1`
+      `/restaurants?id=eq.${encodeURIComponent(invite.restaurant_id)}&select=id,name,slug,is_active,status,report_admin_email,logo_url&limit=1`
     );
     const restaurant = restRes.ok && Array.isArray(restRes.body) && restRes.body[0] ? restRes.body[0] : null;
     if (!restaurant) return json({ ok: false, error: 'The restaurant for this invitation no longer exists.' }, 404);
@@ -262,6 +269,75 @@ Deno.serve(async (req) => {
     if (!markRes.ok) {
       // Staff row exists; invitation cleanup failure shouldn't block sign-in.
       console.warn('Invite mark-used warning:', JSON.stringify(markRes.body).slice(0, 200));
+    }
+
+    // Notify the tenant admin email that a new staff member registered via link.
+    try {
+      const resendKey = Deno.env.get('RESEND_API_KEY') || '';
+      let adminEmail = String((restaurant as any).report_admin_email || '').trim().toLowerCase();
+      if (!adminEmail) {
+        const adminsRes = await restGet(
+          `/staff_access?restaurant_id=eq.${encodeURIComponent(invite.restaurant_id)}&role=eq.admin&active=eq.true&select=email&limit=5`
+        );
+        const rows = adminsRes.ok && Array.isArray(adminsRes.body) ? adminsRes.body : [];
+        const first = rows.map((r: any) => String(r?.email || '').trim().toLowerCase()).find((e: string) => e.includes('@'));
+        if (first) adminEmail = first;
+      }
+      if (resendKey && adminEmail) {
+        const tenantName = String(restaurant.name || 'Your restaurant');
+        const logoRaw = String((restaurant as any).logo_url || '').trim();
+        const logoUrl = logoRaw.startsWith('http') ? logoRaw : logoRaw ? `https://manipos.com/${logoRaw.replace(/^\//, '')}` : null;
+        const fromEmail = Deno.env.get('RESEND_FROM_EMAIL') || 'ManiPOS <support@manipos.com>';
+        const nowEat = new Date().toLocaleString('en-KE', { timeZone: 'Africa/Nairobi' });
+        const details = [
+          { label: 'Name', value: name },
+          { label: 'Email', value: email },
+          { label: 'Role', value: role },
+          ...(jobTitle ? [{ label: 'Job title', value: jobTitle }] : []),
+          ...(phone ? [{ label: 'Phone', value: phone }] : []),
+          { label: 'Registration method', value: '24-hour invite link' },
+          { label: 'Registered at', value: `${nowEat} (EAT)` },
+        ];
+        const rowsHtml = details
+          .map((d) => `<tr><td style="padding:8px 12px;border-bottom:1px solid #1f2937;color:#9ca3af;font-size:12px;width:38%;">${esc(d.label)}</td><td style="padding:8px 12px;border-bottom:1px solid #1f2937;color:#f8fafc;font-size:13px;font-weight:bold;">${esc(d.value)}</td></tr>`)
+          .join('');
+        const html = `<!doctype html><html><body style="margin:0;padding:0;background:#0b1220;font-family:Arial,Helvetica,sans-serif;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0b1220;padding:24px 12px;"><tr><td align="center">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#111827;border:1px solid #1f2937;border-radius:14px;overflow:hidden;">
+<tr><td style="height:6px;background:#F59E0B;"></td></tr>
+<tr><td style="padding:24px 32px 6px;text-align:center;">
+${logoUrl ? `<img src="${esc(logoUrl)}" alt="${esc(tenantName)}" height="56" style="height:56px;width:auto;display:block;margin:0 auto 10px;" />` : ''}
+<div style="color:#f59e0b;font-size:11px;font-weight:bold;letter-spacing:2.5px;text-transform:uppercase;">ManiPOS admin notification</div>
+<div style="color:#ffffff;font-size:23px;font-weight:bold;margin-top:8px;">New staff registered</div>
+<div style="color:#9ca3af;font-size:13px;margin-top:6px;">${esc(tenantName)}</div>
+</td></tr>
+<tr><td style="padding:16px 32px 8px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0f172a;border:1px solid #1f2937;border-radius:10px;overflow:hidden;">${rowsHtml}</table>
+</td></tr>
+<tr><td style="padding:10px 32px 22px;color:#94a3b8;font-size:12px;line-height:1.6;">This staff member completed self-registration from your 24-hour invite link and can now sign in to the Staff Portal.</td></tr>
+<tr><td style="padding:12px 32px;border-top:1px solid #1f2937;color:#6b7280;font-size:11px;text-align:center;">${esc(tenantName)} · Admin activity notification</td></tr>
+</table></td></tr></table></body></html>`;
+        const text = [
+          `New staff registered — ${tenantName}`,
+          ...details.map((d) => `${d.label}: ${d.value}`),
+          '',
+          'This staff member completed self-registration from your 24-hour invite link.',
+        ].join('\n');
+        await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            from: fromEmail,
+            to: [adminEmail],
+            reply_to: 'sales@manipos.com',
+            subject: `New staff registered — ${name} · ${tenantName}`,
+            html,
+            text,
+          }),
+        });
+      }
+    } catch (notifyErr) {
+      console.warn('Staff registration admin notification failed:', notifyErr instanceof Error ? notifyErr.message : String(notifyErr));
     }
 
     return json({

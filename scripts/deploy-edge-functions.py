@@ -48,8 +48,8 @@ PROJECT_REF = os.environ.get("SUPABASE_PROJECT_REF", "ptaqejtyhdbhmhrhuxcj")
 TOKEN = os.environ.get("SUPABASE_ACCESS_TOKEN", "")
 API = "https://api.supabase.com/v1"
 
-FUNCTIONS = ["mpesa-stk", "mpesa-callback", "mpesa-query", "daily-reports", "glovo-dispatch", "bachs-checkout", "bachs-connect", "bachs-webhook", "paystack-checkout", "paystack-connect", "paystack-webhook", "admin-create-staff", "staff-accept-invite"]
-PUBLIC_FUNCTIONS = {"mpesa-callback", "daily-reports", "glovo-dispatch", "bachs-webhook", "paystack-webhook", "staff-accept-invite"}
+FUNCTIONS = ["mpesa-stk", "mpesa-callback", "mpesa-query", "daily-reports", "glovo-dispatch", "bachs-checkout", "bachs-connect", "bachs-webhook", "paystack-checkout", "paystack-connect", "paystack-webhook", "admin-create-staff", "staff-accept-invite", "notify-tenant-event"]
+PUBLIC_FUNCTIONS = {"mpesa-callback", "daily-reports", "glovo-dispatch", "bachs-webhook", "paystack-webhook", "staff-accept-invite", "notify-tenant-event"}
 
 
 def request(method, path, payload=None):

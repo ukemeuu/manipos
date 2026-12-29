@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ClipboardList, Loader2, Lock, PackagePlus, TrendingDown } from 'lucide-react';
 import { supabase, setTenantContext } from '../../lib/supabase';
 import { StockRightsPanel, STOCK_RIGHTS_MODES, stockRightsSummary } from './ClosingStockView';
+import { notifyTenantAdmin } from '../../lib/adminNotifications';
 
 const money = (v) => `KES ${Math.round(Number(v) || 0).toLocaleString('en-KE')}`;
 const todayEat = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Nairobi' });
@@ -211,6 +212,22 @@ export function UsageRestockView({
         ]);
         if (movErr) throw movErr;
       }
+      const hasOil = active.some((l) => /oil/i.test(String(l.name || '')));
+      await notifyTenantAdmin({
+        restaurantId,
+        eventType: hasOil ? 'oil_log' : 'usage_log',
+        title: hasOil ? 'Oil / usage log submitted' : 'Usage log submitted',
+        actorName,
+        actorEmail,
+        details: [
+          { label: 'Business date', value: businessDate },
+          ...active.map((l) => ({
+            label: l.name,
+            value: `${l.used_qty} ${l.unit} used · KES ${Math.round(Number(l.value || 0)).toLocaleString()} · balance ${l.balance_after} ${l.unit}`,
+          })),
+          { label: 'Total usage value', value: money(totalValue) },
+        ],
+      });
       setUsageInputs({});
       setNotice(`Usage logged for ${businessDate}: ${active.length} item(s) deducted (${money(totalValue)}). Current stock levels updated.`);
       await loadAll();
@@ -275,6 +292,22 @@ export function UsageRestockView({
         ]);
         if (movErr) throw movErr;
       }
+      await notifyTenantAdmin({
+        restaurantId,
+        eventType: 'restock_log',
+        title: 'Refill / restock log submitted',
+        actorName,
+        actorEmail,
+        details: [
+          { label: 'Business date', value: businessDate },
+          ...active.map((l) => ({
+            label: l.name,
+            value: `+${l.refill_qty} ${l.unit} · KES ${Math.round(Number(l.value || 0)).toLocaleString()} · balance ${l.balance_after} ${l.unit}`,
+          })),
+          { label: 'Total refill value', value: money(totalValue) },
+          ...(supplierNote.trim() ? [{ label: 'Supplier / note', value: supplierNote.trim() }] : []),
+        ],
+      });
       setRefillInputs({});
       setRefillCosts({});
       setSupplierNote('');

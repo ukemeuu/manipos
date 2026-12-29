@@ -41,3 +41,6 @@ verify_jwt = false
 
 [functions.admin-create-staff]
 verify_jwt = true
+
+[functions.notify-tenant-event]
+verify_jwt = false
