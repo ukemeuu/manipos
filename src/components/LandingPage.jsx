@@ -340,7 +340,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
         'Offline mode: cached menu, queued sales & auto-sync',
         'Thermal receipts & kitchen tickets',
         'Shifts, cash-ups & Z reports',
-        'Cashier & waiter personal dashboards',
+        'Cashier & service team personal dashboards',
         'Manager approvals for voids & returns',
       ],
     },
@@ -355,10 +355,10 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
         'Auto-print KOT & receipt on Accept',
         'Live orders queue with status buckets',
         'Floor plan, tables & reservations',
-        'Tableside waiter ordering on any device',
+        'Tableside service team ordering on any device',
         'Guests scan QR to order & add extras to an ongoing bill',
-        'Guest “call waiter” alerts from an ongoing order',
-        'Hand over an ongoing order to another service person at shift end',
+        'Guest “call service team” alerts from an ongoing order',
+        'Hand over an ongoing order to another service team member at shift end',
       ],
     },
     {
@@ -368,7 +368,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
       desc: 'Your own branded ordering page — zero commission on orders that come direct to you.',
       features: [
         'Branded restaurant microsite',
-        'QR table ordering — guests order, add extras & call their waiter',
+        'QR table ordering — guests order, add extras & call their service team',
         'Shareable ordering link & QR code',
         'WhatsApp order handoff',
         'Promo codes, discounts & loyalty',
@@ -606,9 +606,9 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
       kind: 'printer-portable',
       category: 'Receipt printer',
       title: 'Portable Bluetooth 80mm Thermal Printer',
-      desc: 'Handheld printer that pairs with a waiter phone or tablet — print bills tableside or at the kitchen pass, no counter printer needed.',
+      desc: 'Handheld printer that pairs with a service team phone or tablet — print bills tableside or at the kitchen pass, no counter printer needed.',
       specs: ['80mm · battery-powered', 'Bluetooth', 'Handheld'],
-      bestFor: 'Best for: tableside ordering & waiter billing',
+      bestFor: 'Best for: tableside ordering & service team billing',
     },
     {
       image: '/hardware/xb330b-label.jpg',
@@ -954,7 +954,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
               Convenient control of orders and services in your hands
             </h2>
             <p className="text-white/55 text-base leading-relaxed font-medium">
-              ManiPOS simplifies the work of waiters, makes serving customers faster and more efficient, and gives restaurant managers a convenient tool to control all aspects of service.
+              ManiPOS simplifies the work of your service team, makes serving customers faster and more efficient, and gives restaurant managers a convenient tool to control all aspects of service.
             </p>
             <p className="text-white/45 text-sm leading-relaxed font-medium">
               The system's main functions include taking orders, integrating with the kitchen to transmit tickets, managing tables, and accounting for inventory balances in real time.
@@ -990,7 +990,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
         </div>
       </section>
 
-      {/* ── WAITER APP SHOWCASE ── */}
+      {/* ── SERVICE TEAM SHOWCASE ── */}
       <section className="py-24 px-6">
         <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
           <motion.div
@@ -1002,7 +1002,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
             <div className="absolute inset-0 bg-amber-500/15 rounded-3xl blur-3xl scale-90" />
             <img
               src="/mockups/waiter-tablet.png"
-              alt="ManiPOS waiter ready to offer tableside service while guests order by QR code"
+              alt="ManiPOS service team member ready to offer tableside service while guests order by QR code"
               className="relative w-full rounded-2xl shadow-2xl shadow-black/60 border border-white/[0.06]"
             />
           </motion.div>
@@ -1020,10 +1020,10 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
               Guests order themselves — just by scanning a QR code
             </h2>
             <p className="text-white/55 text-base leading-relaxed font-medium">
-              Guests scan the QR code at their table, browse the menu and place their order themselves. They can tap to add more items to an ongoing order at any time — no need to look for a service person. When they need attention, a tap on their ongoing order calls the waiter serving their table, with a direct notification showing which table needs help. If a shift ends before guests have finished, the order can be handed over to another service person seamlessly. That gives your waiters room to focus on offering a better dining experience for guests.
+              Guests scan the QR code at their table, browse the menu and place their order themselves. They can tap to add more items to an ongoing order at any time — no need to look for a service team member. When they need attention, a tap on their ongoing order calls their service team to the table, with a direct notification showing which table needs help. If a shift ends before guests have finished, the order can be handed over to another service team member seamlessly. That gives your service team room to focus on offering a better dining experience for guests.
             </p>
             <ul className="space-y-3">
-              {['Scan the table QR code to order in seconds', 'Add more items to an ongoing order — same bill', 'Tap ongoing order to call your waiter — they get notified at the table', 'Hand over an ongoing order to another service person at shift end', 'Waiters focus on hospitality and better guest service'].map((p, i) => (
+              {['Scan the table QR code to order in seconds', 'Add more items to an ongoing order — same bill', 'Tap ongoing order to call your service team — they get notified at the table', 'Hand over an ongoing order to another service team member at shift end', 'Service team focuses on hospitality and better guest service'].map((p, i) => (
                 <li key={i} className="flex items-center gap-3 text-sm font-semibold text-white/75">
                   <span className="w-5 h-5 rounded-full bg-amber-400/15 border border-amber-400/30 flex items-center justify-center flex-shrink-0">
                     <ChevronRight size={11} className="text-amber-400" />
@@ -1091,7 +1091,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {[
-              { icon: <Utensils size={22} />, title: 'Fine Dine & Full Service', desc: 'Table layouts, bill splitting, order courses, QR guest ordering, waiter call alerts and mobile waiter ordering.' },
+              { icon: <Utensils size={22} />, title: 'Fine Dine & Full Service', desc: 'Table layouts, bill splitting, order courses, QR guest ordering, service team call alerts and mobile service team ordering.' },
               { icon: <Zap size={22} />, title: 'QSR & Take Away', desc: 'Rapid billing, order queue screens, customer takeaway printing, and fast checkout.' },
               { icon: <Building2 size={22} />, title: 'Multi-Brand Outlets', desc: 'Multi-brand dispatch, automated ticket routing, and central inventory.' },
               { icon: <Coffee size={22} />, title: 'Cafes & Bakeries', desc: 'Item modifiers, combo deals, loyalty rewards, and rapid order workflows.' },
@@ -1997,7 +1997,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
                   </div>
 
                   <p className="text-[11px] text-slate-400 bg-slate-950/60 border border-slate-800/80 p-2.5 rounded-xl leading-normal">
-                    🔒 <strong className="text-amber-400">Security Note:</strong> Password must be at least 8 characters. Staff PINs for cashiers and waiters are assigned separately inside the Admin Dashboard after platform account approval.
+                    🔒 <strong className="text-amber-400">Security Note:</strong> Password must be at least 8 characters. Staff PINs for cashiers and service team are assigned separately inside the Admin Dashboard after platform account approval.
                   </p>
 
                   <button
