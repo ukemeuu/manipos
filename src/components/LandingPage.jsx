@@ -357,6 +357,8 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
         'Floor plan, tables & reservations',
         'Tableside waiter ordering on any device',
         'Guests scan QR to order & add extras to an ongoing bill',
+        'Guest “call waiter” alerts from an ongoing order',
+        'Hand over an ongoing order to another service person at shift end',
       ],
     },
     {
@@ -366,7 +368,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
       desc: 'Your own branded ordering page — zero commission on orders that come direct to you.',
       features: [
         'Branded restaurant microsite',
-        'QR table ordering — guests order & add extras themselves',
+        'QR table ordering — guests order, add extras & call their waiter',
         'Shareable ordering link & QR code',
         'WhatsApp order handoff',
         'Promo codes, discounts & loyalty',
@@ -1018,10 +1020,10 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
               Guests order themselves — just by scanning a QR code
             </h2>
             <p className="text-white/55 text-base leading-relaxed font-medium">
-              Guests scan the QR code at their table, browse the menu and place their order themselves. They can tap to add more items to an ongoing order at any time — no need to look for a service person. That gives your waiters room to focus on offering a better dining experience for guests.
+              Guests scan the QR code at their table, browse the menu and place their order themselves. They can tap to add more items to an ongoing order at any time — no need to look for a service person. When they need attention, a tap on their ongoing order calls the waiter serving their table, with a direct notification showing which table needs help. If a shift ends before guests have finished, the order can be handed over to another service person seamlessly. That gives your waiters room to focus on offering a better dining experience for guests.
             </p>
             <ul className="space-y-3">
-              {['Scan the table QR code to order in seconds', 'Add more items to an ongoing order — same bill', 'No searching for a waiter for top-ups or extras', 'Waiters focus on hospitality and better guest service'].map((p, i) => (
+              {['Scan the table QR code to order in seconds', 'Add more items to an ongoing order — same bill', 'Tap ongoing order to call your waiter — they get notified at the table', 'Hand over an ongoing order to another service person at shift end', 'Waiters focus on hospitality and better guest service'].map((p, i) => (
                 <li key={i} className="flex items-center gap-3 text-sm font-semibold text-white/75">
                   <span className="w-5 h-5 rounded-full bg-amber-400/15 border border-amber-400/30 flex items-center justify-center flex-shrink-0">
                     <ChevronRight size={11} className="text-amber-400" />
@@ -1089,7 +1091,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {[
-              { icon: <Utensils size={22} />, title: 'Fine Dine & Full Service', desc: 'Table layouts, bill splitting, order courses, QR guest ordering and mobile waiter ordering.' },
+              { icon: <Utensils size={22} />, title: 'Fine Dine & Full Service', desc: 'Table layouts, bill splitting, order courses, QR guest ordering, waiter call alerts and mobile waiter ordering.' },
               { icon: <Zap size={22} />, title: 'QSR & Take Away', desc: 'Rapid billing, order queue screens, customer takeaway printing, and fast checkout.' },
               { icon: <Building2 size={22} />, title: 'Multi-Brand Outlets', desc: 'Multi-brand dispatch, automated ticket routing, and central inventory.' },
               { icon: <Coffee size={22} />, title: 'Cafes & Bakeries', desc: 'Item modifiers, combo deals, loyalty rewards, and rapid order workflows.' },
