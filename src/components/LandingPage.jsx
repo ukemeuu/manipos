@@ -1754,6 +1754,40 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
       </section>
 
 
+      {/* ── NAIROBI OFFICE / LOCAL SEO ── */}
+      <section id="location" className="py-16 px-6 border-t border-white/[0.05] bg-white/[0.02]">
+        <div className="max-w-5xl mx-auto rounded-3xl border border-amber-400/20 bg-gradient-to-br from-amber-400/[0.08] to-transparent p-6 sm:p-8 flex flex-col lg:flex-row gap-6 items-start lg:items-center justify-between">
+          <div className="space-y-2.5 max-w-2xl">
+            <div className="inline-flex items-center gap-2 text-[11px] font-black uppercase tracking-wider text-amber-400 bg-amber-400/10 border border-amber-400/20 px-3 py-1 rounded-full">
+              <MapPin size={12} /> Nairobi Office · Mombasa Road
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-black">Visit ManiPOS at Purple Tower, Mombasa Road</h2>
+            <p className="text-white/50 text-sm font-medium leading-relaxed">
+              Purple Tower, Shimo La Tewa Road, off Mombasa Road, Nairobi 00100, Kenya.<br />
+              Call or WhatsApp{' '}
+              <a href="tel:+254786530713" className="text-amber-400 hover:text-amber-300 font-bold">+254 786 530 713</a>
+              {' '}· Mon–Fri 8:00 AM–6:00 PM · Sat 9:00 AM–2:00 PM
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-3 shrink-0">
+            <a
+              href="https://www.google.com/maps/dir/?api=1&destination=Purple%20Tower%2C%20Mombasa%20Road%2C%20Nairobi"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 bg-amber-400 hover:bg-amber-300 text-black font-black text-xs px-4 py-3 rounded-xl transition-all"
+            >
+              Get directions <ArrowRight size={13} />
+            </a>
+            <a
+              href="/restaurant-pos-system-nairobi/"
+              className="inline-flex items-center gap-2 bg-white/10 hover:bg-white/15 text-white font-black text-xs px-4 py-3 rounded-xl border border-white/10 transition-all"
+            >
+              Restaurant POS in Nairobi
+            </a>
+          </div>
+        </div>
+      </section>
+
       {/* ── FOOTER ── */}
       <footer className="border-t border-white/[0.06] py-10 px-6">
         <div className="max-w-7xl mx-auto space-y-6">
@@ -1768,15 +1802,17 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
               <a href="#pricing" className="text-xs font-bold text-white/50 hover:text-amber-400 transition-colors">Pricing</a>
               <a href="#hardware" className="text-xs font-bold text-white/50 hover:text-amber-400 transition-colors">Hardware</a>
               <a href="/blog" className="text-xs font-bold text-white/50 hover:text-amber-400 transition-colors">Blog</a>
+              <a href="/restaurant-pos-system-nairobi/" className="text-xs font-bold text-white/50 hover:text-amber-400 transition-colors">Nairobi Office</a>
               <a href="?page=status" className="text-xs font-bold text-white/50 hover:text-amber-400 transition-colors">Status</a>
             </div>
           </div>
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-white/[0.05] text-[11px] text-white/30 font-semibold">
             <p>© {new Date().getFullYear()} ManiPOS. ManiPOS is a product of Pepper Tribe Ltd. All rights reserved.</p>
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-4 flex-wrap justify-center">
               <a href="?page=privacy" className="hover:text-white/60">Privacy</a>
               <a href="?page=terms" className="hover:text-white/60">Terms</a>
               <a href="mailto:sales@manipos.com" className="hover:text-white/60">sales@manipos.com</a>
+              <a href="tel:+254786530713" className="hover:text-white/60">+254 786 530 713</a>
             </div>
           </div>
         </div>

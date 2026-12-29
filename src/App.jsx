@@ -8,6 +8,7 @@ import { StatusPage, LegalPage } from './components/PublicPages';
 import { ChangePasswordModal } from './components/ChangePasswordModal';
 import { IncomingOrderAlarmOverlay } from './components/IncomingOrderAlarmOverlay';
 import { ServiceTeamCallOverlay } from './components/ServiceTeamCallOverlay';
+import { LocalSeoLandingPage } from './components/LocalSeoLandingPage';
 import {
   getTenantInfo,
   getPosLoginUrl,
@@ -154,6 +155,12 @@ function resolveRoute() {
 
   // Short shareable feedback/questionnaire links: manipos.com/f/<slug>
   if (path === '/f' || path.startsWith('/f/')) return 'form';
+  // Local SEO landing page: manipos.com/restaurant-pos-system-nairobi/
+  if (
+    path === '/restaurant-pos-system-nairobi' ||
+    path === '/restaurant-pos-system-nairobi/' ||
+    hash === '#/restaurant-pos-system-nairobi'
+  ) return 'local-nairobi';
   // SEO-friendly blog routes: manipos.com/blog and manipos.com/blog/<slug>
   if (path === '/blog' || path === '/blog/' || hash === '#/blog') return 'blog';
   if (path.startsWith('/blog/') || hash.startsWith('#/blog/')) return 'blog-post';
@@ -904,6 +911,11 @@ function App() {
         <StaffRegistrationView />
       </Suspense>
     );
+  }
+
+  // ROUTE 0.04: Local SEO landing page — manipos.com/restaurant-pos-system-nairobi/
+  if (currentRoute === 'local-nairobi') {
+    return <LocalSeoLandingPage />;
   }
 
   // ROUTE 0.05: Public blog (SEO landing pages) — manipos.com/blog & /blog/<slug>

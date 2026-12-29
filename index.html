@@ -20,7 +20,9 @@
   <meta name="description" content="ManiPOS is a cloud restaurant POS system in Kenya for cafés, restaurants and cloud kitchens — billing, KDS, online ordering, M-Pesa &amp; Paystack payments, inventory, HR, feedback and profit reports. 14-day free trial." />
   <meta name="keywords" content="restaurant POS system Kenya, POS system Nairobi, POS system price Kenya, restaurant POS software Kenya, best POS system in Kenya, M-Pesa POS, restaurant management system Nairobi, cloud POS East Africa, restaurant inventory management system Kenya, ManiPOS" />
   <meta name="geo.region" content="KE-30" />
-  <meta name="geo.placename" content="Nairobi, Kenya" />
+  <meta name="geo.placename" content="Purple Tower, Mombasa Road, Nairobi, Kenya" />
+  <meta name="geo.position" content="-1.308467;36.828954" />
+  <meta name="ICBM" content="-1.308467, 36.828954" />
   <link rel="alternate" hreflang="en-KE" href="https://manipos.com/" />
   <link rel="alternate" hreflang="x-default" href="https://manipos.com/" />
   <meta name="application-name" content="ManiPOS" />
@@ -106,6 +108,7 @@
           "@type": "Organization",
           "@id": "https://manipos.com/#organization",
           "name": "Pepper Tribe Ltd",
+          "legalName": "Pepper Tribe Ltd",
           "alternateName": "ManiPOS",
           "url": "https://manipos.com/",
           "logo": "https://manipos.com/manipos_logo.png",
@@ -113,11 +116,80 @@
           "telephone": "+254786530713",
           "address": {
             "@type": "PostalAddress",
-            "streetAddress": "Purple Tower, Shimo la Tewa Rd",
+            "streetAddress": "Purple Tower, Shimo La Tewa Road, off Mombasa Road",
             "addressLocality": "Nairobi",
+            "addressRegion": "Nairobi",
+            "postalCode": "00100",
             "addressCountry": "KE"
           },
+          "geo": {
+            "@type": "GeoCoordinates",
+            "latitude": -1.308467,
+            "longitude": 36.828954
+          },
+          "hasMap": "https://www.google.com/maps/search/?api=1&query=Purple%20Tower%2C%20Mombasa%20Road%2C%20Nairobi",
           "areaServed": ["Kenya", "East Africa"]
+        },
+        {
+          "@type": "LocalBusiness",
+          "@id": "https://manipos.com/#localbusiness",
+          "name": "ManiPOS",
+          "legalName": "Pepper Tribe Ltd",
+          "description": "ManiPOS is a cloud restaurant POS and management system for restaurants, cafes, bars and cloud kitchens in Nairobi, Kenya and East Africa. Visit our office at Purple Tower, Shimo La Tewa Road, off Mombasa Road.",
+          "url": "https://manipos.com/restaurant-pos-system-nairobi/",
+          "mainEntityOfPage": "https://manipos.com/restaurant-pos-system-nairobi/",
+          "logo": "https://manipos.com/manipos_logo.png",
+          "image": ["https://manipos.com/manipos_african_hero.png", "https://manipos.com/mockups/tablet-pos.png"],
+          "telephone": "+254786530713",
+          "email": "sales@manipos.com",
+          "priceRange": "KSh 7,500 - KSh 25,000 per month",
+          "currenciesAccepted": "KES",
+          "paymentAccepted": "M-Pesa, Card, Bank Transfer, Cash",
+          "address": {
+            "@type": "PostalAddress",
+            "streetAddress": "Purple Tower, Shimo La Tewa Road, off Mombasa Road",
+            "addressLocality": "Nairobi",
+            "addressRegion": "Nairobi",
+            "postalCode": "00100",
+            "addressCountry": "KE"
+          },
+          "geo": {
+            "@type": "GeoCoordinates",
+            "latitude": -1.308467,
+            "longitude": 36.828954
+          },
+          "hasMap": "https://www.google.com/maps/search/?api=1&query=Purple%20Tower%2C%20Mombasa%20Road%2C%20Nairobi",
+          "openingHoursSpecification": [
+            {
+              "@type": "OpeningHoursSpecification",
+              "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+              "opens": "08:00",
+              "closes": "18:00"
+            },
+            {
+              "@type": "OpeningHoursSpecification",
+              "dayOfWeek": "Saturday",
+              "opens": "09:00",
+              "closes": "14:00"
+            }
+          ],
+          "areaServed": [
+            { "@type": "City", "name": "Nairobi" },
+            { "@type": "City", "name": "Mombasa" },
+            { "@type": "City", "name": "Kisumu" },
+            { "@type": "City", "name": "Eldoret" },
+            { "@type": "City", "name": "Nakuru" },
+            { "@type": "Country", "name": "Kenya" },
+            { "@type": "Place", "name": "East Africa" }
+          ],
+          "parentOrganization": { "@id": "https://manipos.com/#organization" },
+          "makesOffer": [
+            { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "Restaurant POS System in Nairobi" } },
+            { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "Cloud Kitchen Display System (KDS)" } },
+            { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "QR Tableside Ordering & Service Team Call System" } },
+            { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "Restaurant Inventory & Recipe Costing System" } },
+            { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "M-Pesa & Paystack POS Payments Integration" } }
+          ]
         },
         {
           "@type": "WebSite",
