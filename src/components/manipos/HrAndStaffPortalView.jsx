@@ -220,6 +220,7 @@ export function HrAndStaffPortalView({
   const [signingDoc, setSigningDoc] = useState(null);
   const [profileStaff, setProfileStaff] = useState(null);
   const [showAddStaff, setShowAddStaff] = useState(false);
+  const [addStaffMode, setAddStaffMode] = useState('password'); // 'password' | 'invite'
   const [addStaffForm, setAddStaffForm] = useState({ name: '', email: '', password: '', role: 'staff', job_title: '', phone: '' });
 
   const [leaveForm, setLeaveForm] = useState({
@@ -594,14 +595,23 @@ export function HrAndStaffPortalView({
     setSaving(true);
     setNotice('');
     try {
-      const { data, error } = await supabase.functions.invoke('admin-create-staff', {
-        body: { restaurant_id: restaurantId, ...addStaffForm },
-      });
+      const isInvite = addStaffMode === 'invite';
+      const payload = { restaurant_id: restaurantId, ...addStaffForm };
+      if (isInvite) {
+        payload.mode = 'invite';
+        delete payload.password;
+      }
+      const { data, error } = await supabase.functions.invoke('admin-create-staff', { body: payload });
       if (error) throw error;
       if (data && data.ok === false) throw new Error(data.error || 'Could not create the staff account.');
-      setNotice(`Staff account created for ${addStaffForm.name} (${addStaffForm.email.toLowerCase()}) — they can now sign in with the password you set.`);
+      setNotice(
+        isInvite
+          ? (data?.message || `Invitation email sent to ${addStaffForm.email.toLowerCase()} — the sign-up link expires in 24 hours.`)
+          : `Staff account created for ${addStaffForm.name} (${addStaffForm.email.toLowerCase()}) — they can now sign in with the password you set.`
+      );
       setShowAddStaff(false);
       setAddStaffForm({ name: '', email: '', password: '', role: 'staff', job_title: '', phone: '' });
+      setAddStaffMode('password');
       await loadAll();
       await onStaffUpdated?.();
     } catch (err) {
@@ -951,11 +961,29 @@ export function HrAndStaffPortalView({
                   <UserPlus size={18} className="text-amber-600" /> Add new staff account
                 </h3>
                 <p className="text-xs text-slate-500 mt-1">
-                  Creates a login for {restaurantName}. The staff member signs in with the Store Name + this email and the password you set here — share it with them securely and ask them to change it after first login.
+                  {addStaffMode === 'invite'
+                    ? `Email ${addStaffForm.name || 'your new staff member'} a secure sign-up link for ${restaurantName}. They create their own password and finish registration; the link expires in 24 hours and can only be used once.`
+                    : `Creates a login for ${restaurantName}. The staff member signs in with the Store Name + this email and the password you set here — share it with them securely and ask them to change it after first login.`}
                 </p>
               </div>
               <button type="button" onClick={() => setShowAddStaff(false)} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer" title="Close">
                 <X size={16} />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl">
+              <button
+                type="button"
+                onClick={() => setAddStaffMode('password')}
+                className={`py-2 px-2 rounded-lg text-[11px] font-black transition ${addStaffMode === 'password' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}
+              >
+                Set password now
+              </button>
+              <button
+                type="button"
+                onClick={() => setAddStaffMode('invite')}
+                className={`py-2 px-2 rounded-lg text-[11px] font-black transition ${addStaffMode === 'invite' ? 'bg-amber-400 text-slate-950 shadow-sm' : 'text-slate-500'}`}
+              >
+                Email 24h sign-up link
               </button>
             </div>
             <div className="space-y-3 text-xs">
@@ -967,10 +995,17 @@ export function HrAndStaffPortalView({
                 <label className="block font-bold text-slate-600 mb-1">Email address *</label>
                 <input required type="email" value={addStaffForm.email} onChange={(e) => setAddStaffForm((p) => ({ ...p, email: e.target.value }))} placeholder="staff@restaurant.com" className="w-full border border-slate-200 rounded-xl px-3 py-2.5 font-bold" />
               </div>
-              <div>
-                <label className="block font-bold text-slate-600 mb-1">Set password * (min 8 characters)</label>
-                <input required type="password" minLength={8} value={addStaffForm.password} onChange={(e) => setAddStaffForm((p) => ({ ...p, password: e.target.value }))} placeholder="Temporary password" className="w-full border border-slate-200 rounded-xl px-3 py-2.5 font-bold" />
-              </div>
+              {addStaffMode === 'password' && (
+                <div>
+                  <label className="block font-bold text-slate-600 mb-1">Set password * (min 8 characters)</label>
+                  <input required type="password" minLength={8} value={addStaffForm.password} onChange={(e) => setAddStaffForm((p) => ({ ...p, password: e.target.value }))} placeholder="Temporary password" className="w-full border border-slate-200 rounded-xl px-3 py-2.5 font-bold" />
+                </div>
+              )}
+              {addStaffMode === 'invite' && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] font-semibold text-amber-900 leading-relaxed">
+                  The new staff member will receive an email with a one-time sign-up link. It expires in 24 hours. Their login is only created after they set their password.
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-600 mb-1">Role</label>
@@ -1001,7 +1036,9 @@ export function HrAndStaffPortalView({
                 Cancel
               </button>
               <button type="submit" disabled={saving} className="px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-black text-xs font-black disabled:opacity-50 cursor-pointer">
-                {saving ? 'Creating…' : 'Create staff account'}
+                {saving
+                  ? (addStaffMode === 'invite' ? 'Sending invite…' : 'Creating…')
+                  : (addStaffMode === 'invite' ? 'Send 24-hour sign-up link' : 'Create staff account')}
               </button>
             </div>
           </form>
@@ -1476,7 +1513,7 @@ export function HrAndStaffPortalView({
               <div className="flex flex-wrap gap-2 items-center">
                 <button
                   type="button"
-                  onClick={() => setShowAddStaff(true)}
+                  onClick={() => { setAddStaffMode('password'); setShowAddStaff(true); }}
                   className="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-black text-xs font-black inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <UserPlus size={14} /> Add staff

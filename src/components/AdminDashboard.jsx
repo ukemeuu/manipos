@@ -130,6 +130,60 @@ function setupCompletedKey() {
   }
 }
 
+const POS_ORDERS_PAGE_SIZE = 1000;
+const POS_ORDERS_MAX_PAGES = 80;
+
+// Local-time calendar month bounds (00:00 on the 1st to 00:00 on the 1st of next month).
+function getLocalMonthBoundsIso(now = new Date()) {
+  const start = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+  const end = new Date(now.getFullYear(), now.getMonth() + 1, 1, 0, 0, 0, 0);
+  return { startIso: start.toISOString(), endIso: end.toISOString() };
+}
+
+// Supabase REST caps a single response at 1,000 rows. Range/month dashboards
+// must page through all rows instead of silently truncating at the first 1,000.
+async function fetchAllPosOrdersInRange({
+  restaurantId,
+  startIso = null,
+  endIso = null,
+  endInclusive = true,
+  ascending = false,
+}) {
+  if (!restaurantId) return [];
+  const all = [];
+  for (let page = 0; page < POS_ORDERS_MAX_PAGES; page += 1) {
+    const from = page * POS_ORDERS_PAGE_SIZE;
+    let query = supabase
+      .from('pos_orders')
+      .select('*, pos_order_items(*)')
+      .eq('restaurant_id', restaurantId)
+      .order('created_at', { ascending })
+      .order('id', { ascending })
+      .range(from, from + POS_ORDERS_PAGE_SIZE - 1);
+    if (startIso) query = query.gte('created_at', startIso);
+    if (endIso) query = endInclusive ? query.lte('created_at', endIso) : query.lt('created_at', endIso);
+    const { data, error } = await query;
+    if (error) throw error;
+    const rows = Array.isArray(data) ? data : [];
+    all.push(...rows);
+    if (rows.length < POS_ORDERS_PAGE_SIZE) break;
+  }
+  return all;
+}
+
+function mergeOrdersById(prev = [], incoming = []) {
+  const byId = new Map();
+  for (const o of Array.isArray(prev) ? prev : []) {
+    if (o?.id != null) byId.set(String(o.id), o);
+  }
+  for (const o of Array.isArray(incoming) ? incoming : []) {
+    if (o?.id != null) byId.set(String(o.id), o);
+  }
+  return Array.from(byId.values()).sort(
+    (a, b) => new Date(b?.created_at || 0).getTime() - new Date(a?.created_at || 0).getTime()
+  );
+}
+
 export function AdminDashboard({
   onOpenAppHome,
   onOpenModule,
@@ -268,6 +322,7 @@ export function AdminDashboard({
     }
   });
   const autoAcceptedIdsRef = useRef(new Set());
+  const ordersInitializedRef = useRef(false);
   const [showSettingsMenu, setShowSettingsMenu] = useState(() => {
     return ['onboarding', 'suppliers', 'feedback', 'linkhub', 'audit', 'settings', 'locations'].includes(activeTab);
   });
@@ -390,6 +445,7 @@ export function AdminDashboard({
     fetchDashboardData();
     if (!restId) return undefined;
     const refreshOrdersOnly = (evt) => {
+      if (!ordersInitializedRef.current) return;
       const eventDetail = evt && evt.detail ? evt.detail : null;
       if (eventDetail?.updatedOrder || eventDetail?.orderId || eventDetail?.sourcePojId) {
         setOrders((prev) => filterStaffOrders(applyOrderStatusUpdate(prev, eventDetail)));
@@ -405,27 +461,33 @@ export function AdminDashboard({
       })();
       const resolvedSlug = pinUser.tenantSlug || tenantSlug;
 
+      // Only refresh the recent 48-hour window and merge into the existing
+      // board. Re-fetching every order (and replacing the list) made monthly
+      // totals jump from the initial page to a different total on each poll.
+      const recentStartIso = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
       Promise.allSettled([
-        supabase
-          .from('pos_orders')
-          .select('*, pos_order_items(*)')
-          .eq('restaurant_id', restId)
-          .order('created_at', { ascending: false }),
+        fetchAllPosOrdersInRange({
+          restaurantId: restId,
+          startIso: recentStartIso,
+        }),
         fetchPojOrdersForRange({
           tenantSlug: resolvedSlug,
           restaurantId: restId,
-          limit: 120,
+          startIso: recentStartIso,
+          limit: 500,
           timeoutMs: 4000,
         }),
       ]).then(([mpRes, pojRes]) => {
-        const hasMp = mpRes?.status === 'fulfilled' && Array.isArray(mpRes.value?.data);
+        const hasMp = mpRes?.status === 'fulfilled' && Array.isArray(mpRes.value);
         const hasPoj = pojRes?.status === 'fulfilled' && Array.isArray(pojRes.value);
         if (!hasMp && !hasPoj) return;
 
         setOrders((prev) => {
-          const maniRows = hasMp ? mpRes.value.data : prev.filter((o) => !o?._fromPoj);
-          const pojRows = hasPoj ? pojRes.value : prev.filter((o) => o?._fromPoj);
-          let merged = mergeOrdersWithPoj(maniRows, pojRows);
+          const maniRows = hasMp ? mpRes.value : [];
+          const pojRows = hasPoj ? pojRes.value : [];
+          let incoming = mergeOrdersWithPoj(maniRows, pojRows);
+          if (!incoming.length && !eventDetail?.updatedOrder) return prev;
+          let merged = mergeOrdersById(prev, incoming);
           if (eventDetail?.updatedOrder) {
             merged = applyOrderStatusUpdate(merged, eventDetail);
           }
@@ -588,24 +650,29 @@ export function AdminDashboard({
 
       const resolvedSlug = pinUser.tenantSlug || tenantSlug;
       const staffNameForShift = pinUser.name || 'Staff';
+      const monthBounds = getLocalMonthBoundsIso();
 
       // PHASE 1: Fast Cashier/POS Critical Path (Orders + Menu + Settings + Shift)
+      // Load the COMPLETE current month (paged past the 1,000-row REST cap) so
+      // dashboard/monthly numbers are accurate from the very first render.
       // Start the linked-POJ fetch immediately so it overlaps the fast DB
       // queries instead of adding its latency afterwards.
       const pojOrdersPromise = fetchPojOrdersForRange({
         tenantSlug: resolvedSlug,
         restaurantId: currentRestaurantId,
-        limit: 250,
+        startIso: monthBounds.startIso,
+        endIso: monthBounds.endIso,
+        limit: 500,
         timeoutMs: 2500,
       });
 
       const phase1Promise = Promise.allSettled([
-        supabase
-          .from('pos_orders')
-          .select('*, pos_order_items(*)')
-          .eq('restaurant_id', currentRestaurantId)
-          .order('created_at', { ascending: false })
-          .limit(1000),
+        fetchAllPosOrdersInRange({
+          restaurantId: currentRestaurantId,
+          startIso: monthBounds.startIso,
+          endIso: monthBounds.endIso,
+          endInclusive: false,
+        }),
         supabase
           .from('pos_menu')
           .select('*')
@@ -632,14 +699,16 @@ export function AdminDashboard({
       const phase1Results = await Promise.race([
         phase1Promise,
         new Promise((resolve) => {
-          timeoutId = setTimeout(() => resolve(null), 8000);
+          timeoutId = setTimeout(() => resolve(null), 15000);
         }),
       ]);
       if (timeoutId) clearTimeout(timeoutId);
 
       if (phase1Results) {
         const [ordersRes, menuRes, settingsRes, brandsRes, catsRes] = phase1Results;
-        const fetchedOrders = ordersRes?.status === 'fulfilled' ? ordersRes.value?.data || [] : [];
+        const fetchedOrders = ordersRes?.status === 'fulfilled' && Array.isArray(ordersRes.value)
+          ? ordersRes.value
+          : [];
 
         const fetchedMenu = menuRes?.status === 'fulfilled' ? menuRes.value?.data || [] : [];
         setMenuItems(fetchedMenu);
@@ -658,14 +727,14 @@ export function AdminDashboard({
         try {
           mergedPojOrders = (await pojOrdersPromise) || [];
         } catch (_) { }
-        setOrders((prev) =>
-          filterStaffOrders(
-            mergeOrdersWithPoj(
-              fetchedOrders,
-              mergedPojOrders.length ? mergedPojOrders : prev.filter((o) => o?._fromPoj)
-            )
-          )
-        );
+        setOrders((prev) => {
+          const incoming = mergeOrdersWithPoj(
+            fetchedOrders,
+            mergedPojOrders.length ? mergedPojOrders : prev.filter((o) => o?._fromPoj)
+          );
+          return filterStaffOrders(mergeOrdersById(prev, incoming));
+        });
+        ordersInitializedRef.current = true;
 
         const fetchedSettings = settingsRes?.status === 'fulfilled' ? settingsRes.value?.data : null;
         if (fetchedSettings && fetchedSettings.length > 0) {
@@ -848,28 +917,26 @@ export function AdminDashboard({
       setTenantContext(restId);
       const pinUser = JSON.parse(localStorage.getItem('pin_staff_user') || '{}');
       const [maniposRes, pojRes] = await Promise.allSettled([
-        supabase
-          .from('pos_orders')
-          .select('*, pos_order_items(*)')
-          .eq('restaurant_id', restId)
-          .gte('created_at', startIso)
-          .lt('created_at', endIso)
-          .order('created_at', { ascending: false })
-          .limit(1000),
+        fetchAllPosOrdersInRange({
+          restaurantId: restId,
+          startIso,
+          endIso,
+          endInclusive: true,
+        }),
         fetchPojOrdersForRange({
           tenantSlug: pinUser.tenantSlug || tenantSlug,
           restaurantId: restId,
           startIso,
           endIso,
-          limit: 1000,
+          limit: 500,
         }),
       ]);
-      const mpRows = maniposRes?.status === 'fulfilled' ? maniposRes.value?.data || [] : [];
-      const pojRows = pojRes?.status === 'fulfilled' ? pojRes.value || [] : [];
+      const mpRows = maniposRes?.status === 'fulfilled' && Array.isArray(maniposRes.value) ? maniposRes.value : [];
+      const pojRows = pojRes?.status === 'fulfilled' && Array.isArray(pojRes.value) ? pojRes.value : [];
+      if (!mpRows.length && !pojRows.length) return;
       setOrders((prev) => {
-        const existingMap = new Map(prev.map((o) => [String(o.id), o]));
-        mpRows.forEach((r) => existingMap.set(String(r.id), r));
-        return filterStaffOrders(mergeOrdersWithPoj(Array.from(existingMap.values()), pojRows));
+        const incoming = mergeOrdersWithPoj(mpRows, pojRows);
+        return filterStaffOrders(mergeOrdersById(prev, incoming));
       });
     } catch (err) {
       console.warn('Date range load note:', err);

@@ -43,6 +43,7 @@ const TraderInvoicesApp = lazy(() => import('./components/invoices/TraderInvoice
 const PublicTraderInvoiceView = lazy(() => import('./components/invoices/PublicTraderInvoiceView').then(m => ({ default: m.PublicTraderInvoiceView })));
 const QuestionnaireFormView = lazy(() => import('./components/QuestionnaireFormView').then(m => ({ default: m.QuestionnaireFormView })));
 const ResetPasswordView = lazy(() => import('./components/ResetPasswordView').then(m => ({ default: m.ResetPasswordView })));
+const StaffRegistrationView = lazy(() => import('./components/StaffRegistrationView').then(m => ({ default: m.StaffRegistrationView })));
 const BlogListPage = lazy(() => import('./components/BlogPages').then(m => ({ default: m.BlogListPage })));
 const BlogPostPage = lazy(() => import('./components/BlogPages').then(m => ({ default: m.BlogPostPage })));
 
@@ -96,6 +97,8 @@ const PAGE_ROUTES = {
   questionnaire: 'form',
   'reset-password': 'reset-password',
   reset: 'reset-password',
+  'staff-register': 'staff-register',
+  'staff-invite': 'staff-register',
   questionnaires: 'dashboard',
   blog: 'blog',
 };
@@ -889,6 +892,15 @@ function App() {
     return (
       <Suspense fallback={<RouteFallback label="Loading password reset…" />}>
         <ResetPasswordView />
+      </Suspense>
+    );
+  }
+
+  // ROUTE 0.06: Public staff self-registration from a 24-hour invite link
+  if (currentRoute === 'staff-register') {
+    return (
+      <Suspense fallback={<RouteFallback label="Loading staff invitation…" />}>
+        <StaffRegistrationView />
       </Suspense>
     );
   }

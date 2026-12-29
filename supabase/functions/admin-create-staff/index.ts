@@ -75,6 +75,19 @@ async function restPost(path: string, payload: unknown) {
   return { ok: res.ok, status: res.status, body: parsed };
 }
 
+async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+}
+
 function hasManageStaff(staff: any): boolean {
   const role = String(staff?.role || '').toLowerCase();
   if (role === 'admin' || role === 'manager') return true;
@@ -108,6 +121,7 @@ Deno.serve(async (req) => {
     const callerId = String(caller.id);
 
     const body = await req.json().catch(() => ({}));
+    const mode = String(body.mode || 'password').toLowerCase() === 'invite' ? 'invite' : 'password';
     const restaurantId = String(body.restaurant_id || '').trim();
     const name = String(body.name || '').trim();
     const email = String(body.email || '').trim().toLowerCase();
@@ -116,7 +130,7 @@ Deno.serve(async (req) => {
     if (!restaurantId || !name || !email || !email.includes('@')) {
       return json({ ok: false, error: 'Restaurant, staff name and a valid email are required.' }, 400);
     }
-    if (password.length < 8) return json({ ok: false, error: 'Password must be at least 8 characters.' }, 400);
+    if (mode === 'password' && password.length < 8) return json({ ok: false, error: 'Password must be at least 8 characters.' }, 400);
     if (!ALLOWED_ROLES.has(role)) return json({ ok: false, error: `Invalid role: ${role}` }, 400);
 
     // 2) Caller must manage staff in this tenant.
@@ -149,6 +163,92 @@ Deno.serve(async (req) => {
         { ok: false, error: `A staff account for ${email} already exists in this restaurant (${existingStaff.name}).`, existingStaffId: existingStaff.id },
         409
       );
+    }
+
+    // Invite mode: email a 24-hour self-registration link instead of creating
+    // the login now. The auth user + staff_access row are created only when
+    // the staff member completes registration.
+    if (mode === 'invite') {
+      const resendKey = Deno.env.get('RESEND_API_KEY') || '';
+      if (!resendKey) return json({ ok: false, error: 'Email service is not configured.' }, 500);
+      const rawTokenBytes = new Uint8Array(32);
+      crypto.getRandomValues(rawTokenBytes);
+      const rawToken = Array.from(rawTokenBytes).map((b) => b.toString(16).padStart(2, '0')).join('');
+      const tokenHash = await sha256Hex(rawToken);
+      const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+      const jobTitle = String(body.job_title || '').trim() || null;
+      const phone = String(body.phone || '').trim() || null;
+      const inviteRes = await restPost('/staff_invites', [{
+        restaurant_id: restaurantId,
+        token_hash: tokenHash,
+        name,
+        email,
+        role,
+        job_title: jobTitle,
+        phone,
+        expires_at: expiresAt,
+        created_by: callerId,
+      }]);
+      const inviteRow = Array.isArray(inviteRes.body) ? inviteRes.body[0] : null;
+      if (!inviteRes.ok || !inviteRow) {
+        return json({ ok: false, error: `Could not create staff invitation: ${JSON.stringify(inviteRes.body).slice(0, 200)}` }, 502);
+      }
+      const tenantSlug = String(restaurant.slug || '').trim();
+      const base = (Deno.env.get('POS_PUBLIC_BASE_URL') || 'https://pos.manipos.com').replace(/\/+$/, '');
+      const inviteUrl = `${base}/?tenant=${encodeURIComponent(tenantSlug)}&page=staff-register&invite=${encodeURIComponent(rawToken)}`;
+      const fromEmail = Deno.env.get('RESEND_FROM_EMAIL') || 'ManiPOS <support@manipos.com>';
+      const safeName = escapeHtml(name);
+      const safeRestaurant = escapeHtml(restaurant.name);
+      const safeRole = escapeHtml(role);
+      const html = `<!doctype html><html><body style="margin:0;padding:0;background:#0b1220;font-family:Arial,Helvetica,sans-serif;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0b1220;padding:28px 12px;"><tr><td align="center">
+<table role="presentation" width="580" cellpadding="0" cellspacing="0" style="max-width:580px;width:100%;background:#111827;border:1px solid #1f2937;border-radius:16px;overflow:hidden;">
+<tr><td style="height:6px;background:#f59e0b;"></td></tr>
+<tr><td style="padding:28px 34px 8px;">
+<div style="color:#fbbf24;font-size:12px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;">Staff invitation</div>
+<div style="color:#ffffff;font-size:25px;font-weight:bold;margin-top:8px;">You're invited to join ${safeRestaurant}</div>
+</td></tr>
+<tr><td style="padding:10px 34px 4px;color:#d1d5db;font-size:14px;line-height:1.65;">
+<p style="margin:0 0 14px;">Hi ${safeName},</p>
+<p style="margin:0 0 14px;"><strong>${safeRestaurant}</strong> has invited you to set up your ManiPOS staff account (role: ${safeRole}).</p>
+<p style="margin:0 0 22px;">Click below to create your password and finish registration. This link expires in <strong>24 hours</strong> and can only be used once.</p>
+</td></tr>
+<tr><td style="padding:0 34px 24px;">
+<a href="${inviteUrl}" style="display:inline-block;background:#fbbf24;color:#111827;text-decoration:none;font-weight:bold;font-size:14px;padding:13px 22px;border-radius:10px;">Set up my staff account</a>
+</td></tr>
+<tr><td style="padding:0 34px 18px;color:#9ca3af;font-size:12px;line-height:1.6;">
+If the button doesn't work, paste this link into your browser:<br>
+<span style="color:#fbbf24;word-break:break-all;">${inviteUrl}</span>
+</td></tr>
+<tr><td style="padding:14px 34px;border-top:1px solid #1f2937;color:#6b7280;font-size:11px;text-align:center;">ManiPOS · ${safeRestaurant} staff onboarding</td></tr>
+</table></td></tr></table></body></html>`;
+      const text = `Hi ${name},\n\n${restaurant.name} has invited you to set up your ManiPOS staff account (role: ${role}).\n\nOpen this link within 24 hours to create your password:\n${inviteUrl}\n\nThis link can only be used once.`;
+      const resendRes = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          from: fromEmail,
+          to: [email],
+          reply_to: String(body.reply_to || 'sales@manipos.com'),
+          subject: `You're invited to join ${restaurant.name} on ManiPOS`,
+          html,
+          text,
+        }),
+      });
+      const resendData = await resendRes.json().catch(() => ({}));
+      if (!resendRes.ok) {
+        await fetch(`${SUPABASE_URL}/rest/v1/staff_invites?id=eq.${encodeURIComponent(inviteRow.id)}`, {
+          method: 'DELETE',
+          headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` },
+        }).catch(() => {});
+        return json({ ok: false, error: resendData?.message || 'Could not send invitation email.' }, 502);
+      }
+      return json({
+        ok: true,
+        mode: 'invite',
+        message: `Invitation email sent to ${email}. The sign-up link expires in 24 hours.`,
+        invite: { email, expires_at: expiresAt },
+      });
     }
 
     const policyRes = await restGet(
