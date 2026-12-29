@@ -1,11 +1,19 @@
 /**
  * Supabase Edge Function: send-order-push
  *
- * Triggered by a Supabase Database Webhook on `pos_orders` INSERT (or direct POST).
- * Sends high-priority FCM HTTP v1 push notifications (supporting both Android
- * custom alarm channel `incoming_orders` and iOS time-sensitive `order_alarm.caf`
- * via Firebase Cloud Messaging) to all active `device_push_tokens` for the order's
- * restaurant.
+ * Sends high-priority FCM HTTP v1 push notifications (Android custom alarm
+ * channel `incoming_orders` and iOS time-sensitive `order_alarm.caf`) to
+ * active `device_push_tokens` for a restaurant.
+ *
+ * Supported requests:
+ *   1) Direct order push:
+ *        { "type": "order", "order_id": "<pos_orders.id>" }
+ *      or a Supabase Database Webhook body `{ record: { ...pos_order } }`.
+ *   2) Guest tableside service call:
+ *        { "type": "service_call", "request_id": "<service_requests.id>" }
+ *
+ * Direct requests fetch the record from the database with the service role
+ * and validate status/age, so callers cannot spoof notification contents.
  *
  * Required Supabase Edge Function Secrets:
  *   - SUPABASE_URL (auto-injected)
@@ -41,7 +49,7 @@ function pemToArrayBuffer(pem: string): ArrayBuffer {
     .replace(/\s+/g, '');
   const binary = atob(cleaned);
   const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i += 1) {
+  for (let i = 0; i < bytes.length; i += 1) {
     bytes[i] = binary.charCodeAt(i);
   }
   return bytes.buffer;
@@ -121,6 +129,203 @@ function isOnlineOrderRecord(record: Record<string, unknown>): boolean {
   );
 }
 
+function parsePermissions(perms: unknown): string[] {
+  if (Array.isArray(perms)) return perms.map(String);
+  if (typeof perms === 'string') {
+    try {
+      const parsed = JSON.parse(perms);
+      return Array.isArray(parsed) ? parsed.map(String) : [];
+    } catch {
+      return perms.includes('view_orders') ? ['view_orders'] : [];
+    }
+  }
+  return [];
+}
+
+const ORDER_PROCESSOR_ROLES = new Set([
+  'admin', 'manager', 'supervisor', 'shift_supervisor', 'lead_cashier',
+  'cashier', 'waiter', 'front_desk', 'chef', 'kds',
+]);
+
+// Front-of-house roles that receive guest "call service team" table pushes.
+// Mirrors canReceiveServiceCalls() in src/lib/posRouting.js.
+const SERVICE_CALL_ROLES = new Set([
+  'admin', 'manager', 'supervisor', 'shift_supervisor',
+  'lead_cashier', 'cashier', 'waiter', 'front_desk',
+]);
+
+const SERVICE_CALL_REASONS: Record<string, string> = {
+  assistance: 'Guest needs assistance',
+  bill: 'Guest requested the bill',
+  order_help: 'Guest needs help ordering',
+  water: 'Guest requested water',
+  other: 'Guest needs attention',
+};
+
+type DeviceToken = {
+  id: string;
+  token: string;
+  platform?: string;
+  staff_id?: string | null;
+};
+
+async function serviceRest(
+  supabaseUrl: string,
+  serviceKey: string,
+  path: string
+): Promise<any> {
+  const res = await fetch(`${supabaseUrl}/rest/v1/${path}`, {
+    headers: {
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+    },
+  });
+  if (!res.ok) return [];
+  return res.json().catch(() => []);
+}
+
+async function eligibleTokens({
+  supabaseUrl,
+  serviceKey,
+  restaurantId,
+  roles,
+  allowViewOrdersPermission,
+}: {
+  supabaseUrl: string;
+  serviceKey: string;
+  restaurantId: string;
+  roles: Set<string>;
+  allowViewOrdersPermission: boolean;
+}): Promise<DeviceToken[]> {
+  const staffRows = await serviceRest(
+    supabaseUrl,
+    serviceKey,
+    `staff_access?restaurant_id=eq.${encodeURIComponent(restaurantId)}&active=eq.true&select=id,role,permissions`
+  );
+
+  const eligibleStaffIds = new Set(
+    (Array.isArray(staffRows) ? staffRows : [])
+      .filter((s: Record<string, unknown>) => {
+        const role = String(s.role || '').toLowerCase().trim();
+        if (roles.has(role)) return true;
+        if (allowViewOrdersPermission && parsePermissions(s.permissions).includes('view_orders')) return true;
+        return false;
+      })
+      .map((s: Record<string, unknown>) => String(s.id))
+  );
+
+  if (eligibleStaffIds.size === 0) return [];
+
+  const allTokens = await serviceRest(
+    supabaseUrl,
+    serviceKey,
+    `device_push_tokens?restaurant_id=eq.${encodeURIComponent(restaurantId)}&is_active=eq.true&select=id,token,platform,staff_id`
+  );
+
+  return (Array.isArray(allTokens) ? allTokens : []).filter(
+    (t: DeviceToken) => t.staff_id && eligibleStaffIds.has(String(t.staff_id))
+  );
+}
+
+async function sendFcmPush({
+  serviceAccount,
+  tokens,
+  title,
+  body,
+  data,
+  supabaseUrl,
+  serviceKey,
+}: {
+  serviceAccount: { project_id: string; client_email: string; private_key: string };
+  tokens: DeviceToken[];
+  title: string;
+  body: string;
+  data: Record<string, string>;
+  supabaseUrl: string;
+  serviceKey: string;
+}): Promise<{ sent: number; staleTokenIds: string[] }> {
+  if (tokens.length === 0) return { sent: 0, staleTokenIds: [] };
+
+  const accessToken = await getFirebaseAccessToken(serviceAccount);
+  let sent = 0;
+  const staleTokenIds: string[] = [];
+
+  for (const dev of tokens) {
+    const fcmRes = await fetch(
+      `https://fcm.googleapis.com/v1/projects/${serviceAccount.project_id}/messages:send`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          message: {
+            token: dev.token,
+            notification: { title, body },
+            data,
+            android: {
+              priority: 'HIGH',
+              notification: {
+                channel_id: 'incoming_orders',
+                sound: 'order_alarm',
+                default_vibrate_timings: false,
+                vibrate_timings: ['0s', '0.5s', '0.2s', '0.5s', '0.2s', '0.5s'],
+                notification_priority: 'PRIORITY_MAX',
+                visibility: 'PUBLIC',
+              },
+            },
+            apns: {
+              headers: {
+                'apns-priority': '10',
+                'apns-push-type': 'alert',
+              },
+              payload: {
+                aps: {
+                  alert: { title, body },
+                  sound: 'order_alarm.caf',
+                  badge: 1,
+                  'interruption-level': 'time-sensitive',
+                },
+              },
+            },
+          },
+        }),
+      }
+    );
+
+    if (fcmRes.ok) {
+      sent += 1;
+    } else {
+      const errText = await fcmRes.text();
+      if (
+        errText.includes('UNREGISTERED') ||
+        errText.includes('INVALID_ARGUMENT') ||
+        errText.includes('NOT_FOUND')
+      ) {
+        staleTokenIds.push(dev.id);
+      }
+    }
+  }
+
+  if (staleTokenIds.length > 0) {
+    await fetch(
+      `${supabaseUrl}/rest/v1/device_push_tokens?id=in.(${staleTokenIds.join(',')})`,
+      {
+        method: 'PATCH',
+        headers: {
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ is_active: false }),
+      }
+    );
+  }
+
+  return { sent, staleTokenIds };
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
@@ -136,7 +341,120 @@ Deno.serve(async (req) => {
     }
 
     const body = await req.json();
-    const record = (body?.record || body || {}) as Record<string, unknown>;
+    const directType = String(body?.type || '').trim().toLowerCase();
+
+    if (!firebaseSaRaw) {
+      return jsonResponse({
+        skipped: true,
+        reason: 'FIREBASE_SERVICE_ACCOUNT_JSON secret not configured yet',
+      });
+    }
+
+    const serviceAccount = JSON.parse(firebaseSaRaw);
+    if (!serviceAccount.project_id || !serviceAccount.client_email || !serviceAccount.private_key) {
+      return jsonResponse({ error: 'Invalid FIREBASE_SERVICE_ACCOUNT_JSON secret' }, 500);
+    }
+
+    // ------------------------------------------------------------------
+    // 1) Tableside guest service call -> front-of-house staff devices
+    // ------------------------------------------------------------------
+    if (
+      directType === 'service_call' ||
+      (body?.record?.table_number !== undefined && body?.record?.reason !== undefined)
+    ) {
+      const requestId = String(body?.request_id || body?.record?.id || '').trim();
+      if (!requestId) {
+        return jsonResponse({ error: 'Missing request_id' }, 400);
+      }
+
+      const rows = await serviceRest(
+        supabaseUrl,
+        serviceKey,
+        `service_requests?id=eq.${encodeURIComponent(requestId)}&select=*&limit=1`
+      );
+      const requestRow = Array.isArray(rows) ? rows[0] : null;
+      if (!requestRow) {
+        return jsonResponse({ error: 'Service request not found' }, 404);
+      }
+
+      const status = String(requestRow.status || '').toLowerCase();
+      if (!['pending', 'acknowledged'].includes(status)) {
+        return jsonResponse({ skipped: true, reason: 'Service request is already closed' });
+      }
+
+      const ageMs = Date.now() - new Date(requestRow.created_at || 0).getTime();
+      if (!Number.isFinite(ageMs) || ageMs > 5 * 60 * 1000) {
+        return jsonResponse({ skipped: true, reason: 'Service request is older than 5 minutes' });
+      }
+
+      const restaurantId = String(requestRow.restaurant_id || '').trim();
+      const tokens = await eligibleTokens({
+        supabaseUrl,
+        serviceKey,
+        restaurantId,
+        roles: SERVICE_CALL_ROLES,
+        allowViewOrdersPermission: false,
+      });
+
+      if (tokens.length === 0) {
+        return jsonResponse({ success: true, sent: 0, reason: 'No service-team devices registered' });
+      }
+
+      const tableLabel = requestRow.table_number
+        ? `Table ${requestRow.table_number}`
+        : `Order #${requestRow.ticket_number || String(requestRow.order_id || '').slice(0, 6)}`;
+      const reason = SERVICE_CALL_REASONS[String(requestRow.reason || '').toLowerCase()] || SERVICE_CALL_REASONS.assistance;
+      const title = `SERVICE CALL — ${tableLabel}`;
+      const bodyText = `${reason}${requestRow.customer_name ? ` · ${requestRow.customer_name}` : ''}${requestRow.assigned_staff_name ? ` · For ${requestRow.assigned_staff_name}` : ''} — Tap to respond`;
+
+      const result = await sendFcmPush({
+        serviceAccount,
+        tokens,
+        title,
+        body: bodyText,
+        data: {
+          type: 'service_call',
+          service_request_id: String(requestRow.id),
+          order_id: String(requestRow.order_id || ''),
+          restaurant_id: restaurantId,
+          table_number: String(requestRow.table_number || ''),
+          ticket_number: String(requestRow.ticket_number || ''),
+        },
+        supabaseUrl,
+        serviceKey,
+      });
+
+      return jsonResponse({
+        success: true,
+        type: 'service_call',
+        sent: result.sent,
+        deactivated: result.staleTokenIds.length,
+      });
+    }
+
+    // ------------------------------------------------------------------
+    // 2) Incoming online / microsite order -> order-processing devices
+    // ------------------------------------------------------------------
+    let record = (body?.record || body || {}) as Record<string, unknown>;
+
+    if (directType === 'order' && body?.order_id) {
+      const orderId = String(body.order_id).trim();
+      const rows = await serviceRest(
+        supabaseUrl,
+        serviceKey,
+        `pos_orders?id=eq.${encodeURIComponent(orderId)}&select=*&limit=1`
+      );
+      const orderRow = Array.isArray(rows) ? rows[0] : null;
+      if (!orderRow) {
+        return jsonResponse({ error: 'Order not found' }, 404);
+      }
+      const ageMs = Date.now() - new Date(orderRow.created_at || 0).getTime();
+      if (!Number.isFinite(ageMs) || ageMs > 15 * 60 * 1000) {
+        return jsonResponse({ skipped: true, reason: 'Order is older than 15 minutes' });
+      }
+      record = orderRow;
+    }
+
     const restaurantId = String(record.restaurant_id || '').trim();
     const orderId = String(record.id || record.order_id || '').trim();
 
@@ -148,165 +466,40 @@ Deno.serve(async (req) => {
       return jsonResponse({ skipped: true, reason: 'Not an incoming online/microsite order' });
     }
 
-    if (!firebaseSaRaw) {
-      return jsonResponse({
-        skipped: true,
-        reason: 'FIREBASE_SERVICE_ACCOUNT_JSON secret not configured yet',
-      });
-    }
+    const tokens = await eligibleTokens({
+      supabaseUrl,
+      serviceKey,
+      restaurantId,
+      roles: ORDER_PROCESSOR_ROLES,
+      allowViewOrdersPermission: true,
+    });
 
-    const serviceAccount = JSON.parse(firebaseSaRaw);
-    const projectId = serviceAccount.project_id;
-    if (!projectId || !serviceAccount.client_email || !serviceAccount.private_key) {
-      return jsonResponse({ error: 'Invalid FIREBASE_SERVICE_ACCOUNT_JSON secret' }, 500);
-    }
-
-    // Only accounts granted order-processing rights receive order alerts:
-    // operational roles (cashier/waiter/manager/chef/kds…) or an explicit
-    // `view_orders` permission. HR/staff-portal accounts are excluded.
-    const ORDER_PROCESSOR_ROLES = new Set([
-      'admin', 'manager', 'supervisor', 'shift_supervisor', 'lead_cashier',
-      'cashier', 'waiter', 'front_desk', 'chef', 'kds',
-    ]);
-    const staffRes = await fetch(
-      `${supabaseUrl}/rest/v1/staff_access?restaurant_id=eq.${encodeURIComponent(restaurantId)}&active=eq.true&select=id,role,permissions`,
-      {
-        headers: {
-          apikey: serviceKey,
-          Authorization: `Bearer ${serviceKey}`,
-        },
-      }
-    );
-    const staffRows = (await staffRes.json().catch(() => [])) as Array<Record<string, any>>;
-    const hasViewOrders = (perms: unknown): boolean => {
-      if (Array.isArray(perms)) return perms.map(String).includes('view_orders');
-      if (typeof perms === 'string') {
-        try {
-          const parsed = JSON.parse(perms);
-          return Array.isArray(parsed) && parsed.map(String).includes('view_orders');
-        } catch {
-          return perms.includes('view_orders');
-        }
-      }
-      return false;
-    };
-    const eligibleStaffIds = new Set(
-      (Array.isArray(staffRows) ? staffRows : [])
-        .filter(
-          (s) =>
-            ORDER_PROCESSOR_ROLES.has(String(s.role || '').toLowerCase().trim()) || hasViewOrders(s.permissions)
-        )
-        .map((s) => String(s.id))
-    );
-
-    // Fetch active device push tokens for this restaurant, then keep only
-    // devices belonging to order-processing accounts.
-    const tokensRes = await fetch(
-      `${supabaseUrl}/rest/v1/device_push_tokens?restaurant_id=eq.${encodeURIComponent(restaurantId)}&is_active=eq.true&select=id,token,platform,staff_id`,
-      {
-        headers: {
-          apikey: serviceKey,
-          Authorization: `Bearer ${serviceKey}`,
-        },
-      }
-    );
-    const allTokens = (await tokensRes.json()) as Array<{ id: string; token: string; platform: string; staff_id?: string }>;
-    const tokens = (Array.isArray(allTokens) ? allTokens : []).filter(
-      (t) => t.staff_id && eligibleStaffIds.has(String(t.staff_id))
-    );
-    if (!Array.isArray(tokens) || tokens.length === 0) {
+    if (tokens.length === 0) {
       return jsonResponse({ success: true, sent: 0, reason: 'No order-processing devices registered' });
     }
 
-    const accessToken = await getFirebaseAccessToken(serviceAccount);
     const ticket = String(record.ticket_number || orderId.slice(0, 6) || 'NEW');
     const customer = String(record.customer_name || 'Guest Customer');
     const total = Number(record.total_amount || 0).toLocaleString();
     const title = `New Online Order #${ticket}`;
     const bodyText = `${customer} · KES ${total} — Tap to Accept`;
 
-    let sent = 0;
-    const staleTokenIds: string[] = [];
+    const result = await sendFcmPush({
+      serviceAccount,
+      tokens,
+      title,
+      body: bodyText,
+      data: {
+        type: 'incoming_order',
+        order_id: orderId,
+        restaurant_id: restaurantId,
+        ticket_number: ticket,
+      },
+      supabaseUrl,
+      serviceKey,
+    });
 
-    for (const dev of tokens) {
-      const fcmRes = await fetch(
-        `https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`,
-        {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${accessToken}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            message: {
-              token: dev.token,
-              notification: {
-                title,
-                body: bodyText,
-              },
-              data: {
-                type: 'incoming_order',
-                order_id: orderId,
-                restaurant_id: restaurantId,
-                ticket_number: ticket,
-              },
-              android: {
-                priority: 'HIGH',
-                notification: {
-                  channel_id: 'incoming_orders',
-                  sound: 'order_alarm',
-                  default_vibrate_timings: false,
-                  vibrate_timings: ['0s', '0.5s', '0.2s', '0.5s', '0.2s', '0.5s'],
-                  notification_priority: 'PRIORITY_MAX',
-                  visibility: 'PUBLIC',
-                },
-              },
-              apns: {
-                headers: {
-                  'apns-priority': '10',
-                  'apns-push-type': 'alert',
-                },
-                payload: {
-                  aps: {
-                    alert: { title, body: bodyText },
-                    sound: 'order_alarm.caf',
-                    badge: 1,
-                    'interruption-level': 'time-sensitive',
-                  },
-                },
-              },
-            },
-          }),
-        }
-      );
-
-      if (fcmRes.ok) {
-        sent += 1;
-      } else {
-        const errText = await fcmRes.text();
-        if (errText.includes('UNREGISTERED') || errText.includes('INVALID_ARGUMENT')) {
-          staleTokenIds.push(dev.id);
-        }
-      }
-    }
-
-    // Automatically deactivate stale/uninstalled device tokens
-    if (staleTokenIds.length > 0) {
-      await fetch(
-        `${supabaseUrl}/rest/v1/device_push_tokens?id=in.(${staleTokenIds.join(',')})`,
-        {
-          method: 'PATCH',
-          headers: {
-            apikey: serviceKey,
-            Authorization: `Bearer ${serviceKey}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ is_active: false }),
-        }
-      );
-    }
-
-    return jsonResponse({ success: true, sent, deactivated: staleTokenIds.length });
+    return jsonResponse({ success: true, sent: result.sent, deactivated: result.staleTokenIds.length });
   } catch (err) {
     return jsonResponse(
       { error: err instanceof Error ? err.message : 'Unexpected push error' },

@@ -79,14 +79,22 @@ export async function initNativeOrderPush({ restaurantId, staffId = null, device
         console.warn('[NativePush] Registration error:', err);
       });
 
-      // Foreground push received -> wake overlay & refresh orders immediately
+      const dispatchPushEvent = (notification) => {
+        const type = String(notification?.data?.type || notification?.type || '').toLowerCase();
+        const eventName = type === 'service_call'
+          ? 'manipos:service-request-push'
+          : 'manipos:incoming-order-push';
+        window.dispatchEvent(new CustomEvent(eventName, { detail: notification }));
+      };
+
+      // Foreground push received -> wake overlay & refresh orders/calls immediately
       PushNotifications.addListener('pushNotificationReceived', (notification) => {
-        window.dispatchEvent(new CustomEvent('manipos:incoming-order-push', { detail: notification }));
+        dispatchPushEvent(notification);
       });
 
       // User tapped push notification from lock screen / background
       PushNotifications.addListener('pushNotificationActionPerformed', (action) => {
-        window.dispatchEvent(new CustomEvent('manipos:incoming-order-push', { detail: action?.notification || action }));
+        dispatchPushEvent(action?.notification || action);
       });
     }
 

@@ -499,7 +499,15 @@ const MicrositeOrderSuccessModal = ({ orderSuccess, setOrderSuccess, whatsappSet
                 return;
             }
             const req = payload?.request || payload;
-            if (req && req.id) setServiceRequest(req);
+            if (req && req.id) {
+                setServiceRequest(req);
+                if (payload?.existing !== true) {
+                    // Best-effort FCM push so locked/background staff devices ring too.
+                    void supabase.functions
+                        .invoke('send-order-push', { body: { type: 'service_call', request_id: req.id } })
+                        .catch(() => {});
+                }
+            }
         } catch (e) {
             console.error('Call service team failed:', e);
             setServiceCallError(e?.message || 'Could not reach the service team. Please try again.');
@@ -1967,6 +1975,11 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
                 return;
             }
             const req = payload?.request || payload;
+            if (req?.id && payload?.existing !== true) {
+                void supabase.functions
+                    .invoke('send-order-push', { body: { type: 'service_call', request_id: req.id } })
+                    .catch(() => {});
+            }
             setHistoryCallStatus((prev) => ({
                 ...prev,
                 [order.id]: req?.status === 'acknowledged'
@@ -2775,6 +2788,11 @@ export function UberEatsMicrosite({ tenant, onStaffLogin, onAdminLogin, onBack, 
             );
 
             if (itemsError) throw itemsError;
+
+            // Best-effort FCM push so backgrounded/locked staff devices ring too.
+            void supabase.functions
+                .invoke('send-order-push', { body: { type: 'order', order_id: orderData.id } })
+                .catch(() => {});
 
             // Remember this order on the device so the guest can come back and rate it later.
             rememberRecentOrder({
