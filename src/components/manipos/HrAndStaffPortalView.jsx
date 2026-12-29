@@ -53,6 +53,25 @@ function addDaysIso(monday, offset) {
   return d.toISOString().slice(0, 10);
 }
 
+function localDateKey(date = new Date()) {
+  const d = date instanceof Date ? date : new Date(date);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function addDaysToDateKey(dateKey, days) {
+  const [y, m, d] = String(dateKey || '').split('-').map(Number);
+  if (!y || !m || !d) return dateKey || '';
+  return localDateKey(new Date(y, m - 1, d + Number(days || 0)));
+}
+
+function leaveRangesOverlap(aStart, aEnd, bStart, bEnd) {
+  if (!aStart || !aEnd || !bStart || !bEnd) return false;
+  return aStart <= bEnd && aEnd >= bStart;
+}
+
 function greetingText() {
   const h = new Date().getHours();
   if (h < 12) return 'Good morning';
@@ -237,6 +256,9 @@ export function HrAndStaffPortalView({
     sick_leave_days: 15,
     require_doctor_note: true,
     sick_note_threshold_days: 2,
+    sick_leave_doctor_note_required: false,
+    block_booked_leave_dates: false,
+    annual_leave_min_notice_days: 0,
     loan_enabled: true,
     loan_min_tenure_months: 12,
     advance_min_tenure_months: 0,
@@ -325,6 +347,10 @@ export function HrAndStaffPortalView({
           sick_leave_days: policyRow.sick_leave_days ?? prev.sick_leave_days,
           require_doctor_note: policyRow.require_doctor_note !== false,
           sick_note_threshold_days: policyRow.sick_note_threshold_days ?? prev.sick_note_threshold_days,
+          sick_leave_doctor_note_required:
+            policyRow.sick_leave_doctor_note_required === true || policyRow.require_doctor_note === true,
+          block_booked_leave_dates: policyRow.block_booked_leave_dates === true,
+          annual_leave_min_notice_days: Number(policyRow.annual_leave_min_notice_days || 0),
           loan_enabled: policyRow.loan_enabled !== false,
           loan_min_tenure_months: policyRow.loan_min_tenure_months ?? prev.loan_min_tenure_months,
           advance_min_tenure_months: policyRow.advance_min_tenure_months ?? prev.advance_min_tenure_months,
@@ -529,8 +555,11 @@ export function HrAndStaffPortalView({
         restaurant_id: restaurantId,
         annual_leave_days: Number(hrPolicy.annual_leave_days || 21),
         sick_leave_days: Number(hrPolicy.sick_leave_days || 15),
-        require_doctor_note: Boolean(hrPolicy.require_doctor_note),
-        sick_note_threshold_days: Number(hrPolicy.sick_note_threshold_days || 0),
+        require_doctor_note: Boolean(hrPolicy.sick_leave_doctor_note_required),
+        sick_note_threshold_days: 0,
+        sick_leave_doctor_note_required: Boolean(hrPolicy.sick_leave_doctor_note_required),
+        block_booked_leave_dates: Boolean(hrPolicy.block_booked_leave_dates),
+        annual_leave_min_notice_days: Math.max(0, Math.round(Number(hrPolicy.annual_leave_min_notice_days || 0))),
         loan_enabled: Boolean(hrPolicy.loan_enabled),
         loan_min_tenure_months: Number(hrPolicy.loan_min_tenure_months || 0),
         advance_min_tenure_months: Number(hrPolicy.advance_min_tenure_months || 0),
@@ -811,10 +840,47 @@ export function HrAndStaffPortalView({
     hrPolicy.loan_enabled !== false && (tenureMonths === null || tenureMonths >= loanTenureRequired);
   const advanceTenureRequired = Number(hrPolicy.advance_min_tenure_months || 0);
   const advanceEligible = tenureMonths === null || tenureMonths >= advanceTenureRequired;
+  const leaveTypeLower = String(leaveForm.leave_type || '').toLowerCase();
+  const isSickLeaveRequest = leaveTypeLower.includes('sick');
+  const isAnnualLeaveRequest = leaveTypeLower.includes('annual');
   const sickNoteRequired =
-    Boolean(hrPolicy.require_doctor_note) &&
-    String(leaveForm.leave_type || '').toLowerCase().includes('sick') &&
-    Number(leaveForm.days_count || 0) > Number(hrPolicy.sick_note_threshold_days || 0);
+    isSickLeaveRequest &&
+    (
+      Boolean(hrPolicy.sick_leave_doctor_note_required) ||
+      (Boolean(hrPolicy.require_doctor_note) && Number(leaveForm.days_count || 0) > Number(hrPolicy.sick_note_threshold_days || 0))
+    );
+  const annualAdvanceDays = Math.max(0, Number(hrPolicy.annual_leave_min_notice_days || 0));
+  const earliestAnnualStartIso = annualAdvanceDays > 0 ? addDaysToDateKey(localDateKey(), annualAdvanceDays) : '';
+
+  const otherStaffActiveLeaves = useMemo(() => {
+    const isMine = (r) =>
+      (actorId && r.staff_id === actorId) ||
+      (actorEmail && String(r.staff_email || '').toLowerCase() === actorEmail.toLowerCase()) ||
+      (!r.staff_id && !r.staff_email && String(r.staff_name || '').toLowerCase() === actorName.toLowerCase());
+    return leaves
+      .filter((r) => !isMine(r) && ['pending', 'approved'].includes(String(r.status || 'pending').toLowerCase()))
+      .sort((a, b) => String(a.start_date || '').localeCompare(String(b.start_date || '')));
+  }, [leaves, actorId, actorEmail, actorName]);
+
+  const annualLeaveConflicts =
+    isAnnualLeaveRequest && Boolean(hrPolicy.block_booked_leave_dates) && leaveForm.start_date && leaveForm.end_date
+      ? otherStaffActiveLeaves.filter((r) =>
+          leaveRangesOverlap(leaveForm.start_date, leaveForm.end_date, r.start_date, r.end_date)
+        )
+      : [];
+
+  const annualLeaveRuleError = (() => {
+    if (!isAnnualLeaveRequest || !leaveForm.start_date || !leaveForm.end_date) return '';
+    if (leaveForm.end_date < leaveForm.start_date) return 'End date must be on or after the start date.';
+    if (annualAdvanceDays > 0 && leaveForm.start_date < earliestAnnualStartIso) {
+      return `Annual leave must be applied at least ${annualAdvanceDays} day(s) in advance. Earliest start date: ${earliestAnnualStartIso}.`;
+    }
+    if (annualLeaveConflicts.length > 0) {
+      const names = Array.from(new Set(annualLeaveConflicts.map((r) => r.staff_name || 'another staff member')));
+      return `Those dates are already booked by ${names.join(', ')}. Please choose different dates.`;
+    }
+    return '';
+  })();
 
   const unifiedRequests = useMemo(() => {
     const list = [
@@ -1407,10 +1473,6 @@ export function HrAndStaffPortalView({
                 <input type="number" min="0" value={hrPolicy.sick_leave_days} onChange={(e) => setHrPolicy((p) => ({ ...p, sick_leave_days: e.target.value }))} className="w-full border border-slate-200 rounded-xl px-3 py-2 font-bold" />
               </label>
               <label className="space-y-1.5">
-                <span className="font-bold text-slate-600">Doctor’s note required when sick leave exceeds (days)</span>
-                <input type="number" min="0" value={hrPolicy.sick_note_threshold_days} onChange={(e) => setHrPolicy((p) => ({ ...p, sick_note_threshold_days: e.target.value }))} className="w-full border border-slate-200 rounded-xl px-3 py-2 font-bold" />
-              </label>
-              <label className="space-y-1.5">
                 <span className="font-bold text-slate-600">Loan requires (months of service)</span>
                 <input type="number" min="0" value={hrPolicy.loan_min_tenure_months} onChange={(e) => setHrPolicy((p) => ({ ...p, loan_min_tenure_months: e.target.value }))} className="w-full border border-slate-200 rounded-xl px-3 py-2 font-bold" />
               </label>
@@ -1419,11 +1481,70 @@ export function HrAndStaffPortalView({
                 <input type="number" min="0" value={hrPolicy.advance_min_tenure_months} onChange={(e) => setHrPolicy((p) => ({ ...p, advance_min_tenure_months: e.target.value }))} className="w-full border border-slate-200 rounded-xl px-3 py-2 font-bold" />
               </label>
             </div>
-            <div className="flex flex-wrap gap-5 text-xs font-bold text-slate-700">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" checked={Boolean(hrPolicy.require_doctor_note)} onChange={(e) => setHrPolicy((p) => ({ ...p, require_doctor_note: e.target.checked }))} className="accent-amber-500 w-4 h-4" />
-                Require doctor’s note upload for longer sick leave
+
+            <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4 space-y-3">
+              <div>
+                <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                  <Calendar size={14} className="text-amber-700" /> Leave Calendar Rules — {restaurantName}
+                </h4>
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Tick the rules this restaurant wants enforced when staff apply for leave. These apply to every staff account in the self-service portal and are enforced in the database too.
+                </p>
+              </div>
+              <label className="flex items-start gap-2.5 cursor-pointer text-xs font-bold text-slate-800">
+                <input
+                  type="checkbox"
+                  checked={Boolean(hrPolicy.sick_leave_doctor_note_required)}
+                  onChange={(e) => setHrPolicy((p) => ({ ...p, sick_leave_doctor_note_required: e.target.checked, require_doctor_note: e.target.checked, sick_note_threshold_days: 0 }))}
+                  className="accent-amber-500 w-4 h-4 mt-0.5"
+                />
+                <span>
+                  Sick leave must include a doctor’s sick note upload
+                  <span className="block text-[11px] font-semibold text-slate-500 mt-0.5">Every sick leave request requires a doctor’s note file (PDF or image) before it can be submitted.</span>
+                </span>
               </label>
+              <label className="flex items-start gap-2.5 cursor-pointer text-xs font-bold text-slate-800">
+                <input
+                  type="checkbox"
+                  checked={Boolean(hrPolicy.block_booked_leave_dates)}
+                  onChange={(e) => setHrPolicy((p) => ({ ...p, block_booked_leave_dates: e.target.checked }))}
+                  className="accent-amber-500 w-4 h-4 mt-0.5"
+                />
+                <span>
+                  Block dates already booked or requested by another staff member
+                  <span className="block text-[11px] font-semibold text-slate-500 mt-0.5">Annual leave cannot be submitted on dates overlapping another staff member’s pending or approved leave.</span>
+                </span>
+              </label>
+              <div className="flex flex-wrap items-start gap-2.5 text-xs font-bold text-slate-800">
+                <label className="flex items-start gap-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={annualAdvanceDays > 0}
+                    onChange={(e) => setHrPolicy((p) => ({ ...p, annual_leave_min_notice_days: e.target.checked ? 14 : 0 }))}
+                    className="accent-amber-500 w-4 h-4 mt-0.5"
+                  />
+                  <span>
+                    Annual leave must be applied in advance
+                    <span className="block text-[11px] font-semibold text-slate-500 mt-0.5">Require a minimum notice period before the first day of annual leave.</span>
+                  </span>
+                </label>
+                {annualAdvanceDays > 0 && (
+                  <span className="inline-flex items-center gap-1.5 ml-1">
+                    <input
+                      type="number"
+                      min="1"
+                      max="90"
+                      value={annualAdvanceDays}
+                      onChange={(e) => setHrPolicy((p) => ({ ...p, annual_leave_min_notice_days: Math.max(1, Number(e.target.value) || 1) }))}
+                      className="w-16 border border-slate-300 bg-white rounded-lg px-2 py-1 text-xs font-black text-center"
+                    />
+                    days before start (2 weeks = 14 days)
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-5 text-xs font-bold text-slate-700">
               <label className="flex items-center gap-2 cursor-pointer">
                 <input type="checkbox" checked={Boolean(hrPolicy.loan_enabled)} onChange={(e) => setHrPolicy((p) => ({ ...p, loan_enabled: e.target.checked }))} className="accent-amber-500 w-4 h-4" />
                 Loans enabled for staff
@@ -1889,12 +2010,24 @@ export function HrAndStaffPortalView({
                 <form
                   onSubmit={async (e) => {
                     e.preventDefault();
+                    if (!leaveForm.start_date || !leaveForm.end_date) {
+                      setNotice('Please choose both the start and end date.');
+                      return;
+                    }
+                    if (leaveForm.end_date < leaveForm.start_date) {
+                      setNotice('End date must be on or after the start date.');
+                      return;
+                    }
+                    if (isAnnualLeaveRequest && annualLeaveRuleError) {
+                      setNotice(annualLeaveRuleError);
+                      return;
+                    }
                     if (sickNoteRequired && !doctorNoteFile) {
-                      setNotice(`A doctor’s note is required for sick leave over ${hrPolicy.sick_note_threshold_days} day(s). Please upload it before submitting.`);
+                      setNotice('A doctor’s sick note upload is required for sick leave. Please upload a PDF or image before submitting.');
                       return;
                     }
                     let noteUrl = null;
-                    if (doctorNoteFile) {
+                    if (doctorNoteFile && isSickLeaveRequest) {
                       setSaving(true);
                       try {
                         const safeName = String(doctorNoteFile.name || 'doctor-note').replace(/[^a-zA-Z0-9._-]/g, '-');
@@ -1930,7 +2063,11 @@ export function HrAndStaffPortalView({
                   <h3 className="text-sm font-black text-slate-900">Request Leave</h3>
                   <select
                     value={leaveForm.leave_type}
-                    onChange={(e) => setLeaveForm((p) => ({ ...p, leave_type: e.target.value }))}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setLeaveForm((p) => ({ ...p, leave_type: v }));
+                      if (!String(v || '').toLowerCase().includes('sick')) setDoctorNoteFile(null);
+                    }}
                     className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold"
                   >
                     <option>Annual Leave</option>
@@ -1943,6 +2080,7 @@ export function HrAndStaffPortalView({
                     <input
                       type="date"
                       required
+                      min={isAnnualLeaveRequest && earliestAnnualStartIso ? earliestAnnualStartIso : undefined}
                       value={leaveForm.start_date}
                       onChange={(e) => {
                         const v = e.target.value;
@@ -1957,6 +2095,7 @@ export function HrAndStaffPortalView({
                     <input
                       type="date"
                       required
+                      min={isAnnualLeaveRequest ? (leaveForm.start_date || earliestAnnualStartIso || undefined) : undefined}
                       value={leaveForm.end_date}
                       onChange={(e) => {
                         const v = e.target.value;
@@ -1970,21 +2109,53 @@ export function HrAndStaffPortalView({
                   </div>
                   <input type="number" min="0.5" step="0.5" value={leaveForm.days_count} onChange={(e) => setLeaveForm((p) => ({ ...p, days_count: Number(e.target.value) || 1 }))} placeholder="Days" className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold" />
                   <textarea rows={2} value={leaveForm.reason} onChange={(e) => setLeaveForm((p) => ({ ...p, reason: e.target.value }))} placeholder="Reason / Handover notes" className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs" />
-                  {String(leaveForm.leave_type || '').toLowerCase().includes('sick') && (
+
+                  {(isAnnualLeaveRequest || isSickLeaveRequest) && (
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-1.5 text-[11px] leading-relaxed">
+                      {isSickLeaveRequest && sickNoteRequired && (
+                        <p className="font-bold text-rose-600">Doctor’s sick note upload is mandatory for sick leave.</p>
+                      )}
+                      {isAnnualLeaveRequest && annualAdvanceDays > 0 && (
+                        <p className="font-semibold text-slate-700">
+                          Annual leave requires <strong>{annualAdvanceDays} days’ notice</strong>. Earliest allowed start date: <strong>{earliestAnnualStartIso}</strong>.
+                        </p>
+                      )}
+                      {isAnnualLeaveRequest && hrPolicy.block_booked_leave_dates && otherStaffActiveLeaves.some((r) => String(r.end_date || '') >= localDateKey()) && (
+                        <div className="text-slate-600">
+                          <span className="font-bold text-slate-800">Dates already booked/requested by other staff:</span>{' '}
+                          {otherStaffActiveLeaves
+                            .filter((r) => String(r.end_date || '') >= localDateKey())
+                            .slice(0, 6)
+                            .map((r) => `${r.staff_name || 'Staff'} (${r.start_date} → ${r.end_date})`)
+                            .join(' · ')}
+                        </div>
+                      )}
+                      {isAnnualLeaveRequest && annualLeaveRuleError && (
+                        <p className="font-bold text-rose-600">{annualLeaveRuleError}</p>
+                      )}
+                    </div>
+                  )}
+
+                  {isSickLeaveRequest && (
                     <div className="space-y-1.5">
                       <label className="text-[11px] font-bold text-slate-600">
-                        Doctor’s note {sickNoteRequired ? <span className="text-rose-600">(required — sick leave over {hrPolicy.sick_note_threshold_days} day(s))</span> : '(optional)'}
+                        Doctor’s sick note {sickNoteRequired ? <span className="text-rose-600">(required — upload PDF or image)</span> : '(optional)'}
                       </label>
                       <input
                         type="file"
                         accept=".pdf,image/*"
+                        required={sickNoteRequired}
                         onChange={(e) => setDoctorNoteFile(e.target.files?.[0] || null)}
                         className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold bg-slate-50"
                       />
                       {doctorNoteFile && <p className="text-[11px] text-emerald-700 font-bold">{doctorNoteFile.name}</p>}
                     </div>
                   )}
-                  <button type="submit" disabled={saving} className="w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-black text-xs font-black cursor-pointer">
+                  <button
+                    type="submit"
+                    disabled={saving || (isAnnualLeaveRequest && Boolean(annualLeaveRuleError))}
+                    className="w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-black text-xs font-black cursor-pointer disabled:opacity-50"
+                  >
                     Submit Leave Request
                   </button>
                 </form>
