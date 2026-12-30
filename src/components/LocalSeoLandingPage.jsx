@@ -197,7 +197,7 @@ const features = [
   {
     icon: <ShieldCheck size={20} />,
     title: 'M-Pesa, Paystack & cards',
-    desc: 'Accept M-Pesa Paybill, Till, Send Money, cards and cash in one till — with payment status visible to the kitchen and cashier.',
+    desc: 'Accept M-Pesa Paybill, Till, Send Money, cards and cash in one till, with payment status visible to the kitchen and cashier.',
   },
   {
     icon: <Star size={20} />,
@@ -272,9 +272,8 @@ export function LocalSeoLandingPage() {
       </header>
 
       <main>
-        <section className="relative overflow-hidden border-b border-white/[0.06] px-5 sm:px-6 py-16 sm:py-24">
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[420px] bg-amber-500/10 rounded-full blur-[120px] pointer-events-none" />
-          <div className="relative max-w-6xl mx-auto grid lg:grid-cols-[1.15fr_.85fr] gap-10 lg:gap-14 items-center">
+        <section className="border-b border-white/[0.06] px-5 sm:px-6 py-16 sm:py-24">
+          <div className="max-w-6xl mx-auto grid lg:grid-cols-[1.15fr_.85fr] gap-10 lg:gap-14 items-center">
             <div className="space-y-6">
               <nav aria-label="Breadcrumb" className="text-[11px] font-bold uppercase tracking-wider text-white/35">
                 <a href="/" className="hover:text-amber-400">Home</a>
@@ -286,8 +285,8 @@ export function LocalSeoLandingPage() {
                 Purple Tower · Mombasa Road · Nairobi
               </div>
               <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black leading-[1.05] tracking-tight">
-                Restaurant POS System in Nairobi —
-                <span className="text-amber-400"> Visit ManiPOS at Purple Tower, Mombasa Road</span>
+                Restaurant POS System in Nairobi
+                <span className="block text-amber-400">Visit ManiPOS at Purple Tower, Mombasa Road</span>
               </h1>
               <p className="text-white/60 text-base sm:text-lg leading-relaxed font-medium max-w-2xl">
                 ManiPOS is a cloud restaurant POS and management system built for restaurants, cafés, bars and cloud kitchens in Nairobi and across Kenya. See a live demo of billing, kitchen display, QR tableside ordering, M-Pesa &amp; Paystack payments, inventory and reports at our office on Shimo La Tewa Road, off Mombasa Road.
@@ -295,7 +294,7 @@ export function LocalSeoLandingPage() {
               <div className="flex flex-wrap gap-3">
                 <a
                   href="#visit"
-                  className="inline-flex items-center gap-2 bg-amber-400 hover:bg-amber-300 text-black font-black text-sm px-6 py-3.5 rounded-xl transition-all shadow-2xl shadow-amber-400/20"
+                  className="inline-flex items-center gap-2 bg-amber-400 hover:bg-amber-300 text-black font-black text-sm px-6 py-3.5 rounded-xl transition-colors"
                 >
                   Book a demo at Purple Tower <ArrowRight size={16} />
                 </a>
@@ -315,12 +314,11 @@ export function LocalSeoLandingPage() {
               </div>
             </div>
 
-            <div className="relative">
-              <div className="absolute inset-0 bg-amber-500/15 rounded-3xl blur-3xl scale-95" />
+            <div>
               <img
                 src="/mockups/tablet-pos.png"
                 alt="ManiPOS restaurant POS system on a tablet at a Nairobi restaurant"
-                className="relative w-full rounded-2xl shadow-2xl shadow-black/60 border border-white/[0.06]"
+                className="w-full rounded-2xl border border-white/[0.08]"
               />
               <div className="relative mt-4 bg-white/[0.04] border border-white/[0.08] rounded-2xl p-4 flex items-start gap-3">
                 <MapPin size={18} className="text-amber-400 shrink-0 mt-0.5" />
@@ -340,7 +338,7 @@ export function LocalSeoLandingPage() {
                 Built for Nairobi restaurants
               </div>
               <h2 className="text-3xl sm:text-4xl font-black leading-tight">
-                Everything your restaurant needs — from one Nairobi team
+                Everything your restaurant needs from one Nairobi team
               </h2>
               <p className="text-white/55 text-sm sm:text-base leading-relaxed font-medium">
                 From busy Mombasa Road cafés to multi-branch restaurants in Westlands, Upper Hill and Kilimani, ManiPOS replaces disconnected tills, order pads and spreadsheets with one live operating system.
@@ -443,7 +441,7 @@ export function LocalSeoLandingPage() {
 
             <div className="rounded-3xl overflow-hidden border border-white/[0.08] bg-white/[0.03] shadow-2xl">
               <iframe
-                title="ManiPOS office location — Purple Tower, Mombasa Road, Nairobi"
+                title="ManiPOS office location at Purple Tower, Mombasa Road, Nairobi"
                 src={MAP_EMBED_URL}
                 loading="lazy"
                 referrerPolicy="no-referrer-when-downgrade"
@@ -479,7 +477,7 @@ export function LocalSeoLandingPage() {
               <p className="text-white/55 text-sm sm:text-base leading-relaxed font-medium">
                 Every restaurant gets a tailored quotation with a 14-day free trial. Your quote depends on outlets, brands, modules, menu configuration, printer setup, M-Pesa integration, staff training and support needs.
               </p>
-              <a href={`mailto:${EMAIL}?subject=${encodeURIComponent('ManiPOS quotation request — Nairobi')}`} className="inline-flex items-center gap-2 text-amber-400 font-black text-sm hover:text-amber-300">
+              <a href={`mailto:${EMAIL}?subject=${encodeURIComponent('ManiPOS quotation request for Nairobi')}`} className="inline-flex items-center gap-2 text-amber-400 font-black text-sm hover:text-amber-300">
                 Request a quotation <ArrowRight size={15} />
               </a>
             </div>
@@ -530,7 +528,7 @@ export function LocalSeoLandingPage() {
               <div className="inline-block bg-amber-400/10 text-amber-400 font-bold text-xs px-4 py-1.5 rounded-full uppercase tracking-wider border border-amber-400/20 mb-4">
                 FAQ
               </div>
-              <h2 className="text-3xl sm:text-4xl font-black">Restaurant POS questions — Nairobi</h2>
+              <h2 className="text-3xl sm:text-4xl font-black">Restaurant POS questions for Nairobi</h2>
             </div>
             <div className="space-y-3">
               {faqs.map((faq) => (
@@ -547,7 +545,7 @@ export function LocalSeoLandingPage() {
         </section>
 
         <section className="px-5 sm:px-6 py-16">
-          <div className="max-w-6xl mx-auto rounded-3xl border border-amber-400/25 bg-gradient-to-br from-amber-400/[0.12] to-transparent p-7 sm:p-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+          <div className="max-w-6xl mx-auto rounded-3xl border border-amber-400/25 bg-white/[0.03] p-7 sm:p-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
             <div className="space-y-2">
               <h2 className="text-2xl sm:text-3xl font-black">Ready to see ManiPOS in action?</h2>
               <p className="text-sm text-white/55 font-medium max-w-xl">

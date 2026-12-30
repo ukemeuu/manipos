@@ -310,7 +310,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
     },
     {
       q: "How much does a restaurant POS system cost in Kenya?",
-      a: "ManiPOS pricing is tailored to each restaurant based on the number of outlets and brands, modules needed, onboarding and training requirements, and support level. Contact our sales team at sales@manipos.com or use the enquiry form below for a quotation. Every plan starts with a 14-day free trial, and prices exclude VAT."
+      a: "ManiPOS pricing is tailored to each restaurant based on the number of outlets and brands, modules needed, onboarding and training requirements, and support level. Contact our sales team at sales@manipos.com or use the enquiry form below for a quotation. Every plan starts with a 14-day free trial."
     },
     {
       q: "Does ManiPOS work with M-Pesa Paybill, Till and Paystack?",
@@ -1161,7 +1161,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
           </div>
 
           <p className="text-center text-[11px] text-white/35 font-semibold">
-            Pricing excludes VAT. Need a multi-branch or custom setup? Email{' '}
+            Need a multi-branch or custom setup? Email{' '}
             <a href="mailto:sales@manipos.com?subject=ManiPOS%20quote%20request" className="text-amber-400 hover:text-amber-300">sales@manipos.com</a>{' '}
             and we will send a tailored quote with onboarding included.
           </p>

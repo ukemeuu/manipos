@@ -112,9 +112,8 @@ export function RestaurantDirectory({ onBack, onOpenTenant, onListRestaurant }) 
         </div>
       </header>
 
-      <section className="relative px-5 sm:px-6 pt-14 pb-10 overflow-hidden">
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[340px] bg-amber-500/10 rounded-full blur-[120px] pointer-events-none" />
-        <div className="relative max-w-7xl mx-auto space-y-6">
+      <section className="px-5 sm:px-6 pt-14 pb-10">
+        <div className="max-w-7xl mx-auto space-y-6">
           <div className="inline-flex items-center gap-2 text-xs font-bold text-amber-400 bg-amber-400/10 border border-amber-400/20 px-4 py-2 rounded-full uppercase tracking-wider">
             <Sparkles size={13} /> Order direct. Skip the commission.
           </div>
@@ -255,29 +254,29 @@ export function RestaurantDirectory({ onBack, onOpenTenant, onListRestaurant }) 
 
         <section className="mt-16 grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-5 space-y-1.5">
-            <span className="text-[10px] font-black uppercase tracking-widest text-amber-400">01 · Browse</span>
+            <span className="text-[10px] font-black uppercase tracking-widest text-amber-400">Browse</span>
             <h3 className="font-black text-base">Pick your favorite kitchen</h3>
             <p className="text-xs text-white/50 leading-relaxed">Explore menus from verified local restaurants with live open/closed status and delivery ETAs.</p>
           </div>
           <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-5 space-y-1.5">
-            <span className="text-[10px] font-black uppercase tracking-widest text-amber-400">02 · Pay Direct</span>
+            <span className="text-[10px] font-black uppercase tracking-widest text-amber-400">Pay Direct</span>
             <h3 className="font-black text-base">Instant M-Pesa checkout</h3>
             <p className="text-xs text-white/50 leading-relaxed">Your order goes straight to the restaurant’s kitchen display with zero middleman markups.</p>
           </div>
           <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-5 space-y-1.5">
-            <span className="text-[10px] font-black uppercase tracking-widest text-amber-400">03 · Install Once</span>
+            <span className="text-[10px] font-black uppercase tracking-widest text-amber-400">Install Once</span>
             <h3 className="font-black text-base">Order anytime in 1 tap</h3>
             <p className="text-xs text-white/50 leading-relaxed">Save ManiEats to your home screen to reorder from any kitchen in seconds.</p>
           </div>
         </section>
 
-        <section className="mt-12 rounded-3xl border border-white/10 bg-gradient-to-br from-amber-400/15 via-white/[0.03] to-transparent p-8 sm:p-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+        <section className="mt-12 rounded-3xl border border-white/10 bg-white/[0.03] p-8 sm:p-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
           <div className="space-y-2 max-w-xl">
             <div className="inline-flex items-center gap-2 text-[10px] font-black text-amber-400 bg-amber-400/10 border border-amber-400/20 px-3 py-1 rounded-full uppercase tracking-wider">
               <Store size={12} /> For restaurant owners
             </div>
             <h2 className="text-2xl sm:text-3xl font-black">Your kitchen deserves its own storefront.</h2>
-            <p className="text-sm text-white/50 font-medium">Get a branded ordering page, POS, kitchen display, inventory and daily payouts — without marketplace commissions.</p>
+            <p className="text-sm text-white/50 font-medium">Get a branded ordering page, POS, kitchen display, inventory and daily payouts without marketplace commissions.</p>
           </div>
           <button onClick={onListRestaurant} className="shrink-0 px-6 py-4 rounded-xl bg-white text-slate-950 font-black text-sm flex items-center gap-2 hover:bg-amber-200 transition-colors cursor-pointer">
             Start free trial <ChevronRight size={16} />

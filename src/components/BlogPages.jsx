@@ -144,7 +144,7 @@ export function BlogListPage() {
   const [featured, ...rest] = posts;
 
   const canonical = `${SITE_URL}/blog`;
-  const title = 'ManiPOS Blog — Restaurant POS, Payments & Profit Guides for Kenya';
+  const title = 'ManiPOS Blog: Restaurant POS, Payments & Profit Guides for Kenya';
   const description =
     'Practical guides for Kenyan restaurant owners: POS system prices in Kenya, choosing restaurant POS software in Nairobi, inventory management, M-Pesa payments and profit growth.';
 
@@ -183,7 +183,7 @@ export function BlogListPage() {
             Restaurant POS insights for <span className="text-amber-400">Kenya &amp; East Africa</span>
           </h1>
           <p className="text-white/55 text-base sm:text-lg font-medium leading-relaxed">
-            Clear, practical guides on POS system pricing, restaurant software, M-Pesa payments, inventory and profit — written for café, restaurant and cloud-kitchen owners in Nairobi, Mombasa, Kisumu and across the region.
+            Clear, practical guides on POS system pricing, restaurant software, M-Pesa payments, inventory and profit for café, restaurant and cloud-kitchen owners in Nairobi, Mombasa, Kisumu and across the region.
           </p>
         </section>
 
@@ -195,13 +195,13 @@ export function BlogListPage() {
             ))}
           </section>
         ) : (
-          <p className="mt-10 text-white/50 text-sm">New articles are on the way — check back soon.</p>
+          <p className="mt-10 text-white/50 text-sm">New articles are on the way. Check back soon.</p>
         )}
 
-        <section className="mt-14 rounded-3xl bg-gradient-to-br from-amber-400 to-amber-500 text-black p-7 sm:p-9 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+        <section className="mt-14 rounded-3xl bg-amber-400 text-black p-7 sm:p-9 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
           <div>
             <h2 className="text-2xl font-black leading-tight">See how ManiPOS works for your restaurant</h2>
-            <p className="text-black/65 text-sm font-semibold mt-1.5 max-w-xl">POS, kitchen display, microsite ordering, M-Pesa &amp; Paystack payments, inventory, HR and guest feedback — one cloud platform.</p>
+            <p className="text-black/65 text-sm font-semibold mt-1.5 max-w-xl">POS, kitchen display, microsite ordering, M-Pesa &amp; Paystack payments, inventory, HR and guest feedback in one cloud platform.</p>
           </div>
           <a href="/#signup" className="shrink-0 inline-flex items-center justify-center gap-2 bg-black hover:bg-zinc-900 text-white font-black text-sm px-6 py-3.5 rounded-xl transition-colors">
             Start 14-day trial <ArrowRight size={15} />
@@ -265,7 +265,7 @@ function renderBlock(block, index) {
       );
     case 'cta':
       return (
-        <div key={key} className="rounded-3xl bg-gradient-to-br from-amber-400 to-amber-500 text-black p-6 sm:p-8 not-prose">
+        <div key={key} className="rounded-3xl bg-amber-400 text-black p-6 sm:p-8 not-prose">
           <h3 className="text-2xl font-black leading-tight">{block.title}</h3>
           {block.text && <p className="text-black/70 text-sm font-semibold mt-2 leading-relaxed">{block.text}</p>}
           <div className="flex flex-wrap gap-3 mt-5">
@@ -406,7 +406,7 @@ export function BlogPostPage({ slug = '' }) {
 
             <div className="rounded-2xl border border-amber-400/25 bg-amber-400/[0.07] p-5 space-y-3">
               <p className="text-sm font-black text-white leading-snug">Try ManiPOS free for 14 days</p>
-              <p className="text-xs text-white/55 font-medium leading-relaxed">Restaurant POS, KDS, microsite ordering, M-Pesa, inventory and reports — built for Kenyan restaurants.</p>
+              <p className="text-xs text-white/55 font-medium leading-relaxed">Restaurant POS, KDS, microsite ordering, M-Pesa, inventory and reports built for Kenyan restaurants.</p>
               <a href="/#signup" className="inline-flex items-center gap-1.5 bg-amber-400 hover:bg-amber-300 text-black font-black text-xs px-4 py-2.5 rounded-xl transition-colors">
                 Start free trial <ArrowRight size={13} />
               </a>
