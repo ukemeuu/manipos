@@ -305,7 +305,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
     },
     {
       q: "How much does a restaurant POS system cost in Kenya?",
-      a: "ManiPOS restaurant POS plans start at KSh 7,500 per month (Starter) and KSh 12,500 per month (Growth), with one-time onboarding from KSh 20,000. Prices exclude VAT and every plan starts with a 14-day free trial. Delivery-only ordering starts at KSh 2,500/month and feedback-only forms at KSh 1,500/month. Read our full POS system price guide at manipos.com/blog/pos-system-price-kenya-restaurant-guide."
+      a: "ManiPOS pricing is tailored to each restaurant based on the number of outlets and brands, modules needed, onboarding and training requirements, and support level. Contact our sales team at sales@manipos.com or use the enquiry form below for a quotation. Every plan starts with a 14-day free trial, and prices exclude VAT."
     },
     {
       q: "Does ManiPOS work with M-Pesa Paybill, Till and Paystack?",
@@ -488,32 +488,23 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
   const pricingPlans = [
     {
       name: 'Starter',
-      price: '7,500',
-      setup: '20,000',
-      period: '/month',
       tagline: 'Simple POS for one outlet getting started.',
       features: ['1 outlet & 1 brand', 'Cloud POS with offline mode (after first sync)', 'Digital QR menu & microsite ordering', 'M-Pesa Paybill, Till & cash billing', 'Thermal receipt printing', 'Daily sales & shift reports'],
-      cta: 'Start 14-day trial',
+      cta: 'Request a quotation',
       highlight: false,
     },
     {
       name: 'Growth',
-      price: '12,500',
-      setup: '45,000',
-      period: '/month',
       tagline: 'For busy restaurants scaling service & margins.',
       features: ['Up to 3 outlets & 5 brands', 'Everything in Starter', 'Kitchen Display System (KDS)', 'Table management & floor plan', 'Inventory, recipes & COGS tracking', 'Channel commissions & profitability P&L', 'Guest CRM, loyalty & feedback dashboard', 'Staff roles, permissions & return approvals'],
-      cta: 'Start 14-day trial',
+      cta: 'Request a quotation',
       highlight: true,
     },
     {
       name: 'Enterprise',
-      price: '25,000',
-      setup: '95,000',
-      period: '/month',
       tagline: 'For multi-branch groups and cloud kitchens.',
       features: ['Unlimited outlets & brands', 'Everything in Growth', 'Full Inventory ERP, suppliers & stock counts', 'HR, staff advances & accountant expenses', 'Uber Eats, Glovo & Bolt Food intake', 'Native mobile push order ringing', 'Dedicated onboarding & priority SLA'],
-      cta: 'Talk to sales',
+      cta: 'Request a quotation',
       highlight: false,
     },
   ];
@@ -1125,11 +1116,11 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
             className="text-center space-y-3"
           >
             <div className="inline-block bg-amber-400/10 text-amber-400 font-bold text-xs px-4 py-1.5 rounded-full uppercase tracking-wider border border-amber-400/20">
-              Simple pricing
+              Tailored pricing
             </div>
-            <h2 className="text-4xl sm:text-5xl font-black tracking-tight">One flat price. No commissions.</h2>
+            <h2 className="text-4xl sm:text-5xl font-black tracking-tight">Custom pricing for your restaurant. No commissions.</h2>
             <p className="text-white/50 text-lg max-w-2xl mx-auto font-medium">
-              Every plan includes unlimited staff, M-Pesa reconciliation and free updates. Cancel anytime. Offline mode works after the POS has loaded online once on that device.
+              Every restaurant is different, so we quote based on your outlets, brands, modules, onboarding, training and support needs. Every plan includes unlimited staff, M-Pesa reconciliation, free updates and a 14-day free trial. Cancel anytime.
             </p>
           </motion.div>
 
@@ -1152,11 +1143,10 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
                   <h3 className="text-lg font-black">{plan.name}</h3>
                   <p className="text-xs text-white/45 font-medium mt-1">{plan.tagline}</p>
                 </div>
-                <div className="flex items-end gap-1">
-                  <span className="text-4xl font-black text-amber-400">KSh {plan.price}</span>
-                  <span className="text-xs font-bold text-white/40 mb-1">{plan.period}</span>
+                <div className="rounded-2xl border border-amber-400/20 bg-amber-400/[0.06] px-4 py-3">
+                  <p className="text-lg font-black text-amber-400">Custom quotation</p>
+                  <p className="text-[11px] font-medium text-white/40 mt-0.5">Monthly subscription + onboarding quoted for your setup</p>
                 </div>
-                <p className="text-[10px] font-medium text-white/30 -mt-3">+ one-time setup from KSh {plan.setup}</p>
                 <ul className="space-y-2.5 flex-1">
                   {plan.features.map((feature) => (
                     <li key={feature} className="flex items-start gap-2 text-xs font-semibold text-white/70">
@@ -1165,18 +1155,19 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
                     </li>
                   ))}
                 </ul>
-                <button
-                  onClick={() => setShowOnboardModal(true)}
-                  className={`w-full py-3.5 rounded-xl font-black text-xs uppercase tracking-wider transition-all cursor-pointer ${plan.highlight ? 'bg-amber-400 hover:bg-amber-300 text-slate-950' : 'bg-white/10 hover:bg-white/20 text-white border border-white/10'}`}
+                <a
+                  href={`mailto:sales@manipos.com?subject=${encodeURIComponent(`ManiPOS ${plan.name} quotation request`)}&body=${encodeURIComponent(`Hi ManiPOS sales, I would like a quotation for the ${plan.name} package.\n\nRestaurant name:\nLocation:\nNumber of outlets:\nModules needed:\n`)}`}
+                  className={`block text-center w-full py-3.5 rounded-xl font-black text-xs uppercase tracking-wider transition-all cursor-pointer ${plan.highlight ? 'bg-amber-400 hover:bg-amber-300 text-slate-950' : 'bg-white/10 hover:bg-white/20 text-white border border-white/10'}`}
                 >
                   {plan.cta}
-                </button>
+                </a>
               </motion.div>
             ))}
           </div>
 
           <p className="text-center text-[11px] text-white/35 font-semibold">
-            Plus one-time onboarding: Starter KSh 20,000 · Growth KSh 45,000 · Enterprise KSh 95,000. Prices exclude VAT. Restaurant groups above 10 outlets: custom pricing & SLA. All plans include a 14-day free trial.
+            Monthly subscription and one-time onboarding are quoted per restaurant based on outlets, brands, modules, menu setup, training and support. Prices exclude VAT. Restaurant groups and custom requirements get a tailored quotation and SLA. All plans include a 14-day free trial — contact{' '}
+            <a href="mailto:sales@manipos.com?subject=ManiPOS%20quotation%20request" className="text-amber-400 hover:text-amber-300">sales@manipos.com</a> for your quote.
           </p>
         </div>
       </section>
@@ -1246,7 +1237,8 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
               <Share2 size={17} /> Sign up for zero-commission delivery
             </button>
             <p className="text-[11px] text-white/35 font-semibold">
-              KSh 15,000 one-time setup · KSh 2,500/month · + KSh 50 per dispatched delivery · No commission on your own channel — bundle with Feedback for KSh 20,000 setup + KSh 4,000/month combined
+              No commission on your own channel. Setup, monthly pricing and delivery dispatch rates depend on your menu size, order volume, delivery area and support needs — contact{' '}
+              <a href="mailto:sales@manipos.com?subject=Zero-commission%20delivery%20quotation" className="text-amber-400 hover:text-amber-300">sales@manipos.com</a> for a tailored quotation.
             </p>
           </div>
         </div>
@@ -1347,9 +1339,9 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch">
             {[
-              { name: 'One-time setup', price: 'KSh 15,000', period: 'once', features: ['Feedback form + QR placements', 'Dashboard & alerts setup', 'Team onboarding'] },
-              { name: 'Feedback Basic', price: 'KSh 1,500', period: '/month', features: ['Up to 60 guest responses / month', 'Instant alerts to 3 managers', 'Ratings & trends dashboard'] },
-              { name: 'Feedback Unlimited', price: 'KSh 2,500', period: '/month', highlight: true, features: ['Unlimited guest responses', 'Instant alerts to 3 managers', 'Full history, exports & insights'] },
+              { name: 'Onboarding & setup', features: ['Feedback form + QR placements', 'Dashboard & alerts setup', 'Team onboarding'] },
+              { name: 'Feedback Basic', features: ['Up to 60 guest responses / month', 'Instant alerts to 3 managers', 'Ratings & trends dashboard'] },
+              { name: 'Feedback Unlimited', highlight: true, features: ['Unlimited guest responses', 'Instant alerts to 3 managers', 'Full history, exports & insights'] },
             ].map((tier, index) => (
               <motion.div
                 key={tier.name}
@@ -1365,10 +1357,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
                   </span>
                 )}
                 <h3 className="text-base font-black text-white">{tier.name}</h3>
-                <div className="flex items-end gap-1">
-                  <span className="text-3xl font-black text-amber-400">{tier.price}</span>
-                  <span className="text-xs font-bold text-white/40 mb-1">{tier.period}</span>
-                </div>
+                <p className="text-sm font-black text-amber-400">Quotation on request</p>
                 <ul className="space-y-2 flex-1">
                   {tier.features.map((f) => (
                     <li key={f} className="flex items-start gap-2 text-xs font-semibold text-white/70">
@@ -1389,7 +1378,8 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
               <Sparkles size={17} /> Start with feedback only
             </button>
             <p className="text-[11px] text-white/35 font-semibold">
-              KSh 15,000 one-time setup · then KSh 1,500/month (60 responses) or KSh 2,500/month unlimited · Bundle with Delivery for KSh 20,000 setup + KSh 4,000/month combined
+              Setup and monthly pricing depend on expected response volume, placements and support needs. Contact{' '}
+              <a href="mailto:sales@manipos.com?subject=Feedback%20module%20quotation" className="text-amber-400 hover:text-amber-300">sales@manipos.com</a> for a tailored quotation, or bundle with Delivery for a combined quote.
             </p>
           </div>
         </div>
@@ -1847,7 +1837,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
                   {onboardIntent === 'delivery'
                     ? 'Create your restaurant account, add your menu, then share your ordering link/QR and process delivery orders from your dashboard. No POS hardware needed.'
                     : onboardIntent === 'feedback'
-                      ? 'Create your restaurant account and get your guest feedback form link + QR codes for tables, receipts and delivery bags. KSh 15,000 one-time setup, then KSh 1,500/month (60 responses) or KSh 2,500/month unlimited. No POS required.'
+                      ? 'Create your restaurant account and get your guest feedback form link + QR codes for tables, receipts and delivery bags. Pricing is tailored to your response volume and support needs — contact sales@manipos.com for a quotation. No POS required.'
                       : 'Create your store profile, admin credentials, and initial register configuration.'}
                 </p>
               </div>
@@ -1992,9 +1982,9 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
                         onChange={(e) => setOnboardData(prev => ({ ...prev, plan: e.target.value }))}
                         className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-xs text-slate-200 focus:outline-none focus:border-amber-400 font-medium"
                       >
-                        <option value="starter">Starter — KES 3,500/mo</option>
-                        <option value="growth">Growth — KES 7,500/mo</option>
-                        <option value="enterprise">Enterprise — KES 15,000/mo</option>
+                        <option value="starter">Starter — request quotation</option>
+                        <option value="growth">Growth — request quotation</option>
+                        <option value="enterprise">Enterprise — request quotation</option>
                       </select>
                     </div>
                     <div>

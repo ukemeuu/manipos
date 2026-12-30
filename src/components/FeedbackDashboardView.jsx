@@ -696,18 +696,18 @@ export function FeedbackDashboardView({ onBack }) {
                         <button
                             type="button"
                             disabled={savingFeedbackSettings || feedbackPlan === 'basic_60'}
-                            onClick={() => { setFeedbackPlan('basic_60'); saveFeedbackSettings({ feedback_plan: 'basic_60' }, 'Switched to Basic: KSh 1,500/month, up to 60 responses.'); }}
+                            onClick={() => { setFeedbackPlan('basic_60'); saveFeedbackSettings({ feedback_plan: 'basic_60' }, 'Switched to Basic: up to 60 responses per month.'); }}
                             className={`px-3.5 py-2 rounded-xl text-xs font-black cursor-pointer disabled:opacity-50 ${feedbackPlan === 'basic_60' ? 'bg-amber-400 text-black' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'}`}
                         >
-                            Basic · KSh 1,500/mo (60)
+                            Basic · up to 60/mo
                         </button>
                         <button
                             type="button"
                             disabled={savingFeedbackSettings || feedbackPlan === 'unlimited'}
-                            onClick={() => { setFeedbackPlan('unlimited'); saveFeedbackSettings({ feedback_plan: 'unlimited' }, 'Switched to Unlimited: KSh 2,500/month.'); }}
+                            onClick={() => { setFeedbackPlan('unlimited'); saveFeedbackSettings({ feedback_plan: 'unlimited' }, 'Switched to Unlimited responses.'); }}
                             className={`px-3.5 py-2 rounded-xl text-xs font-black cursor-pointer disabled:opacity-50 ${feedbackPlan === 'unlimited' ? 'bg-amber-400 text-black' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'}`}
                         >
-                            Unlimited · KSh 2,500/mo
+                            Unlimited responses
                         </button>
                     </div>
                 </div>

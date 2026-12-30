@@ -76,7 +76,7 @@ const localBusinessSchema = {
       image: [`${SITE_URL}/manipos_african_hero.png`, `${SITE_URL}/mockups/tablet-pos.png`],
       telephone: PHONE_TEL,
       email: EMAIL,
-      priceRange: 'KSh 7,500 – KSh 25,000 per month',
+      priceRange: 'Quotation on request',
       currenciesAccepted: 'KES',
       paymentAccepted: 'M-Pesa, Card, Bank Transfer, Cash',
       address: {
@@ -151,7 +151,7 @@ const localBusinessSchema = {
           name: 'How much does a restaurant POS system cost in Nairobi?',
           acceptedAnswer: {
             '@type': 'Answer',
-            text: 'ManiPOS plans start at KSh 7,500 per month (Starter), KSh 12,500 per month (Growth) and KSh 25,000 per month (Enterprise), plus one-time setup from KSh 20,000. Every plan starts with a 14-day free trial.',
+            text: 'ManiPOS pricing is tailored to each restaurant based on outlets, brands, modules, onboarding, training and support requirements. Contact sales@manipos.com or call +254 786 530 713 for a quotation. Every plan starts with a 14-day free trial.',
           },
         },
         {
@@ -471,27 +471,27 @@ export function LocalSeoLandingPage() {
           <div className="max-w-6xl mx-auto grid lg:grid-cols-[1fr_1.1fr] gap-8 items-start">
             <div className="space-y-4">
               <div className="inline-block bg-amber-400/10 text-amber-400 font-bold text-xs px-4 py-1.5 rounded-full uppercase tracking-wider border border-amber-400/20">
-                Simple pricing
+                Tailored pricing
               </div>
               <h2 className="text-3xl sm:text-4xl font-black leading-tight">
                 Restaurant POS pricing in Kenya
               </h2>
               <p className="text-white/55 text-sm sm:text-base leading-relaxed font-medium">
-                Transparent monthly plans with a 14-day free trial. One-time setup covers menu configuration, printer setup, M-Pesa integration and staff training.
+                Every restaurant gets a tailored quotation with a 14-day free trial. Your quote depends on outlets, brands, modules, menu configuration, printer setup, M-Pesa integration, staff training and support needs.
               </p>
-              <a href="/#pricing" className="inline-flex items-center gap-2 text-amber-400 font-black text-sm hover:text-amber-300">
-                See full pricing and inclusions <ArrowRight size={15} />
+              <a href={`mailto:${EMAIL}?subject=${encodeURIComponent('ManiPOS quotation request — Nairobi')}`} className="inline-flex items-center gap-2 text-amber-400 font-black text-sm hover:text-amber-300">
+                Request a quotation <ArrowRight size={15} />
               </a>
             </div>
             <div className="grid sm:grid-cols-3 gap-3">
               {[
-                { name: 'Starter', price: 'KSh 7,500', desc: '1 outlet · POS · QR menu · M-Pesa' },
-                { name: 'Growth', price: 'KSh 12,500', desc: 'Up to 3 outlets · KDS · inventory · CRM' },
-                { name: 'Enterprise', price: 'KSh 25,000', desc: 'Unlimited outlets · HR · full ERP · priority support' },
+                { name: 'Starter', desc: '1 outlet · POS · QR menu · M-Pesa' },
+                { name: 'Growth', desc: 'Up to 3 outlets · KDS · inventory · CRM' },
+                { name: 'Enterprise', desc: 'Unlimited outlets · HR · full ERP · priority support' },
               ].map((plan) => (
                 <div key={plan.name} className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-5 space-y-1.5">
                   <p className="text-[10px] font-black uppercase tracking-wider text-amber-400">{plan.name}</p>
-                  <p className="text-2xl font-black text-white">{plan.price}<span className="text-xs text-white/40 font-bold"> /mo</span></p>
+                  <p className="text-lg font-black text-white">Custom quotation</p>
                   <p className="text-xs text-white/45 font-medium leading-relaxed">{plan.desc}</p>
                 </div>
               ))}

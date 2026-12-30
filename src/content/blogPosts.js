@@ -52,16 +52,16 @@ export const BLOG_POSTS = [
         'Support and training: is onboarding included, and who do you call at 7pm on a Friday when service is busy?'
       ] },
       { type: 'h2', text: 'ManiPOS pricing for Kenyan restaurants' },
-      { type: 'p', text: 'ManiPOS is a cloud-based restaurant POS built for Kenyan and East African food businesses. Pricing is transparent and scales with you:' },
+      { type: 'p', text: 'ManiPOS is a cloud-based restaurant POS built for Kenyan and East African food businesses. Because every restaurant has different outlets, brands, modules, menu setup, training and support needs, ManiPOS pricing is quoted per restaurant rather than published as one fixed package price. Contact sales@manipos.com for a tailored quotation.' },
       { type: 'ul', items: [
-        'Starter — KSh 7,500/month + one-time setup: 1 outlet and 1 brand, cloud POS with offline mode (after first sync), digital QR menu and microsite ordering, M-Pesa Paybill/Till/cash billing, thermal receipts, daily sales and shift reports.',
-        'Growth — KSh 12,500/month + setup: up to 3 outlets and 5 brands, kitchen display system (KDS), table management and floor plan, inventory with recipes and food costing, channel commissions and profitability reports, guest CRM, loyalty and feedback, staff roles and approvals.',
-        'Enterprise — KSh 25,000/month + setup: unlimited outlets and brands, full inventory ERP with suppliers and stock counts, HR and staff advances, expense management, Uber Eats/Glovo/Bolt Food intake, push order alerts and priority support.',
-        'Delivery-only — KSh 15,000 setup + KSh 2,500/month: a zero-commission microsite ordering link and dashboard for kitchens that are not ready for a full POS.',
-        'Feedback-only — KSh 15,000 setup + KSh 1,500/month (60 responses) or KSh 2,500/month unlimited: guest feedback forms with QR placements and instant alerts.'
+        'Starter: 1 outlet and 1 brand, cloud POS with offline mode (after first sync), digital QR menu and microsite ordering, M-Pesa Paybill/Till/cash billing, thermal receipts, daily sales and shift reports.',
+        'Growth: up to 3 outlets and 5 brands, kitchen display system (KDS), table management and floor plan, inventory with recipes and food costing, channel commissions and profitability reports, guest CRM, loyalty and feedback, staff roles and approvals.',
+        'Enterprise: unlimited outlets and brands, full inventory ERP with suppliers and stock counts, HR and staff advances, expense management, Uber Eats/Glovo/Bolt Food intake, push order alerts and priority support.',
+        'Delivery-only: a zero-commission microsite ordering link and dashboard for kitchens that are not ready for a full POS.',
+        'Feedback-only: guest feedback forms with QR placements and instant alerts.'
       ] },
-      { type: 'p', text: 'Every plan starts with a 14-day free trial, and setup fees cover onboarding, menu configuration and training so your team is productive from day one.' },
-      { type: 'h3', text: 'Compare ManiPOS plans and current pricing', link: '/#pricing' },
+      { type: 'p', text: 'Every plan starts with a 14-day free trial. Onboarding covers menu configuration, printer setup, M-Pesa integration and staff training, and is included in your tailored quotation.' },
+      { type: 'h3', text: 'Request a ManiPOS quotation', link: '/#pricing' },
       { type: 'h2', text: 'How to calculate whether a POS system is worth it' },
       { type: 'p', text: 'A simple way to justify the price to your partners or landlord is to add up what the restaurant leaks every month without accurate controls:' },
       { type: 'ol', items: [
@@ -74,7 +74,7 @@ export const BLOG_POSTS = [
       { type: 'quote', text: 'The right POS system price is not the cheapest one — it is the one that gives you accurate stock, faster service and a clear view of your profit every day.' },
       { type: 'h2', text: 'Frequently asked questions' },
       { type: 'h3', text: 'How much does a restaurant POS system cost in Kenya per month?' },
-      { type: 'p', text: 'Cloud POS subscriptions for a single outlet typically range from around KSh 5,000 to KSh 15,000 per month, with multi-branch groups paying more. ManiPOS starts at KSh 7,500/month for Starter and KSh 12,500/month for Growth.' },
+      { type: 'p', text: 'Cloud POS subscriptions vary with outlets, brands and modules. ManiPOS does not publish one fixed package price — your quotation is tailored to your restaurant setup, onboarding, training and support needs. Contact sales@manipos.com for a quote.' },
       { type: 'h3', text: 'Can I use my own laptop or tablet as a POS?' },
       { type: 'p', text: 'Yes. ManiPOS runs in any modern browser on Windows, Mac, Android tablets and iPads. A dedicated touchscreen terminal is optional — many restaurants start on existing hardware and add touchscreens and printers later.' },
       { type: 'h3', text: 'Does ManiPOS charge commission on deliveries or microsite orders?' },
