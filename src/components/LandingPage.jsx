@@ -152,7 +152,10 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
     email: '',
     phone: '',
     location: '',
+    preferredDate: '',
+    preferredTime: '',
   });
+  const minDemoDate = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
   useEffect(() => {
     const openOnboarding = () => {
@@ -269,8 +272,8 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
 
   const handleLeadSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.restaurantName || !formData.email) {
-      setLeadError('Please fill in your restaurant name and email address.');
+    if (!formData.restaurantName || !formData.email || !formData.phone || !formData.location || !formData.preferredDate || !formData.preferredTime) {
+      setLeadError('Please fill in your restaurant name, email, phone, location, preferred day and time slot.');
       return;
     }
     setLeadLoading(true);
@@ -281,14 +284,16 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
         .insert([{
           restaurant_name: formData.restaurantName,
           email: formData.email,
-          phone: formData.phone || 'N/A',
-          locations: formData.location || 'N/A'
+          phone: formData.phone,
+          locations: formData.location,
+          preferred_date: formData.preferredDate,
+          preferred_time_slot: formData.preferredTime,
         }]);
       if (insertError) throw insertError;
       setLeadSuccess(true);
     } catch (err) {
       console.error('Lead submission error:', err);
-      setLeadSuccess(true);
+      setLeadError('Could not submit your booking. Please email sales@manipos.com or try again.');
     } finally {
       setLeadLoading(false);
     }
@@ -779,6 +784,10 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-white/40">
                   <Layers size={13} className="text-amber-400" />
                   Multi-Brand & Multi-Location
+                </div>
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-white/40">
+                  <CheckCircle2 size={13} className="text-amber-400" />
+                  Free on-site demo · Monday–Sunday
                 </div>
               </motion.div>
             </div>
@@ -1591,10 +1600,18 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
             className="text-center space-y-3"
           >
             <div className="inline-block bg-amber-400/10 text-amber-400 font-bold text-xs px-4 py-1.5 rounded-full uppercase tracking-wider border border-amber-400/20">
-              Get Started
+              Free On-Site Demo · Monday – Sunday
             </div>
-            <h2 className="text-3xl sm:text-4xl font-black">Request a Live Demo</h2>
-            <p className="text-white/50 font-medium">Fill in your details and our team will set up a personalised walkthrough for your restaurant.</p>
+            <h2 className="text-3xl sm:text-4xl font-black">Book a Free Demo at Your Restaurant</h2>
+            <p className="text-white/50 font-medium">
+              Our team can schedule a free demo at any of your restaurant locations — Monday to Sunday. Choose your preferred day and time slot and we&apos;ll confirm your booking.
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1 text-[11px] font-bold text-white/55">
+              <span className="rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1">At your location</span>
+              <span className="rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1">Any day · Mon–Sun</span>
+              <span className="rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1">Free · No obligation</span>
+              <span className="rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1">Multi-branch teams welcome</span>
+            </div>
           </motion.div>
 
           <motion.div
@@ -1636,10 +1653,11 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 [&>*]:min-w-0">
                   <div>
                     <label className="block text-xs font-bold text-white/50 uppercase tracking-wider mb-2">
-                      Mobile Phone Number
+                      Mobile Phone Number <span className="text-amber-400">*</span>
                     </label>
                     <input
                       type="tel"
+                      required
                       value={formData.phone}
                       onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                       placeholder="+254 700 000 000"
@@ -1648,17 +1666,59 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-white/50 uppercase tracking-wider mb-2">
-                      City / Location
+                      Demo Location / Restaurant Address <span className="text-amber-400">*</span>
                     </label>
                     <input
                       type="text"
+                      required
                       value={formData.location}
                       onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                      placeholder="e.g. Nairobi"
+                      placeholder="e.g. Purple Tower, Mombasa Road or your branch address"
                       className="w-full min-w-0 bg-white/[0.05] border border-white/[0.1] focus:border-amber-400/60 rounded-xl px-4 py-3 text-base sm:text-sm text-white font-semibold placeholder:text-white/25 focus:outline-none transition-all"
                     />
                   </div>
                 </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 [&>*]:min-w-0">
+                  <div>
+                    <label htmlFor="demo-preferred-date" className="block text-xs font-bold text-white/50 uppercase tracking-wider mb-2">
+                      Preferred Demo Day <span className="text-amber-400">*</span>
+                    </label>
+                    <input
+                      id="demo-preferred-date"
+                      type="date"
+                      required
+                      min={minDemoDate}
+                      value={formData.preferredDate}
+                      onChange={(e) => setFormData({ ...formData, preferredDate: e.target.value })}
+                      className="w-full min-w-0 bg-white/[0.05] border border-white/[0.1] focus:border-amber-400/60 rounded-xl px-4 py-3 text-base sm:text-sm text-white font-semibold placeholder:text-white/25 focus:outline-none transition-all [color-scheme:dark]"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="demo-preferred-time" className="block text-xs font-bold text-white/50 uppercase tracking-wider mb-2">
+                      Preferred Time Slot <span className="text-amber-400">*</span>
+                    </label>
+                    <select
+                      id="demo-preferred-time"
+                      required
+                      value={formData.preferredTime}
+                      onChange={(e) => setFormData({ ...formData, preferredTime: e.target.value })}
+                      className="w-full min-w-0 bg-white/[0.05] border border-white/[0.1] focus:border-amber-400/60 rounded-xl px-4 py-3 text-base sm:text-sm text-white font-semibold focus:outline-none transition-all"
+                    >
+                      <option value="" className="bg-slate-900">Select a time slot</option>
+                      <option value="8:00 AM – 10:00 AM" className="bg-slate-900">8:00 AM – 10:00 AM</option>
+                      <option value="10:00 AM – 12:00 PM" className="bg-slate-900">10:00 AM – 12:00 PM</option>
+                      <option value="12:00 PM – 2:00 PM" className="bg-slate-900">12:00 PM – 2:00 PM</option>
+                      <option value="2:00 PM – 4:00 PM" className="bg-slate-900">2:00 PM – 4:00 PM</option>
+                      <option value="4:00 PM – 6:00 PM" className="bg-slate-900">4:00 PM – 6:00 PM</option>
+                      <option value="6:00 PM – 8:00 PM" className="bg-slate-900">6:00 PM – 8:00 PM</option>
+                    </select>
+                  </div>
+                </div>
+
+                <p className="text-[11px] text-white/40 font-medium">
+                  Free demo at any of your locations, Monday–Sunday. All time slots are East Africa Time (EAT). Our team will contact you to confirm your booking.
+                </p>
 
                 {leadError && <p className="text-red-400 text-xs font-bold">{leadError}</p>}
 
@@ -1669,7 +1729,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
                 >
                   {leadLoading ? <Loader2 className="animate-spin" size={18} /> : (
                     <>
-                      <span>Request Demo</span>
+                      <span>Book Free Demo Slot</span>
                       <ArrowRight size={18} />
                     </>
                   )}
@@ -1680,10 +1740,19 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
                 <div className="w-16 h-16 bg-emerald-400/10 border border-emerald-400/30 rounded-2xl flex items-center justify-center mx-auto">
                   <CheckCircle2 size={32} className="text-emerald-400" />
                 </div>
-                <h3 className="text-xl font-black text-white">Request Received!</h3>
-                <p className="text-white/50 text-sm font-medium max-w-sm mx-auto">
-                  Thank you! Our team will reach out within 24 hours to schedule your personalised live demo.
+                <h3 className="text-xl font-black text-white">Demo Slot Requested!</h3>
+                <p className="text-white/50 text-sm font-medium max-w-md mx-auto">
+                  Thank you! Our team will contact you within 24 hours to confirm your free demo at your location.
                 </p>
+                {(formData.preferredDate || formData.preferredTime) && (
+                  <div className="inline-flex flex-wrap justify-center gap-2 rounded-2xl border border-emerald-400/20 bg-emerald-400/[0.06] px-4 py-3 text-xs font-bold text-emerald-300">
+                    {formData.preferredDate && (
+                      <span>Day: {new Date(`${formData.preferredDate}T12:00:00`).toLocaleDateString('en-KE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span>
+                    )}
+                    {formData.preferredTime && <span>· Slot: {formData.preferredTime}</span>}
+                    {formData.location && <span>· Location: {formData.location}</span>}
+                  </div>
+                )}
               </div>
             )}
           </motion.div>
@@ -1744,6 +1813,29 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
       </section>
 
 
+      {/* ── CAREERS / WE'RE HIRING ── */}
+      <section className="py-14 px-6 border-t border-white/[0.05] bg-white/[0.02]">
+        <div className="max-w-5xl mx-auto rounded-3xl border border-emerald-400/20 bg-gradient-to-br from-emerald-400/[0.08] to-transparent p-6 sm:p-8 flex flex-col lg:flex-row gap-6 items-start lg:items-center justify-between">
+          <div className="space-y-2 max-w-2xl">
+            <div className="inline-flex items-center gap-2 text-[11px] font-black uppercase tracking-wider text-emerald-300 bg-emerald-400/10 border border-emerald-400/20 px-3 py-1 rounded-full">
+              <Users size={12} /> We&apos;re hiring · Commission-based sales
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-black">Join the ManiPOS sales team</h2>
+            <p className="text-white/50 text-sm font-medium leading-relaxed">
+              Help restaurants across Kenya &amp; East Africa switch to ManiPOS. Uncapped commission on every closed deal — field sales, business development and sales team lead roles are open.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-3 shrink-0">
+            <a
+              href="/careers"
+              className="inline-flex items-center gap-2 bg-amber-400 hover:bg-amber-300 text-black font-black text-xs px-4 py-3 rounded-xl transition-all"
+            >
+              View open roles <ArrowRight size={13} />
+            </a>
+          </div>
+        </div>
+      </section>
+
       {/* ── NAIROBI OFFICE / LOCAL SEO ── */}
       <section id="location" className="py-16 px-6 border-t border-white/[0.05] bg-white/[0.02]">
         <div className="max-w-5xl mx-auto rounded-3xl border border-amber-400/20 bg-gradient-to-br from-amber-400/[0.08] to-transparent p-6 sm:p-8 flex flex-col lg:flex-row gap-6 items-start lg:items-center justify-between">
@@ -1792,6 +1884,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
               <a href="#pricing" className="text-xs font-bold text-white/50 hover:text-amber-400 transition-colors">Pricing</a>
               <a href="#hardware" className="text-xs font-bold text-white/50 hover:text-amber-400 transition-colors">Hardware</a>
               <a href="/blog" className="text-xs font-bold text-white/50 hover:text-amber-400 transition-colors">Blog</a>
+              <a href="/careers" className="text-xs font-bold text-white/50 hover:text-amber-400 transition-colors">Careers</a>
               <a href="/restaurant-pos-system-nairobi/" className="text-xs font-bold text-white/50 hover:text-amber-400 transition-colors">Nairobi Office</a>
               <a href="?page=status" className="text-xs font-bold text-white/50 hover:text-amber-400 transition-colors">Status</a>
             </div>
