@@ -9,6 +9,7 @@ import { ChangePasswordModal } from './components/ChangePasswordModal';
 import { IncomingOrderAlarmOverlay } from './components/IncomingOrderAlarmOverlay';
 import { ServiceTeamCallOverlay } from './components/ServiceTeamCallOverlay';
 import { LocalSeoLandingPage } from './components/LocalSeoLandingPage';
+import { CareerPage } from './components/CareerPage';
 import {
   getTenantInfo,
   getPosLoginUrl,
@@ -155,6 +156,8 @@ function resolveRoute() {
 
   // Short shareable feedback/questionnaire links: manipos.com/f/<slug>
   if (path === '/f' || path.startsWith('/f/')) return 'form';
+  // Careers page: manipos.com/careers
+  if (path === '/careers' || path === '/careers/' || hash === '#/careers') return 'careers';
   // Local SEO landing page: manipos.com/restaurant-pos-system-nairobi/
   if (
     path === '/restaurant-pos-system-nairobi' ||
@@ -422,7 +425,14 @@ function App() {
         const storeId = pinUser.restaurantId || pinUser.restaurant_id;
 
         if (!storeSlug && !storeId) {
-          if (session && currentRoute !== 'home' && currentRoute !== 'retail-home' && currentRoute !== 'superadmin' && currentRoute !== 'trader-invoices' && currentRoute !== 'trader-invoice-public' && currentRoute !== 'feedback' && currentRoute !== 'links' && currentRoute !== 'microsite' && currentRoute !== 'restaurants' && currentRoute !== 'status' && currentRoute !== 'privacy' && currentRoute !== 'terms') {
+          const hasStaffContext = Boolean(
+            session?.staffUser?.id ||
+            session?.staffUser?.restaurantId ||
+            pinUser?.id ||
+            pinUser?.restaurantId ||
+            pinUser?.tenantSlug
+          );
+          if (hasStaffContext && currentRoute !== 'home' && currentRoute !== 'retail-home' && currentRoute !== 'superadmin' && currentRoute !== 'trader-invoices' && currentRoute !== 'trader-invoice-public' && currentRoute !== 'feedback' && currentRoute !== 'links' && currentRoute !== 'microsite' && currentRoute !== 'restaurants' && currentRoute !== 'status' && currentRoute !== 'privacy' && currentRoute !== 'terms') {
             handleGlobalSignOut();
           }
           return;
@@ -659,13 +669,22 @@ function App() {
       if (currentRoute === 'trader-invoices' || currentRoute === 'trader-invoice-public') return;
       if (isNeutralMarketingHost() && currentRoute !== 'superadmin') return;
       if (activeSession) {
-        const pinFallback = (() => {
-          try {
-            const p = JSON.parse(localStorage.getItem('pin_staff_user') || '{}');
-            return p.restaurantId || p.restaurant_id || null;
-          } catch (_) { return null; }
-        })();
-        setSession(prev => ({ ...prev, ...activeSession }));
+        let cachedStaff = null;
+        try {
+          cachedStaff = JSON.parse(localStorage.getItem('pin_staff_user') || 'null');
+        } catch (_) {}
+        // Supabase Auth emits SIGNED_IN while authenticateStaffLogin() is still
+        // resolving the staff row and writing pin_staff_user. Do not create a
+        // half-populated session here — let PinLogin's onLoginSuccess finish the
+        // handoff, otherwise the store-guard effect can bounce first-time logins
+        // back to the sign-in screen.
+        if (_event === 'SIGNED_IN' && !cachedStaff?.id) return;
+        const pinFallback = cachedStaff?.restaurantId || cachedStaff?.restaurant_id || null;
+        setSession(prev => ({
+          ...(prev || {}),
+          ...activeSession,
+          ...(prev?.staffUser || cachedStaff ? { staffUser: prev?.staffUser || cachedStaff } : {}),
+        }));
         const nextTid = activeSession.user?.app_metadata?.tenant_id || pinFallback || getTenantContext();
         if (nextTid) setTenantContext(nextTid);
       }
@@ -911,6 +930,11 @@ function App() {
         <StaffRegistrationView />
       </Suspense>
     );
+  }
+
+  // ROUTE 0.03: Careers — manipos.com/careers
+  if (currentRoute === 'careers') {
+    return <CareerPage />;
   }
 
   // ROUTE 0.04: Local SEO landing page — manipos.com/restaurant-pos-system-nairobi/
@@ -1357,16 +1381,16 @@ function App() {
     })();
     const loginTenantSlug = isNeutralLogout ? null : tenantInfo.tenantSlug;
     return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4 relative font-sans">
+      <div className="bg-slate-950 flex items-center justify-center relative font-sans login-screen">
         <button
           // A real navigation to the marketing site: pushing '/' used to show
           // the landing page while still on the tenant subdomain.
           onClick={() => { window.location.href = 'https://manipos.com/'; }}
-          className="absolute top-6 left-6 text-xs font-bold text-slate-400 hover:text-white uppercase tracking-wider border border-slate-800 px-4 py-2 rounded-xl transition-colors cursor-pointer bg-slate-900/50 backdrop-blur-sm"
+          className="absolute login-back-btn text-xs font-bold text-slate-400 hover:text-white uppercase tracking-wider border border-slate-800 px-4 py-2 rounded-xl transition-colors cursor-pointer bg-slate-900/50 backdrop-blur-sm"
         >
           &larr; Back to ManiPOS Home
         </button>
-        <div className="w-full max-w-md bg-slate-900 p-8 rounded-3xl border border-slate-800 shadow-2xl">
+        <div className="w-full max-w-md bg-slate-900 p-5 sm:p-8 rounded-3xl border border-slate-800 shadow-2xl">
           <div className="text-center mb-6">
             <div className="inline-block bg-gradient-to-r from-orange-500 to-amber-500 text-white font-black text-xs px-3 py-1 rounded-full uppercase tracking-widest mb-3">
               {loginTenantSlug ? `${loginTenantSlug}.pos.manipos.com` : 'ManiPOS · Workspace'}

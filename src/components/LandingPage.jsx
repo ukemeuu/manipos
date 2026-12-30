@@ -318,7 +318,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
     },
     {
       q: "Does the system work offline if internet drops?",
-      a: "Yes — once the POS has been loaded online on a device, ManiPOS keeps a cached copy of the menu, tables, charges and staff PIN login. If the internet drops, the cashier can keep taking orders and printing receipts; orders are stored securely on the device and sync automatically when the connection returns. First-time setup, new staff logins and live M-Pesa/online card payments still require internet."
+      a: "Yes. Once the POS has been loaded online on a device, ManiPOS keeps a cached copy of the menu, tables, charges and staff PIN login. If the internet drops, the cashier can keep taking orders and printing receipts; orders are stored securely on the device and sync automatically when the connection returns. First-time setup, new staff logins and live M-Pesa/online card payments still require internet."
     },
     {
       q: "Can I manage multiple outlets and restaurant brands?",
@@ -326,7 +326,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
     },
     {
       q: "What hardware is supported?",
-      a: "You can run ManiPOS on any standard Windows PC, Mac, iPad, Android tablet, or POS terminal — including the touch monitors, all-in-one terminals and thermal receipt printers in our Hardware section above. Receipts and kitchen tickets print over USB/LAN/Bluetooth thermal printers via QZ Tray."
+      a: "You can run ManiPOS on any standard Windows PC, Mac, iPad, Android tablet or POS terminal, including the touch monitors, all-in-one terminals and thermal receipt printers in our Hardware section above. Receipts and kitchen tickets print over USB/LAN/Bluetooth thermal printers via QZ Tray."
     }
   ];
 
@@ -337,7 +337,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
       name: 'Point of Sale',
       icon: <Receipt size={18} />,
       image: '/mockups/tablet-pos.png',
-      desc: 'The fast, reliable cloud till — with offline mode after first sync: cached menu, local receipts and sales that sync automatically when internet returns.',
+      desc: 'The fast, reliable cloud till with offline mode after first sync: cached menu, local receipts and sales that sync automatically when internet returns.',
       features: [
         'Touchscreen & keyboard billing',
         'Split bills by guest or payment method',
@@ -353,7 +353,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
       name: 'Kitchen & Orders',
       icon: <Monitor size={18} />,
       image: '/mockups/kds-screen.png',
-      desc: 'Every order lands in one live queue and on the kitchen screen — with loud alerts so nothing is missed during a rush.',
+      desc: 'Every order lands in one live queue and on the kitchen screen, with loud alerts so nothing is missed during a rush.',
       features: [
         'Live Kitchen Display System (KDS)',
         'Loud native order alerts on Android & iOS',
@@ -370,10 +370,10 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
       name: 'Online Ordering',
       icon: <Globe size={18} />,
       image: '/mockups/waiter-tablet.png',
-      desc: 'Your own branded ordering page — zero commission on orders that come direct to you.',
+      desc: 'Your own branded ordering page with zero commission on orders that come direct to you.',
       features: [
         'Branded restaurant microsite',
-        'QR table ordering — guests order, add extras & call their service team',
+        'QR table ordering: guests order, add extras & call their service team',
         'Shareable ordering link & QR code',
         'WhatsApp order handoff',
         'Promo codes, discounts & loyalty',
@@ -385,7 +385,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
       name: 'Payments',
       icon: <Zap size={18} />,
       image: '/mockups/payments-delivery.svg',
-      desc: 'Collect payments your way — directly to your own M-Pesa number or through ManiPOS online checkout, with every payment reconciled.',
+      desc: 'Collect payments your way, directly to your own M-Pesa number or through ManiPOS online checkout, with every payment reconciled.',
       features: [
         'Direct M-Pesa Paybill, Till & Send Money',
         'M-Pesa STK Push prompts',
@@ -420,7 +420,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
         'Daily closing stock submissions',
         'Usage tracker, refills & restock',
         'Waste log & physical stock counts',
-        'Purchase orders — duplicate & recurring reorders',
+        'Purchase orders, duplicate & recurring reorders',
         'Supplier directory & PO sharing via email / WhatsApp',
         'Food cost & stock variance reports',
       ],
@@ -429,7 +429,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
       name: 'Staff & HR',
       icon: <Users size={18} />,
       image: '/mockups/staff-hr.svg',
-      desc: 'Give staff a self-service portal and give managers clean approval workflows, policies and records — without paperwork.',
+      desc: 'Give staff a self-service portal and give managers clean approval workflows, policies and records without paperwork.',
       features: [
         'Staff self-service portal',
         'Leave requests (annual & sick) with balances',
@@ -445,7 +445,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
       name: 'Customers & Feedback',
       icon: <Star size={18} />,
       image: '/mockups/feedback-management.svg',
-      desc: 'Turn one-time guests into regulars — capture feedback while it is fresh, build questionnaires, and alert managers instantly.',
+      desc: 'Turn one-time guests into regulars. Capture feedback while it is fresh, build questionnaires and alert managers instantly.',
       features: [
         'Guest CRM & guest profiles',
         'Loyalty points & repeat-visit rewards',
@@ -461,7 +461,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
       name: 'Reports & Finance',
       icon: <BarChart3 size={18} />,
       image: '/mockups/laptop-dashboard.png',
-      desc: 'See the numbers that matter — sales, margins and costs — in branded reports delivered to your inbox on schedule.',
+      desc: 'See the sales, margins and costs that matter in branded reports delivered to your inbox on schedule.',
       features: [
         'Executive dashboard & sales analytics',
         'Branded daily, weekly & monthly reports',
@@ -495,34 +495,34 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
       name: 'Starter',
       tagline: 'Simple POS for one outlet getting started.',
       features: ['1 outlet & 1 brand', 'Cloud POS with offline mode (after first sync)', 'Digital QR menu & microsite ordering', 'M-Pesa Paybill, Till & cash billing', 'Thermal receipt printing', 'Daily sales & shift reports'],
-      cta: 'Request a quotation',
+      cta: 'Request a quote',
       highlight: false,
     },
     {
       name: 'Growth',
       tagline: 'For busy restaurants scaling service & margins.',
       features: ['Up to 3 outlets & 5 brands', 'Everything in Starter', 'Kitchen Display System (KDS)', 'Table management & floor plan', 'Inventory, recipes & COGS tracking', 'Channel commissions & profitability P&L', 'Guest CRM, loyalty & feedback dashboard', 'Staff roles, permissions & return approvals'],
-      cta: 'Request a quotation',
+      cta: 'Request a quote',
       highlight: true,
     },
     {
       name: 'Enterprise',
       tagline: 'For multi-branch groups and cloud kitchens.',
       features: ['Unlimited outlets & brands', 'Everything in Growth', 'Full Inventory ERP, suppliers & stock counts', 'HR, staff advances & accountant expenses', 'Uber Eats, Glovo & Bolt Food intake', 'Native mobile push order ringing', 'Dedicated onboarding & priority SLA'],
-      cta: 'Request a quotation',
+      cta: 'Request a quote',
       highlight: false,
     },
   ];
 
 
-  // Recommended POS hardware. No prices shown — enquiries go to the demo form below.
+  // Recommended POS hardware. No prices shown. Enquiries go to the demo form below.
   const hardwareProducts = [
     {
       image: '/hardware/ocom-mugisoft.png',
       href: 'https://mugisoft.com/product/ocom-all-in-one-core-i3-pc-8gb-ram-512gb-ssd/',
       category: 'All-in-one POS terminal',
       title: 'OCOM All-in-One Core i3 PC',
-      desc: 'Sleek all-in-one desktop with the computer built into the display — saves counter space, cuts cable clutter, and handles multitasking comfortably.',
+      desc: 'Sleek all-in-one desktop with the computer built into the display. Saves counter space, cuts cable clutter and handles multitasking comfortably.',
       specs: ['Intel Core i3', '8GB RAM', '512GB SSD'],
       bestFor: 'Best for: shop counters & POS billing',
     },
@@ -540,7 +540,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
       href: 'https://jojabotechnologies.co.ke/shop/pos-systems/touchscreen-pos-system-intel-core-i3-6th-gen-8gb-ram-256gb-ssd-15-6-display/',
       category: 'Touchscreen POS system',
       title: 'Touchscreen POS System 15.6″ Display',
-      desc: '15.6″ Full HD all-in-one touchscreen with USB, LAN and HDMI for printers, scanners and cash drawers — built for continuous daily use.',
+      desc: '15.6″ Full HD all-in-one touchscreen with USB, LAN and HDMI for printers, scanners and cash drawers. Built for continuous daily use.',
       specs: ['15.6″ FHD touch', 'Core i3 6th Gen', '8GB RAM · 256GB SSD'],
       bestFor: 'Best for: restaurants, cafés & shops',
     },
@@ -567,7 +567,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
       href: 'https://mugisoft.com/product/15-6-inch-point-of-sale-pos-terminal-restaurant-all-in-one-touch-pos-machine-pos-systems/',
       category: 'All-in-one POS terminal',
       title: '15.6 Inch POS Terminal Restaurant All In One Touch POS Machine',
-      desc: 'Attractive low-power all-in-one touch POS for restaurant counters — Intel performance, desktop or wall-mounted, with an optional customer display.',
+      desc: 'Attractive low-power all-in-one touch POS for restaurant counters with Intel performance, desktop or wall-mounted setup, and an optional customer display.',
       specs: ['15.6″ touch', 'Intel · 4GB RAM', '256GB SSD'],
       bestFor: 'Best for: restaurant counters & front desks',
     },
@@ -585,7 +585,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
       href: 'https://mugisoft.com/product/epos-eco-250-thermal-receipt-printer-usblan/',
       category: 'Receipt printer',
       title: 'Epos Eco 250 Thermal Receipt Printer USB LAN Serial',
-      desc: 'High-speed direct thermal receipt printer (up to 250mm/s, 203 dpi) with USB, LAN and serial — no ink or toner. Prints ManiPOS 80mm receipts via QZ Tray or browser print.',
+      desc: 'High-speed direct thermal receipt printer (up to 250mm/s, 203 dpi) with USB, LAN and serial. No ink or toner. Prints ManiPOS 80mm receipts via QZ Tray or browser print.',
       specs: ['250mm/s · 203 dpi', 'USB + LAN + Serial', 'No ink or toner'],
       bestFor: 'Best for: busy counters & multi-terminal setups',
     },
@@ -594,7 +594,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
       href: 'https://mugisoft.com/product/thermal-receipt-printer-80mm-usblan-connection-with-auto-cutter/',
       category: 'Receipt printer',
       title: 'Thermal Receipt Printer 80mm USB+LAN Connection with Auto Cutter',
-      desc: '80mm desktop thermal printer with automatic cutter and network (LAN) printing — crisp receipts, labels and barcodes for shops, restaurants and supermarkets.',
+      desc: '80mm desktop thermal printer with automatic cutter and network (LAN) printing for crisp receipts, labels and barcodes in shops, restaurants and supermarkets.',
       specs: ['80mm · auto-cutter', 'USB + LAN', '203 dpi'],
       bestFor: 'Best for: counter receipts & kitchen tickets',
     },
@@ -602,7 +602,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
       kind: 'printer-portable',
       category: 'Receipt printer',
       title: 'Portable Bluetooth 80mm Thermal Printer',
-      desc: 'Handheld printer that pairs with a service team phone or tablet — print bills tableside or at the kitchen pass, no counter printer needed.',
+      desc: 'Handheld printer that pairs with a service team phone or tablet. Print bills tableside or at the kitchen pass, with no counter printer needed.',
       specs: ['80mm · battery-powered', 'Bluetooth', 'Handheld'],
       bestFor: 'Best for: tableside ordering & service team billing',
     },
@@ -611,7 +611,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
       href: 'https://mugisoft.com/product/xb-330b-xprinter-thermal-barcode-label-printer/',
       category: 'Label printer',
       title: 'XB-330B XPrinter Thermal Barcode Label Printer',
-      desc: 'Compact direct thermal barcode label printer (203 dpi, up to 150mm/s) for product, shipping and shelf labels — 20–80mm width, no ink or toner.',
+      desc: 'Compact direct thermal barcode label printer (203 dpi, up to 150mm/s) for product, shipping and shelf labels, 20–80mm width, no ink or toner.',
       specs: ['203 dpi · 150mm/s', 'Labels 20–80mm', 'USB + Serial'],
       bestFor: 'Best for: shop shelves, stock & logistics labels',
     },
@@ -619,8 +619,8 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
       image: '/hardware/p10s-android-etims.jpg',
       href: 'https://nebulahub.co.ke/product/p10s-android-pos-terminal-etims-device/',
       category: 'Handheld Android POS',
-      title: 'P10S Android POS Terminal — eTIMS Device',
-      desc: 'Portable Android POS with built-in thermal receipt printer and touchscreen — Wi-Fi, Bluetooth and 4G, rechargeable battery, KRA eTIMS compatible.',
+      title: 'P10S Android POS Terminal, eTIMS Device',
+      desc: 'Portable Android POS with built-in thermal receipt printer and touchscreen, Wi-Fi, Bluetooth and 4G, rechargeable battery, KRA eTIMS compatible.',
       specs: ['Android touchscreen', 'Built-in thermal printer', 'Wi-Fi · Bluetooth · 4G'],
       bestFor: 'Best for: mobile selling, deliveries & field receipts',
     },
@@ -724,10 +724,6 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
 
       {/* ── HERO ── */}
       <section className="relative pt-32 pb-24 px-6 overflow-hidden">
-        {/* Background glow */}
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[500px] bg-amber-500/10 rounded-full blur-[120px] pointer-events-none" />
-        <div className="absolute top-40 left-0 w-[400px] h-[400px] bg-amber-600/5 rounded-full blur-[100px] pointer-events-none" />
-
         <div className="max-w-7xl mx-auto">
           <motion.div
             variants={stagger}
@@ -759,7 +755,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
               <motion.div variants={fadeUp} className="flex flex-wrap gap-3">
                 <button
                   onClick={() => setShowOnboardModal(true)}
-                  className="inline-flex items-center gap-2 bg-amber-400 hover:bg-amber-300 text-black font-black text-sm px-7 py-4 rounded-xl transition-all shadow-2xl shadow-amber-400/20 cursor-pointer"
+                  className="inline-flex items-center gap-2 bg-amber-400 hover:bg-amber-300 text-black font-black text-sm px-7 py-4 rounded-xl transition-colors cursor-pointer"
                 >
                   Start free trial <ArrowRight size={16} />
                 </button>
@@ -798,11 +794,10 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
               className="flex-1 w-full max-w-2xl"
             >
               <div className="relative">
-                <div className="absolute inset-0 bg-amber-500/20 rounded-3xl blur-3xl scale-95" />
                 <img
                   src="/mockups/tablet-pos.png"
                   alt="ManiPOS POS system on a tablet"
-                  className="relative w-full rounded-2xl shadow-2xl shadow-black/60"
+                  className="w-full rounded-2xl border border-white/[0.08]"
                 />
               </div>
             </motion.div>
@@ -831,7 +826,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
         </div>
       </section>
 
-      {/* ── MODULES — single consolidated architecture (10 modules) ── */}
+      {/* ── MODULES: single consolidated architecture (10 modules) ── */}
       <div id="features" />
       <section id="modules" className="py-28 px-6 scroll-mt-20">
         <div className="max-w-7xl mx-auto space-y-12">
@@ -848,7 +843,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
               10 modules. One restaurant<br className="hidden sm:block" /> operating system.
             </h2>
             <p className="text-white/50 text-lg font-medium">
-              No scattered add-ons. ManiPOS is organised into ten modules — tap any module to see the features your team uses every day.
+              No scattered add-ons. ManiPOS is organised into ten modules. Tap any module to see the features your team uses every day.
             </p>
           </motion.div>
 
@@ -864,11 +859,10 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
                   onClick={() => setActiveModule(i)}
                   className={`flex items-center gap-3 text-left px-4 py-3 rounded-2xl border text-sm font-bold transition-all cursor-pointer ${
                     activeModule === i
-                      ? 'bg-amber-400 text-black border-amber-400 shadow-lg shadow-amber-400/15'
+                      ? 'bg-amber-400 text-black border-amber-400'
                       : 'bg-white/[0.03] text-white/60 border-white/[0.08] hover:bg-white/[0.06] hover:text-white'
                   }`}
                 >
-                  <span className={`text-[10px] font-black tabular-nums hidden sm:inline ${activeModule === i ? 'text-black/45' : 'text-amber-400/70'}`}>{String(i + 1).padStart(2, '0')}</span>
                   <span className="shrink-0">{mod.icon}</span>
                   <span className="leading-tight">{mod.name}</span>
                 </button>
@@ -889,7 +883,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
                   >
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="inline-flex items-center gap-2 bg-amber-400/10 border border-amber-400/20 text-amber-400 text-[11px] font-black px-3 py-1.5 rounded-full uppercase tracking-wider">
-                        Module {String(i + 1).padStart(2, '0')} · {mod.name}
+                        {mod.name}
                       </span>
                     </div>
                     <p className="text-white/55 text-base font-medium leading-relaxed mt-4 max-w-2xl">{mod.desc}</p>
@@ -897,12 +891,11 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
                     <div className={`mt-6 gap-8 ${mod.image ? 'grid grid-cols-1 xl:grid-cols-2 items-center' : ''}`}>
                       {mod.image && (
                         <div className="relative order-first">
-                          <div className="absolute inset-0 bg-amber-500/10 rounded-3xl blur-3xl scale-90" />
                           <img
                             src={mod.image}
                             alt={`${mod.name} in ManiPOS`}
                             loading="lazy"
-                            className="relative w-full rounded-2xl shadow-2xl shadow-black/50 border border-white/[0.06]"
+                            className="w-full rounded-2xl border border-white/[0.08]"
                           />
                         </div>
                       )}
@@ -948,7 +941,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
             className="space-y-6"
           >
             <div className="inline-block bg-amber-400/10 border border-amber-400/20 text-amber-400 font-bold text-xs px-4 py-1.5 rounded-full uppercase tracking-wider">
-              01 — Kitchen Operations
+              Kitchen Operations
             </div>
             <h2 className="text-4xl sm:text-5xl font-black leading-tight">
               Convenient control of orders and services in your hands
@@ -980,11 +973,10 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
             viewport={{ once: true }}
             className="relative"
           >
-            <div className="absolute inset-0 bg-amber-500/15 rounded-3xl blur-3xl scale-90" />
             <img
               src="/mockups/kds-screen.png"
               alt="Kitchen Display System in a live restaurant kitchen"
-              className="relative w-full rounded-2xl shadow-2xl shadow-black/60 border border-white/[0.06]"
+              className="w-full rounded-2xl border border-white/[0.08]"
             />
           </motion.div>
         </div>
@@ -999,11 +991,10 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
             viewport={{ once: true }}
             className="relative order-2 lg:order-1"
           >
-            <div className="absolute inset-0 bg-amber-500/15 rounded-3xl blur-3xl scale-90" />
             <img
               src="/mockups/waiter-tablet.png"
               alt="ManiPOS service team member ready to offer tableside service while guests order by QR code"
-              className="relative w-full rounded-2xl shadow-2xl shadow-black/60 border border-white/[0.06]"
+              className="w-full rounded-2xl border border-white/[0.08]"
             />
           </motion.div>
 
@@ -1014,16 +1005,16 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
             className="space-y-6 order-1 lg:order-2"
           >
             <div className="inline-block bg-amber-400/10 border border-amber-400/20 text-amber-400 font-bold text-xs px-4 py-1.5 rounded-full uppercase tracking-wider">
-              02 — Tableside Service
+              Tableside Service
             </div>
             <h2 className="text-4xl sm:text-5xl font-black leading-tight">
-              Guests order themselves — just by scanning a QR code
+              Guests order themselves just by scanning a QR code
             </h2>
             <p className="text-white/55 text-base leading-relaxed font-medium">
-              Guests scan the QR code at their table, browse the menu and place their order themselves. They can tap to add more items to an ongoing order at any time — no need to look for a service team member. When they need attention, a tap on their ongoing order calls their service team to the table, with a direct notification showing which table needs help. If a shift ends before guests have finished, the order can be handed over to another service team member seamlessly. That gives your service team room to focus on offering a better dining experience for guests.
+              Guests scan the QR code at their table, browse the menu and place their order themselves. They can tap to add more items to an ongoing order at any time without looking for a service team member. When they need attention, a tap on their ongoing order calls their service team to the table, with a direct notification showing which table needs help. If a shift ends before guests have finished, the order can be handed over to another service team member seamlessly. That gives your service team room to focus on offering a better dining experience for guests.
             </p>
             <ul className="space-y-3">
-              {['Scan the table QR code to order in seconds', 'Add more items to an ongoing order — same bill', 'Tap ongoing order to call your service team — they get notified at the table', 'Hand over an ongoing order to another service team member at shift end', 'Service team focuses on hospitality and better guest service'].map((p, i) => (
+              {['Scan the table QR code to order in seconds', 'Add more items to an ongoing order on the same bill', 'Tap ongoing order to call your service team and they get notified at the table', 'Hand over an ongoing order to another service team member at shift end', 'Service team focuses on hospitality and better guest service'].map((p, i) => (
                 <li key={i} className="flex items-center gap-3 text-sm font-semibold text-white/75">
                   <span className="w-5 h-5 rounded-full bg-amber-400/15 border border-amber-400/30 flex items-center justify-center flex-shrink-0">
                     <ChevronRight size={11} className="text-amber-400" />
@@ -1046,13 +1037,13 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
             className="text-center space-y-3"
           >
             <div className="inline-block bg-amber-400/10 text-amber-400 font-bold text-xs px-4 py-1.5 rounded-full uppercase tracking-wider border border-amber-400/20">
-              03 — Owner Insights
+              Owner Insights
             </div>
             <h2 className="text-4xl sm:text-5xl font-black tracking-tight">
               Run your restaurant from anywhere
             </h2>
             <p className="text-white/50 text-lg max-w-xl mx-auto font-medium">
-              The owner dashboard gives you a real-time view of every sale, every cashier, and every outlet — all from your laptop or phone.
+              The owner dashboard gives you a real-time view of every sale, every cashier and every outlet from your laptop or phone.
             </p>
           </motion.div>
 
@@ -1062,11 +1053,10 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
             viewport={{ once: true }}
             className="relative"
           >
-            <div className="absolute inset-0 bg-amber-500/10 rounded-3xl blur-3xl" />
             <img
               src="/mockups/laptop-dashboard.png"
               alt="ManiPOS owner dashboard on a laptop"
-              className="relative w-full max-w-4xl mx-auto rounded-2xl shadow-2xl shadow-black/60 border border-white/[0.06]"
+              className="w-full max-w-4xl mx-auto rounded-2xl border border-white/[0.08]"
             />
           </motion.div>
         </div>
@@ -1125,11 +1115,11 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
             className="text-center space-y-3"
           >
             <div className="inline-block bg-amber-400/10 text-amber-400 font-bold text-xs px-4 py-1.5 rounded-full uppercase tracking-wider border border-amber-400/20">
-              Tailored pricing
+              Pricing
             </div>
-            <h2 className="text-4xl sm:text-5xl font-black tracking-tight">Custom pricing for your restaurant. No commissions.</h2>
+            <h2 className="text-4xl sm:text-5xl font-black tracking-tight">Simple plans for every restaurant</h2>
             <p className="text-white/50 text-lg max-w-2xl mx-auto font-medium">
-              Every restaurant is different, so we quote based on your outlets, brands, modules, onboarding, training and support needs. Every plan includes unlimited staff, M-Pesa reconciliation, free updates and a 14-day free trial. Cancel anytime.
+              Start with the plan that fits your operation. We confirm your monthly subscription and onboarding in one clear quote based on your outlets, brands, modules, training and support needs. Every plan includes a 14-day free trial.
             </p>
           </motion.div>
 
@@ -1141,7 +1131,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ delay: index * 0.08 }}
-                className={`relative rounded-3xl border p-7 flex flex-col gap-5 ${plan.highlight ? 'bg-gradient-to-b from-amber-400/15 to-white/[0.03] border-amber-400/50 shadow-2xl shadow-amber-400/10' : 'bg-white/[0.03] border-white/[0.08]'}`}
+                className={`relative rounded-3xl border p-7 flex flex-col gap-5 ${plan.highlight ? 'bg-amber-400/[0.06] border-amber-400/40' : 'bg-white/[0.03] border-white/[0.08]'}`}
               >
                 {plan.highlight && (
                   <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-amber-400 text-slate-950 text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-full">
@@ -1152,10 +1142,6 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
                   <h3 className="text-lg font-black">{plan.name}</h3>
                   <p className="text-xs text-white/45 font-medium mt-1">{plan.tagline}</p>
                 </div>
-                <div className="rounded-2xl border border-amber-400/20 bg-amber-400/[0.06] px-4 py-3">
-                  <p className="text-lg font-black text-amber-400">Custom quotation</p>
-                  <p className="text-[11px] font-medium text-white/40 mt-0.5">Monthly subscription + onboarding quoted for your setup</p>
-                </div>
                 <ul className="space-y-2.5 flex-1">
                   {plan.features.map((feature) => (
                     <li key={feature} className="flex items-start gap-2 text-xs font-semibold text-white/70">
@@ -1165,8 +1151,8 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
                   ))}
                 </ul>
                 <a
-                  href={`mailto:sales@manipos.com?subject=${encodeURIComponent(`ManiPOS ${plan.name} quotation request`)}&body=${encodeURIComponent(`Hi ManiPOS sales, I would like a quotation for the ${plan.name} package.\n\nRestaurant name:\nLocation:\nNumber of outlets:\nModules needed:\n`)}`}
-                  className={`block text-center w-full py-3.5 rounded-xl font-black text-xs uppercase tracking-wider transition-all cursor-pointer ${plan.highlight ? 'bg-amber-400 hover:bg-amber-300 text-slate-950' : 'bg-white/10 hover:bg-white/20 text-white border border-white/10'}`}
+                  href={`mailto:sales@manipos.com?subject=${encodeURIComponent(`ManiPOS ${plan.name} quote request`)}&body=${encodeURIComponent(`Hi ManiPOS sales, I would like a quote for the ${plan.name} plan.\n\nRestaurant name:\nLocation:\nNumber of outlets:\nModules needed:\n`)}`}
+                  className={`block text-center w-full py-3.5 rounded-xl font-black text-xs uppercase tracking-wider transition-colors cursor-pointer ${plan.highlight ? 'bg-amber-400 hover:bg-amber-300 text-slate-950' : 'bg-white/10 hover:bg-white/20 text-white border border-white/10'}`}
                 >
                   {plan.cta}
                 </a>
@@ -1175,14 +1161,15 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
           </div>
 
           <p className="text-center text-[11px] text-white/35 font-semibold">
-            Monthly subscription and one-time onboarding are quoted per restaurant based on outlets, brands, modules, menu setup, training and support. Prices exclude VAT. Restaurant groups and custom requirements get a tailored quotation and SLA. All plans include a 14-day free trial — contact{' '}
-            <a href="mailto:sales@manipos.com?subject=ManiPOS%20quotation%20request" className="text-amber-400 hover:text-amber-300">sales@manipos.com</a> for your quote.
+            Pricing excludes VAT. Need a multi-branch or custom setup? Email{' '}
+            <a href="mailto:sales@manipos.com?subject=ManiPOS%20quote%20request" className="text-amber-400 hover:text-amber-300">sales@manipos.com</a>{' '}
+            and we will send a tailored quote with onboarding included.
           </p>
         </div>
       </section>
 
       {/* ── DELIVERY ONLY (zero-commission) ── */}
-      <section id="delivery-only" className="py-24 px-6 border-t border-white/[0.05] bg-gradient-to-b from-amber-400/[0.06] to-transparent">
+      <section id="delivery-only" className="py-24 px-6 border-t border-white/[0.05]">
         <div className="max-w-7xl mx-auto space-y-12">
           <motion.div
             initial={{ opacity: 0, y: 24 }}
@@ -1195,7 +1182,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
             </div>
             <h2 className="text-4xl sm:text-5xl font-black tracking-tight">Not interested in getting a POS right now?</h2>
             <p className="text-white/50 text-lg max-w-3xl mx-auto font-medium">
-              Sign up for <span className="text-amber-400 font-bold">zero-commission delivery</span> instead. Onboard your menu, share your ordering link or QR code with customers to order from home, and process every order from your ManiPOS dashboard — no hardware, no commissions on your own channel.
+              Sign up for <span className="text-amber-400 font-bold">zero-commission delivery</span> instead. Onboard your menu, share your ordering link or QR code with customers to order from home, and process every order from your ManiPOS dashboard. No hardware and no commissions on your own channel.
             </p>
           </motion.div>
 
@@ -1203,21 +1190,18 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
             {[
               {
                 icon: <Utensils size={22} />,
-                step: 'Step 1',
                 title: 'Onboard your menu',
-                desc: 'Add your dishes, prices and photos in minutes. Your restaurant gets its own ordering page instantly — no POS terminal needed.',
+                desc: 'Add your dishes, prices and photos in minutes. Your restaurant gets its own ordering page instantly, with no POS terminal needed.',
               },
               {
                 icon: <QrCode size={22} />,
-                step: 'Step 2',
                 title: 'Share your QR code / link',
                 desc: 'Get a shareable QR code and URL for tables, packaging, WhatsApp and socials. Customers scan, browse and order from home.',
               },
               {
                 icon: <Bike size={22} />,
-                step: 'Step 3',
                 title: 'We handle deliveries for you',
-                desc: 'Orders land in your dashboard in real time. Logistics is a headache for most restaurants — with us, you just sit back and cook while we handle the deliveries ourselves, from pickup at your kitchen to dropoff at your customer.',
+                desc: 'Orders land in your dashboard in real time. You focus on cooking while we handle pickup at your kitchen and delivery to your customer.',
               },
             ].map((step, index) => (
               <motion.div
@@ -1231,7 +1215,6 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
                 <div className="w-12 h-12 rounded-2xl bg-amber-400/15 text-amber-400 border border-amber-400/25 flex items-center justify-center">
                   {step.icon}
                 </div>
-                <p className="text-[11px] font-black uppercase tracking-widest text-amber-400">{step.step}</p>
                 <h3 className="text-lg font-black text-white">{step.title}</h3>
                 <p className="text-sm font-medium text-white/45 leading-relaxed">{step.desc}</p>
               </motion.div>
@@ -1241,12 +1224,12 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
           <div className="text-center space-y-3">
             <button
               onClick={openDeliveryOnboarding}
-              className="inline-flex items-center gap-2 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-sm px-8 py-4 rounded-2xl transition-all cursor-pointer shadow-lg shadow-amber-400/20"
+              className="inline-flex items-center gap-2 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-sm px-8 py-4 rounded-2xl transition-colors cursor-pointer"
             >
               <Share2 size={17} /> Sign up for zero-commission delivery
             </button>
             <p className="text-[11px] text-white/35 font-semibold">
-              No commission on your own channel. Setup, monthly pricing and delivery dispatch rates depend on your menu size, order volume, delivery area and support needs — contact{' '}
+              No commission on your own channel. Setup, monthly pricing and delivery dispatch rates depend on your menu size, order volume, delivery area and support needs. Contact{' '}
               <a href="mailto:sales@manipos.com?subject=Zero-commission%20delivery%20quotation" className="text-amber-400 hover:text-amber-300">sales@manipos.com</a> for a tailored quotation.
             </p>
           </div>
@@ -1265,9 +1248,9 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
             <div className="inline-block bg-amber-400/10 text-amber-400 font-bold text-xs px-4 py-1.5 rounded-full uppercase tracking-wider border border-amber-400/20">
               Feedback only · No POS required
             </div>
-            <h2 className="text-4xl sm:text-5xl font-black tracking-tight">Hear every guest — before the whole internet does.</h2>
+            <h2 className="text-4xl sm:text-5xl font-black tracking-tight">Hear every guest before the whole internet does.</h2>
             <p className="text-white/50 text-lg max-w-3xl mx-auto font-medium">
-              Prompt private feedback from dine-in, takeaway and delivery guests, so you can fix problems quietly and turn first-timers into regulars. Join restaurant owners using ManiPOS Feedback to catch complaints early, respond fast, and keep happy guests coming back — better retention, better ratings, no public surprises.
+              Prompt private feedback from dine-in, takeaway and delivery guests so you can fix problems quietly and turn first-timers into regulars. Catch complaints early, respond fast and keep happy guests coming back.
             </p>
           </motion.div>
 
@@ -1317,7 +1300,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
               </div>
               <div className="text-center mt-auto pt-3 w-full">
                 <h3 className="text-base font-black text-white">On every receipt</h3>
-                <p className="text-sm font-medium text-white/45 leading-relaxed mt-1">Takeaway and dine-in receipts carry your feedback QR — responses land in your dashboard instantly.</p>
+                <p className="text-sm font-medium text-white/45 leading-relaxed mt-1">Takeaway and dine-in receipts carry your feedback QR, so responses land in your dashboard instantly.</p>
               </div>
             </motion.div>
 
@@ -1358,7 +1341,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ delay: index * 0.08 }}
-                className={`relative rounded-3xl border p-7 flex flex-col gap-4 ${tier.highlight ? 'bg-gradient-to-b from-amber-400/15 to-white/[0.03] border-amber-400/50 shadow-2xl shadow-amber-400/10' : 'bg-white/[0.03] border-white/[0.08]'}`}
+                className={`relative rounded-3xl border p-7 flex flex-col gap-4 ${tier.highlight ? 'bg-amber-400/[0.06] border-amber-400/40' : 'bg-white/[0.03] border-white/[0.08]'}`}
               >
                 {tier.highlight && (
                   <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-amber-400 text-slate-950 text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-full">
@@ -1382,7 +1365,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
           <div className="text-center space-y-3">
             <button
               onClick={openFeedbackOnboarding}
-              className="inline-flex items-center gap-2 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-sm px-8 py-4 rounded-2xl transition-all cursor-pointer shadow-lg shadow-amber-400/20"
+              className="inline-flex items-center gap-2 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-sm px-8 py-4 rounded-2xl transition-colors cursor-pointer"
             >
               <Sparkles size={17} /> Start with feedback only
             </button>
@@ -1430,7 +1413,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
                 transition={{ delay: (index % 3) * 0.08 }}
                 className="bg-white text-slate-900 rounded-2xl overflow-hidden border border-white/10 hover:-translate-y-1 hover:shadow-2xl hover:shadow-black/40 transition-all flex flex-col"
               >
-                <div className={product.image ? 'bg-white px-6 pt-5 pb-3' : 'bg-gradient-to-b from-slate-50 to-slate-200/70 px-8 pt-6 pb-4'}>
+                <div className={product.image ? 'bg-white px-6 pt-5 pb-3' : 'bg-slate-100 px-8 pt-6 pb-4'}>
                   <div className="h-44">
                     {product.image ? (
                       <img src={product.image} alt={product.title} loading="lazy" className="w-full h-full object-contain" />
@@ -1468,7 +1451,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: 0.16 }}
-              className="sm:col-span-2 lg:col-span-3 rounded-2xl p-7 bg-gradient-to-br from-amber-400 to-amber-500 text-black flex flex-col justify-between gap-6"
+              className="sm:col-span-2 lg:col-span-3 rounded-2xl p-7 bg-amber-400 text-black flex flex-col justify-between gap-6"
             >
               <div className="space-y-3 lg:max-w-3xl">
                 <div className="w-11 h-11 rounded-xl bg-black/85 text-amber-400 flex items-center justify-center">
@@ -1476,10 +1459,10 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
                 </div>
                 <h3 className="text-xl font-black leading-tight">Not sure what your counter needs?</h3>
                 <p className="text-sm font-semibold text-black/65 leading-relaxed">
-                  Tell us your setup — single till, kitchen printer, tableside billing — and we&apos;ll spec the right touchscreen and printer for your counter.
+                  Tell us your setup, whether it is a single till, kitchen printer or tableside billing, and we&apos;ll spec the right touchscreen and printer for your counter.
                 </p>
                 <ul className="space-y-2 text-sm font-bold">
-                  {['Runs in any modern browser — Windows, Mac or tablet', '80mm receipts & kitchen tickets via QZ Tray', 'Connects to any reliable Wi-Fi or mobile hotspot'].map((point) => (
+                  {['Runs in any modern browser on Windows, Mac or tablet', '80mm receipts & kitchen tickets via QZ Tray', 'Connects to any reliable Wi-Fi or mobile hotspot'].map((point) => (
                     <li key={point} className="flex items-center gap-2"><CheckCircle2 size={15} className="shrink-0" />{point}</li>
                   ))}
                 </ul>
@@ -1511,7 +1494,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
               </div>
               <h2 className="text-4xl sm:text-5xl font-black tracking-tight">Restaurant POS insights for Kenya</h2>
               <p className="text-white/50 text-lg font-medium">
-                Practical guides on POS pricing, restaurant software, M-Pesa payments, inventory and profit — written for food business owners in Nairobi and across Kenya.
+                Practical guides on POS pricing, restaurant software, M-Pesa payments, inventory and profit for food business owners in Nairobi and across Kenya.
               </p>
             </div>
             <a
@@ -1559,12 +1542,9 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
             initial={{ opacity: 0, scale: 0.97 }}
             whileInView={{ opacity: 1, scale: 1 }}
             viewport={{ once: true }}
-            className="relative overflow-hidden bg-amber-400 rounded-3xl px-10 py-16 text-center shadow-2xl shadow-amber-400/20"
+            className="bg-amber-400 rounded-3xl px-10 py-16 text-center"
           >
-            <div className="absolute inset-0 bg-gradient-to-br from-amber-300 to-amber-500" />
-            <div className="absolute -top-20 -right-20 w-80 h-80 bg-amber-300/40 rounded-full blur-3xl" />
-            <div className="absolute -bottom-10 -left-10 w-60 h-60 bg-amber-600/30 rounded-full blur-3xl" />
-            <div className="relative z-10 max-w-2xl mx-auto space-y-5">
+            <div className="max-w-2xl mx-auto space-y-5">
               <h2 className="text-4xl sm:text-5xl font-black text-black tracking-tight">
                 Ready to Upgrade Your Restaurant Management?
               </h2>
@@ -1604,7 +1584,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
             </div>
             <h2 className="text-3xl sm:text-4xl font-black">Book a Free Demo at Your Restaurant</h2>
             <p className="text-white/50 font-medium">
-              Our team can schedule a free demo at any of your restaurant locations — Monday to Sunday. Choose your preferred day and time slot and we&apos;ll confirm your booking.
+              Our team can schedule a free demo at any of your restaurant locations, Monday to Sunday. Choose your preferred day and time slot and we&apos;ll confirm your booking.
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2 pt-1 text-[11px] font-bold text-white/55">
               <span className="rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1">At your location</span>
@@ -1725,7 +1705,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
                 <button
                   type="submit"
                   disabled={leadLoading}
-                  className="w-full bg-amber-400 hover:bg-amber-300 text-black font-black text-sm py-4 px-6 rounded-xl transition-all shadow-lg shadow-amber-400/20 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="w-full bg-amber-400 hover:bg-amber-300 text-black font-black text-sm py-4 px-6 rounded-xl transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   {leadLoading ? <Loader2 className="animate-spin" size={18} /> : (
                     <>
@@ -1815,14 +1795,14 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
 
       {/* ── CAREERS / WE'RE HIRING ── */}
       <section className="py-14 px-6 border-t border-white/[0.05] bg-white/[0.02]">
-        <div className="max-w-5xl mx-auto rounded-3xl border border-emerald-400/20 bg-gradient-to-br from-emerald-400/[0.08] to-transparent p-6 sm:p-8 flex flex-col lg:flex-row gap-6 items-start lg:items-center justify-between">
+        <div className="max-w-5xl mx-auto rounded-3xl border border-emerald-400/20 bg-white/[0.03] p-6 sm:p-8 flex flex-col lg:flex-row gap-6 items-start lg:items-center justify-between">
           <div className="space-y-2 max-w-2xl">
             <div className="inline-flex items-center gap-2 text-[11px] font-black uppercase tracking-wider text-emerald-300 bg-emerald-400/10 border border-emerald-400/20 px-3 py-1 rounded-full">
               <Users size={12} /> We&apos;re hiring · Commission-based sales
             </div>
             <h2 className="text-2xl sm:text-3xl font-black">Join the ManiPOS sales team</h2>
             <p className="text-white/50 text-sm font-medium leading-relaxed">
-              Help restaurants across Kenya &amp; East Africa switch to ManiPOS. Uncapped commission on every closed deal — field sales, business development and sales team lead roles are open.
+              Help restaurants across Kenya and East Africa switch to ManiPOS. Uncapped commission on every closed deal. Field sales, business development and sales team lead roles are open.
             </p>
           </div>
           <div className="flex flex-wrap gap-3 shrink-0">
@@ -1838,7 +1818,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
 
       {/* ── NAIROBI OFFICE / LOCAL SEO ── */}
       <section id="location" className="py-16 px-6 border-t border-white/[0.05] bg-white/[0.02]">
-        <div className="max-w-5xl mx-auto rounded-3xl border border-amber-400/20 bg-gradient-to-br from-amber-400/[0.08] to-transparent p-6 sm:p-8 flex flex-col lg:flex-row gap-6 items-start lg:items-center justify-between">
+        <div className="max-w-5xl mx-auto rounded-3xl border border-amber-400/20 bg-white/[0.03] p-6 sm:p-8 flex flex-col lg:flex-row gap-6 items-start lg:items-center justify-between">
           <div className="space-y-2.5 max-w-2xl">
             <div className="inline-flex items-center gap-2 text-[11px] font-black uppercase tracking-wider text-amber-400 bg-amber-400/10 border border-amber-400/20 px-3 py-1 rounded-full">
               <MapPin size={12} /> Nairobi Office · Mombasa Road
@@ -1930,7 +1910,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
                   {onboardIntent === 'delivery'
                     ? 'Create your restaurant account, add your menu, then share your ordering link/QR and process delivery orders from your dashboard. No POS hardware needed.'
                     : onboardIntent === 'feedback'
-                      ? 'Create your restaurant account and get your guest feedback form link + QR codes for tables, receipts and delivery bags. Pricing is tailored to your response volume and support needs — contact sales@manipos.com for a quotation. No POS required.'
+                      ? 'Create your restaurant account and get your guest feedback form link + QR codes for tables, receipts and delivery bags. Pricing is tailored to your response volume and support needs. Contact sales@manipos.com for a quotation. No POS required.'
                       : 'Create your store profile, admin credentials, and initial register configuration.'}
                 </p>
               </div>
@@ -1959,7 +1939,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
                     </a>
                     <p className="text-slate-500 leading-relaxed pt-1 border-t border-slate-800">
                       {onboardIntent === 'delivery'
-                        ? 'Your 14-day free trial is active immediately. Next: sign in, add your menu items, share your guest ordering link/QR code, and process delivery orders from your dashboard — tap “Deliver Now” and we’ll handle the delivery ourselves while you sit back and cook.'
+                        ? 'Your 14-day free trial is active immediately. Next: sign in, add your menu items, share your guest ordering link/QR code, and process delivery orders from your dashboard. Tap “Deliver Now” and we’ll handle the delivery ourselves while you sit back and cook.'
                         : onboardIntent === 'feedback'
                           ? 'Your application is received. Once approved, sign in to your feedback dashboard, share your guest feedback link/QR (tables, receipts, delivery bags), and set up to 3 manager emails for instant new-feedback alerts.'
                           : 'Your 14-day free trial is active immediately. Next: sign in, add your menu items, connect your M-Pesa Paybill/Till, and ring orders live from POS or the ManiPOS Android app.'}
@@ -2075,9 +2055,9 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
                         onChange={(e) => setOnboardData(prev => ({ ...prev, plan: e.target.value }))}
                         className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-xs text-slate-200 focus:outline-none focus:border-amber-400 font-medium"
                       >
-                        <option value="starter">Starter — request quotation</option>
-                        <option value="growth">Growth — request quotation</option>
-                        <option value="enterprise">Enterprise — request quotation</option>
+                        <option value="starter">Starter, request quotation</option>
+                        <option value="growth">Growth, request quotation</option>
+                        <option value="enterprise">Enterprise, request quotation</option>
                       </select>
                     </div>
                     <div>
@@ -2161,7 +2141,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
                 </span>
                 <h3 className="text-2xl font-black text-white tracking-tight">Sign In to ManiPOS</h3>
                 <p className="text-slate-400 text-xs leading-relaxed">
-                  For Admin, Staff, Cashiers, Kitchen, CRM, HR & Accounting — sign in here on manipos.com.
+                  For Admin, Staff, Cashiers, Kitchen, CRM, HR & Accounting. Sign in here on manipos.com.
                 </p>
               </div>
 
@@ -2288,7 +2268,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
                 <button
                   type="submit"
                   disabled={signInLoading}
-                  className="w-full bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-sm py-3.5 rounded-xl transition-all shadow-lg shadow-amber-400/10 flex items-center justify-center gap-2 cursor-pointer mt-4 disabled:opacity-50"
+                  className="w-full bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-sm py-3.5 rounded-xl transition-colors flex items-center justify-center gap-2 cursor-pointer mt-4 disabled:opacity-50"
                 >
                   {signInLoading ? (
                     <Loader2 className="animate-spin" size={18} />
