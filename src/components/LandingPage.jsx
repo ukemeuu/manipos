@@ -224,8 +224,8 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
 
   const handleSelfServiceOnboard = async (e) => {
     e.preventDefault();
-    if (!onboardData.name || !onboardData.slug || !onboardData.email || !onboardData.password) {
-      setOnboardError('Please fill in Restaurant Name, Subdomain Code, Email Address, and Password.');
+    if (!onboardData.name || !onboardData.slug || !onboardData.email || !onboardData.password || !onboardData.phone.trim()) {
+      setOnboardError('Please fill in Restaurant Name, Subdomain Code, Email Address, Password, and Manager\'s Phone Number.');
       return;
     }
     if (!onboardData.email.includes('@') || !onboardData.email.includes('.')) {
@@ -273,7 +273,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
   const handleLeadSubmit = async (e) => {
     e.preventDefault();
     if (!formData.restaurantName || !formData.email || !formData.phone || !formData.location || !formData.preferredDate || !formData.preferredTime) {
-      setLeadError('Please fill in your restaurant name, email, phone, location, preferred day and time slot.');
+      setLeadError('Please fill in your restaurant name, email, manager\'s phone number, location, preferred day and time slot.');
       return;
     }
     setLeadLoading(true);
@@ -1633,7 +1633,7 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 [&>*]:min-w-0">
                   <div>
                     <label className="block text-xs font-bold text-white/50 uppercase tracking-wider mb-2">
-                      Mobile Phone Number <span className="text-amber-400">*</span>
+                      Manager&apos;s Phone Number <span className="text-amber-400">*</span>
                     </label>
                     <input
                       type="tel"
@@ -2084,9 +2084,10 @@ export function LandingPage({ onProceedToLogin, onBrowseRestaurants }) {
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-slate-300 mb-1">Contact Phone (Optional)</label>
+                      <label className="block text-xs font-semibold text-slate-300 mb-1">Manager&apos;s Phone Number <span className="text-amber-400">*</span></label>
                       <input
-                        type="text"
+                        type="tel"
+                        required
                         placeholder="+254 700 000 000"
                         value={onboardData.phone}
                         onChange={(e) => setOnboardData(prev => ({ ...prev, phone: e.target.value }))}
